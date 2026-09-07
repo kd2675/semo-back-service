@@ -85,3 +85,15 @@ tasks.named('test') {
 springBoot {
     mainClass = 'semo.back.service.SemoBackServiceApplication'
 }
+
+// Isolated acceptance testing; the H2 database disappears when the process exits.
+tasks.register('journeyServer', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'semo.back.service.support.JourneyTestServer'
+    args '--spring.profiles.active=test', '--server.address=127.0.0.1', '--server.port=30280',
+            '--semo.cors.allowed-origins=http://localhost:3003,http://127.0.0.1:3003,http://127.0.0.1:31303',
+            '--logging.level.org.hibernate.SQL=WARN', '--logging.level.org.hibernate.orm.jdbc.bind=WARN',
+            '--spring.jpa.show-sql=false', '--integration.image.orphan-reconcile-initial-delay-ms=86400000',
+            '--semo.growth-core.reconcile.enabled=false'
+}

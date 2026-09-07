@@ -28,6 +28,7 @@ import semo.back.service.database.pub.repository.ClubProfileRepository;
 import semo.back.service.database.pub.repository.ClubRepository;
 import semo.back.service.database.pub.repository.DecisionParticipantRepository;
 import semo.back.service.database.pub.repository.DecisionRecordRepository;
+import semo.back.service.database.pub.repository.DecisionFollowUpRepository;
 import semo.back.service.database.pub.repository.DecisionResourceLinkRepository;
 import semo.back.service.feature.club.biz.policy.ClubAccessResolver;
 import semo.back.service.feature.clubfeature.biz.ClubFeatureService;
@@ -44,6 +45,7 @@ class ClubDecisionServiceTest {
     @Mock private ClubOperatingTermRepository clubOperatingTermRepository;
     @Mock private ClubProfileRepository clubProfileRepository;
     @Mock private DecisionRecordRepository decisionRecordRepository;
+    @Mock private DecisionFollowUpRepository decisionFollowUpRepository;
     @Mock private DecisionParticipantRepository decisionParticipantRepository;
     @Mock private DecisionResourceLinkRepository decisionResourceLinkRepository;
     @Mock private DecisionResourceResolver decisionResourceResolver;

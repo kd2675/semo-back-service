@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ClubNoticeRepository extends JpaRepository<ClubNotice, Long> {
+    boolean existsByClubIdAndDeletedFalse(Long clubId);
     Optional<ClubNotice> findByNoticeIdAndClubIdAndDeletedFalse(Long noticeId, Long clubId);
 
     List<ClubNotice> findAllByClubIdAndDeletedFalseOrderByPublishedAtDescNoticeIdDesc(Long clubId);

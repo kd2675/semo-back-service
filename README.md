@@ -1,6 +1,22 @@
 # semo-back-service
 
+## 로컬 환경 파일
+
+이 프로젝트의 `.env.example`/`.env`로 `SEMO_DB_*`, `SEMO_AUTH_BASE_URL`, `IMAGE_BACK_BASE_URL`, `ATTACHMENT_INTERNAL_TOKEN`을 설정합니다. 첨부파일 토큰은 image 서버와 맞춥니다.
+
+전체 포트·프로필·설정 검증은 워크스페이스의 [로컬 환경 가이드](../LOCAL_DEVELOPMENT.md)를 따릅니다. 기존 개인 환경 파일은 덮어쓰지 않습니다.
+
 `semo-back-service`는 Semo의 실제 백엔드 서비스입니다. 현재 코드는 인증 셸이나 스캐폴드 수준이 아니라, 클럽 운영과 `/more` 기능 모듈이 DB와 연결된 상태를 전제로 움직입니다.
+
+## 내 메뉴 프리셋
+
+- `GET/POST /api/semo/v1/menu-presets`, `DELETE /api/semo/v1/menu-presets/{presetId}`
+- 로그인한 계정의 이름별 활성 기능·순서 스냅샷입니다. 계정당 최대 20개, 이름 1~40자이며 다른 계정의 프리셋 조회·삭제는 불가능합니다.
+- 저장·삭제는 모임 설정을 바꾸지 않습니다. 적용은 기존 관리자 전용 `PUT /clubs/{clubId}/features`로 처리하여 권한·의존성·가입 정책을 재검증합니다.
+- DDL: `src/main/resources/db/ddl/semo_ddl_all.sql`의 `menu_preset` 생성문. 기존 DB에는 전체 초기화 SQL을 실행하지 않고 이 생성문만 적용합니다. 2026-09-07 원격 SEMO DB에 추가 완료했으며 새 API 사용에는 백엔드 재시작/배포가 필요합니다.
+- 단위/통합 검사: `./gradlew :semo-back-service:test --tests '*MenuPresetServiceTest'`
+- HTTP·동시 요청 검사: `./gradlew :semo-back-service:journeyServer` 실행 후 `node scripts/verify-menu-presets.mjs`. 폐기 가능한 H2 서버인지 먼저 확인하며, 원격 DB에 테스트 계정이나 프리셋을 작성하지 않습니다.
+- 프론트 동선과 상세 계약: [SEMO_MORE_FEATURE_GUIDE.md](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md)의 ‘내 메뉴 프리셋’ 절.
 
 ## Code Truth Summary
 
@@ -9,6 +25,7 @@
   - `club`
   - `join request`
   - `club feature activation`
+  - account-owned menu presets (`menu_preset`)
   - `dashboard widgets`
   - `notice`
   - `board read status`
@@ -52,8 +69,8 @@
 - Java `21`
 - 루트 Gradle Wrapper `9.2.1` 기준으로 워크스페이스 모듈 명령 실행
 - 서비스 단독 Gradle Wrapper `9.3.0`
-- Spring Boot `4.0.2`
-- Spring Cloud BOM `2025.1.0`
+- Spring Boot 플러그인 `4.0.2`, 서비스 런타임 BOM `4.0.8`
+- Spring Cloud BOM `2025.1.3`
 - Spring Web, Validation, Data JPA, Actuator, Cache
 - OpenFeign + Eureka Client
 - MySQL Connector/J `8.3.0`
@@ -404,3 +421,13 @@
 - DTO는 Java `record` 친화적으로 설계돼 있습니다.
 - 리스트 변환은 `stream().toList()` 스타일이 이미 많이 쓰이고 있습니다.
 - 기능 추가 시 `feature_catalog -> feature_activation -> feature_permission_catalog -> feature 전용 API/테이블/화면` 흐름을 같이 맞추는 편이 현재 구조와 가장 잘 맞습니다.
+
+## First Use / Execution Progress (2026-09-05)
+
+- `GET/PUT /api/semo/v1/clubs/{clubId}/admin/setup`: 관리자 전용 준비 상태와 기존 카탈로그 기반 시작 구성. 기존 기능 설정과 같은 모임 행 잠금 아래 활성 기능을 병합합니다.
+- `DecisionRecordResponse.followUpSummary`: 확정 본문을 변경하지 않고 현재 연결 업무의 전체·완료·지연을 집계합니다. 모임 경계·삭제·기능 비활성·중복 연결을 처리합니다.
+- 업무 운영 조회의 `includeScheduleEventId` / `includeDecisionRecordId`는 원본 화면의 선택을 최근 목록 한도 밖에서도 복구합니다. 같은 모임의 연결 가능한 기록만 포함하고 기본 목록은 유지합니다.
+- 테이블·DDL 변경은 없습니다. 기존 운영 기록과 연결 필드를 사용합니다.
+- 전체 테스트 265개 통과. 로컬 HTTP 여정: `./gradlew :semo-back-service:journeyServer` 후 서비스 디렉터리에서 `node scripts/verify-user-journey.mjs`.
+- 테스트 서버는 loopback 30280의 폐기 가능한 H2이며 `src/test`에만 있습니다. 스크립트는 fixture 식별 API를 확인한 뒤에만 데이터를 작성합니다.
+- 제품 흐름과 검증 한계: `../semo-front-service/SEMO_COMMERCIAL_READINESS.md`.

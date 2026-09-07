@@ -59,6 +59,8 @@ public class ClubFeatureService {
     @RecordClubActivity(subject = "기능관리", failureDetail = "활성 기능 구성을 업데이트하지 못했습니다.")
     public List<ClubFeatureResponse> updateClubFeatures(Long clubId, String userKey, UpdateClubFeaturesRequest request) {
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireAdmin(clubId, userKey);
+        clubRepository.findForUpdate(clubId)
+                .orElseThrow(() -> new SemoException.ResourceNotFoundException("Club", "clubId", clubId));
         List<FeatureCatalog> catalogs = featureCatalogRepository.findByActiveTrueOrderBySortOrderAscFeatureKeyAsc();
         Set<String> allowedFeatureKeys = catalogs.stream()
                 .map(FeatureCatalog::getFeatureKey)

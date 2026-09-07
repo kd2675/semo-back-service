@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface TodoItemRepository extends JpaRepository<TodoItem, Long> {
+    boolean existsByClubIdAndStatusCodeNot(Long clubId, String statusCode);
     List<TodoItem> findByClubIdOrderByTodoItemIdDesc(Long clubId);
 
     List<TodoItem> findByClubIdOrderByTodoItemIdDesc(Long clubId, Pageable pageable);

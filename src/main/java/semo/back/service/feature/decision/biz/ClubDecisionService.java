@@ -29,6 +29,8 @@ import semo.back.service.database.pub.repository.ClubProfileRepository;
 import semo.back.service.database.pub.repository.ClubRepository;
 import semo.back.service.database.pub.repository.DecisionParticipantRepository;
 import semo.back.service.database.pub.repository.DecisionRecordRepository;
+import semo.back.service.database.pub.repository.DecisionFollowUpRepository;
+import semo.back.service.feature.decision.vo.DecisionFollowUpSummaryResponse;
 import semo.back.service.database.pub.repository.DecisionResourceLinkRepository;
 import semo.back.service.feature.activity.biz.ClubActivityContextHolder;
 import semo.back.service.feature.activity.biz.RecordClubActivity;
@@ -62,6 +64,7 @@ public class ClubDecisionService {
     private final ClubOperatingTermRepository clubOperatingTermRepository;
     private final ClubProfileRepository clubProfileRepository;
     private final DecisionRecordRepository decisionRecordRepository;
+    private final DecisionFollowUpRepository decisionFollowUpRepository;
     private final DecisionParticipantRepository decisionParticipantRepository;
     private final DecisionResourceLinkRepository decisionResourceLinkRepository;
     private final DecisionResourceResolver decisionResourceResolver;
@@ -428,6 +431,11 @@ public class ClubDecisionService {
             return List.of();
         }
         List<Long> recordIds = records.stream().map(DecisionRecord::getDecisionRecordId).toList();
+        Map<Long, DecisionFollowUpSummaryResponse> followUpByRecord = clubFeatureService.isFeatureEnabled(clubId, "TODO")
+                ? decisionFollowUpRepository.findProgress(clubId, recordIds, LocalDateTime.now()).stream()
+                    .collect(Collectors.toMap(DecisionFollowUpRepository.Progress::getDecisionRecordId,
+                            progress -> new DecisionFollowUpSummaryResponse(progress.getTotalCount(), progress.getCompletedCount(), progress.getOverdueCount())))
+                : Map.of();
         Map<Long, List<DecisionParticipant>> participantsByRecord = decisionParticipantRepository
                 .findByDecisionRecordIdInOrderByDecisionParticipantIdAsc(recordIds).stream()
                 .collect(Collectors.groupingBy(
@@ -475,7 +483,8 @@ public class ClubDecisionService {
                         resourcesByRecord.getOrDefault(record.getDecisionRecordId(), List.of()),
                         profilesById,
                         termsById,
-                        decisionsById
+                        decisionsById,
+                        followUpByRecord.get(record.getDecisionRecordId())
                 ))
                 .toList();
     }
@@ -486,7 +495,8 @@ public class ClubDecisionService {
             List<DecisionResourceLink> resources,
             Map<Long, ClubProfile> profilesById,
             Map<Long, ClubOperatingTerm> termsById,
-            Map<Long, DecisionRecord> decisionsById
+            Map<Long, DecisionRecord> decisionsById,
+            DecisionFollowUpSummaryResponse followUpSummary
     ) {
         ClubProfile createdBy = profilesById.get(record.getCreatedByClubProfileId());
         ClubProfile confirmedBy = profilesById.get(record.getConfirmedByClubProfileId());
@@ -530,7 +540,8 @@ public class ClubDecisionService {
                                 item.getResourceTitleSnapshot(),
                                 item.getResourcePathSnapshot()
                         ))
-                        .toList()
+                        .toList(),
+                followUpSummary
         );
     }
 

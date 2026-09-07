@@ -11,6 +11,7 @@ import java.util.Optional;
 import org.springframework.data.domain.Pageable;
 
 public interface ClubScheduleEventRepository extends JpaRepository<ClubScheduleEvent, Long> {
+    boolean existsByClubIdAndEventStatusNot(Long clubId, String eventStatus);
     Optional<ClubScheduleEvent> findByEventIdAndClubId(Long eventId, Long clubId);
 
     Optional<ClubScheduleEvent> findByLinkedNoticeId(Long linkedNoticeId);

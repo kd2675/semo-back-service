@@ -24,6 +24,19 @@ CREATE TABLE IF NOT EXISTS profile_user (
 CREATE INDEX idx_profile_user_display_name
     ON profile_user (display_name);
 
+-- Private menu snapshots, shared across clubs owned/managed by the same account.
+-- feature_keys stores ordered, validated uppercase identifiers only (comma separated).
+CREATE TABLE IF NOT EXISTS menu_preset (
+    menu_preset_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    profile_id BIGINT NOT NULL,
+    name VARCHAR(40) NOT NULL,
+    feature_keys VARCHAR(4096) NOT NULL,
+    create_date DATETIME NOT NULL,
+    update_date DATETIME NOT NULL,
+    CONSTRAINT uk_menu_preset_profile_name UNIQUE (profile_id, name),
+    CONSTRAINT fk_menu_preset_profile FOREIGN KEY (profile_id) REFERENCES profile_user (profile_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- ============================================================
 -- Club root
 -- ============================================================

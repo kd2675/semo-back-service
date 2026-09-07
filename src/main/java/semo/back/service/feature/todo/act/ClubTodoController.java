@@ -93,6 +93,8 @@ public class ClubTodoController {
             @RequestParam(required = false) String applicationFilter,
             @RequestParam(required = false) Long cursorTodoItemId,
             @RequestParam(required = false) Integer size,
+            @RequestParam(required = false) Long includeScheduleEventId,
+            @RequestParam(required = false) Long includeDecisionRecordId,
             UserContext userContext
     ) {
         return ResponseDataDTO.of(
@@ -103,7 +105,9 @@ public class ClubTodoController {
                         assignmentFilter,
                         applicationFilter,
                         cursorTodoItemId,
-                        size
+                        size,
+                        includeScheduleEventId,
+                        includeDecisionRecordId
                 ),
                 "할 일 운영 조회 성공"
         );

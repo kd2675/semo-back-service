@@ -316,6 +316,21 @@ public class ClubTodoService {
             Long cursorTodoItemId,
             Integer size
     ) {
+        return getAdminTodos(clubId, userKey, statusFilter, assignmentFilter, applicationFilter,
+                cursorTodoItemId, size, null, null);
+    }
+
+    public ClubAdminTodoResponse getAdminTodos(
+            Long clubId,
+            String userKey,
+            String statusFilter,
+            String assignmentFilter,
+            String applicationFilter,
+            Long cursorTodoItemId,
+            Integer size,
+            Long includeScheduleEventId,
+            Long includeDecisionRecordId
+    ) {
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
         requireTodoFeature(clubId);
         requireAdminTodoView(access);
@@ -383,8 +398,8 @@ public class ClubTodoService {
                 Math.toIntExact(todoItemApplicationRepository.countPendingApplicationsForClub(clubId)),
                 Math.toIntExact(todoItemRepository.countOverdueForAdmin(clubId, now)),
                 availableMembers,
-                buildScheduleOptions(clubId),
-                buildDecisionOptions(clubId),
+                buildScheduleOptions(clubId, includeScheduleEventId),
+                buildDecisionOptions(clubId, includeDecisionRecordId),
                 pageItems.stream()
                         .map(item -> clubTodoViewSupport.toSummaryResponse(
                                 item,
@@ -1087,16 +1102,25 @@ public class ClubTodoService {
         }
     }
 
-    private List<TodoScheduleOptionResponse> buildScheduleOptions(Long clubId) {
+    private List<TodoScheduleOptionResponse> buildScheduleOptions(Long clubId, Long includeEventId) {
         if (!clubFeatureService.isFeatureEnabled(clubId, "SCHEDULE_MANAGE")) {
             return List.of();
         }
         LocalDateTime lowerBound = LocalDateTime.now().minusDays(30);
-        return clubScheduleEventRepository.findAllActiveEvents(clubId).stream()
+        Map<Long, ClubScheduleEvent> options = new LinkedHashMap<>();
+        clubScheduleEventRepository.findAllActiveEvents(clubId).stream()
                 .filter(event -> event.getEndAt() == null
                         ? !event.getStartAt().isBefore(lowerBound)
                         : !event.getEndAt().isBefore(lowerBound))
                 .limit(40)
+                .forEach(event -> options.put(event.getEventId(), event));
+        // A source page can link older records without expanding the default selector indefinitely.
+        if (includeEventId != null) {
+            clubScheduleEventRepository.findByEventIdAndClubId(includeEventId, clubId)
+                    .filter(event -> !"CANCELLED".equals(event.getEventStatus()))
+                    .ifPresent(event -> options.putIfAbsent(event.getEventId(), event));
+        }
+        return options.values().stream()
                 .map(event -> new TodoScheduleOptionResponse(
                         event.getEventId(),
                         event.getTitle(),
@@ -1106,11 +1130,21 @@ public class ClubTodoService {
                 .toList();
     }
 
-    private List<TodoDecisionOptionResponse> buildDecisionOptions(Long clubId) {
+    private List<TodoDecisionOptionResponse> buildDecisionOptions(Long clubId, Long includeRecordId) {
         if (!clubFeatureService.isFeatureEnabled(clubId, "DECISION_LOG")) {
             return List.of();
         }
-        return decisionRecordRepository.findTodoLinkOptions(clubId, PageRequest.of(0, 40)).stream()
+        Map<Long, DecisionRecord> options = new LinkedHashMap<>();
+        decisionRecordRepository.findTodoLinkOptions(clubId, PageRequest.of(0, 40))
+                .forEach(decision -> options.put(decision.getDecisionRecordId(), decision));
+        if (includeRecordId != null) {
+            decisionRecordRepository.findByDecisionRecordIdAndClubIdAndDeletedFalse(includeRecordId, clubId)
+                    .filter(decision -> "MEMBERS".equals(decision.getVisibilityScope()))
+                    .filter(decision -> "CONFIRMED".equals(decision.getStatusCode())
+                            || "SUPERSEDED".equals(decision.getStatusCode()))
+                    .ifPresent(decision -> options.putIfAbsent(decision.getDecisionRecordId(), decision));
+        }
+        return options.values().stream()
                 .map(decision -> new TodoDecisionOptionResponse(
                         decision.getDecisionRecordId(),
                         decision.getTitle(),
