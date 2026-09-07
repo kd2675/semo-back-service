@@ -417,6 +417,12 @@
 
 ## Coding Notes For This Codebase
 
+- 모임 테마: `feature/appearance`, 테이블 `club_appearance`, 활성 멤버 GET `/api/semo/v1/clubs/{clubId}/appearance`, 운영자 PUT `/api/semo/v1/clubs/{clubId}/admin/appearance`. 기존 DB에는 `src/main/resources/db/ddl/semo_club_appearance_apply.sql`을 먼저 적용합니다.
+- `club-theme-keys.txt`는 프론트의 개별 JSON으로부터 `npm run themes:sync`가 생성합니다. 테마 추가/중단 시 두 저장소의 생성물을 함께 배포하고 백엔드를 재시작합니다. `../semo-front-service/SEMO_THEME_GUIDE.md`에 관리 방법이 있습니다.
+- 테마 HTTP 검증: 폐기 가능한 `journeyServer` 실행 후 `node scripts/verify-club-appearance.mjs`. 원격 DB에는 테스트 모임/테마를 작성하지 않습니다.
+- 모임 검색 `GET /api/semo/v1/clubs/discover`는 각 결과의 `themeKey`를 함께 반환합니다. 공개·활성·미가입 필터와 정렬을 유지하고 표시할 모임의 외관을 한 번에 조회합니다. 설정 행이 없으면 `base-semo`이며 멤버 전용 `/appearance` 권한과 revision은 공개하지 않습니다. 검색 테마 반영에는 백엔드 재시작/배포가 필요하지만 추가 DDL은 없습니다.
+- 모임 생성 POST `/api/semo/v1/clubs`의 선택 항목 `themeKey`는 기존 `club_appearance`에 생성 트랜잭션으로 함께 저장합니다. 생략/null은 세모 블루, 알 수 없는/선택 중단된 키는 400입니다. 응답 `appearance: { themeKey, revision }`는 생성 직후 화면과 후속 변경 버전의 기준입니다. 별도 추가 DDL은 없으며 API 변경 반영에는 백엔드 재시작/배포가 필요합니다.
+
 - 신규 외부 HTTP 호출은 현재 코드처럼 `RestClient` 패턴을 우선합니다.
 - DTO는 Java `record` 친화적으로 설계돼 있습니다.
 - 리스트 변환은 `stream().toList()` 스타일이 이미 많이 쓰이고 있습니다.

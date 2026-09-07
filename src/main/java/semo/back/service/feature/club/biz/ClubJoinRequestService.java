@@ -7,12 +7,14 @@ import org.springframework.util.StringUtils;
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.common.util.ImageFileUrlResolver;
 import semo.back.service.database.pub.entity.Club;
+import semo.back.service.database.pub.entity.ClubAppearance;
 import semo.back.service.database.pub.entity.ClubActivityTag;
 import semo.back.service.database.pub.entity.ClubJoinRequest;
 import semo.back.service.database.pub.entity.ClubMember;
 import semo.back.service.database.pub.entity.ClubProfile;
 import semo.back.service.database.pub.entity.ProfileUser;
 import semo.back.service.database.pub.repository.ClubJoinRequestRepository;
+import semo.back.service.database.pub.repository.ClubAppearanceRepository;
 import semo.back.service.database.pub.repository.ClubActivityTagRepository;
 import semo.back.service.database.pub.repository.ClubMemberRepository;
 import semo.back.service.database.pub.repository.ClubProfileRepository;
@@ -20,6 +22,7 @@ import semo.back.service.database.pub.repository.ClubRepository;
 import semo.back.service.database.pub.repository.ProfileUserRepository;
 import semo.back.service.feature.activity.biz.ClubActivityContextHolder;
 import semo.back.service.feature.activity.biz.RecordClubActivity;
+import semo.back.service.feature.appearance.biz.ClubThemeCatalog;
 import semo.back.service.feature.club.biz.policy.ClubAccessResolver;
 import semo.back.service.feature.club.biz.support.ClubProfileProvisioner;
 import semo.back.service.feature.club.biz.support.ClubClassificationSupport;
@@ -66,6 +69,7 @@ public class ClubJoinRequestService {
     private static final DateTimeFormatter REQUESTED_LABEL_FORMATTER = DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm", Locale.KOREAN);
 
     private final ClubRepository clubRepository;
+    private final ClubAppearanceRepository clubAppearanceRepository;
     private final ClubActivityTagRepository clubActivityTagRepository;
     private final ClubMemberRepository clubMemberRepository;
     private final ClubProfileRepository clubProfileRepository;
@@ -119,9 +123,16 @@ public class ClubJoinRequestService {
         Map<Long, ClubGrowthCoreResponse> growthCoreByClubId = clubGrowthCoreQueryService.getByClubIds(clubIds);
 
         Comparator<Club> comparator = buildDiscoverComparator(normalizedQuery, preferredCategoryKeys, preferredActivityTags, publicActivityTagsByClubId, joinRequestByClubId);
-        List<ClubDiscoverSummaryResponse> clubs = publicClubs.stream()
+        List<Club> visibleClubs = publicClubs.stream()
                 .sorted(comparator)
                 .limit(DISCOVER_LIMIT)
+                .toList();
+        // Public discovery only exposes the selected theme key, not member-only appearance/revision data.
+        // Fetch the displayed clubs in one batch; never issue an appearance query per search result.
+        Map<Long, String> themeKeyByClubId = clubAppearanceRepository
+                .findAllById(visibleClubs.stream().map(Club::getClubId).toList()).stream()
+                .collect(Collectors.toMap(ClubAppearance::getClubId, ClubAppearance::getThemeKey));
+        List<ClubDiscoverSummaryResponse> clubs = visibleClubs.stream()
                 .map(club -> toDiscoverSummary(
                         club,
                         publicActivityTagsByClubId.getOrDefault(club.getClubId(), List.of()),
@@ -134,7 +145,8 @@ public class ClubJoinRequestService {
                                 club.getCategoryKey()
                         ).activityCategory()),
                         hasMatchingTags(preferredActivityTags, publicActivityTagsByClubId.getOrDefault(club.getClubId(), List.of())),
-                        growthCoreByClubId.get(club.getClubId())
+                        growthCoreByClubId.get(club.getClubId()),
+                        themeKeyByClubId.getOrDefault(club.getClubId(), ClubThemeCatalog.DEFAULT_THEME)
                 ))
                 .toList();
 
@@ -381,7 +393,8 @@ public class ClubJoinRequestService {
             ClubJoinRequest joinRequest,
             boolean recommendedByCategory,
             boolean recommendedByTags,
-            ClubGrowthCoreResponse growthCore
+            ClubGrowthCoreResponse growthCore,
+            String themeKey
     ) {
         String fileName = club.getImageFileName();
         ClubClassificationSupport.ResolvedClubClassification resolvedClassification = clubClassificationSupport.resolveStored(
@@ -415,7 +428,8 @@ public class ClubJoinRequestService {
                 joinRequest == null ? null : joinRequest.getClubJoinRequestId(),
                 recommendedByCategory,
                 recommendedByTags,
-                growthCore
+                growthCore,
+                themeKey
         );
     }
 

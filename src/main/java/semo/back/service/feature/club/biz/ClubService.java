@@ -10,12 +10,14 @@ import semo.back.service.common.exception.SemoException;
 import semo.back.service.common.util.ImageFileUrlResolver;
 import semo.back.service.common.util.ImageFinalizeClient;
 import semo.back.service.database.pub.entity.Club;
+import semo.back.service.database.pub.entity.ClubAppearance;
 import semo.back.service.database.pub.entity.ClubActivityTag;
 import semo.back.service.database.pub.entity.ClubMember;
 import semo.back.service.database.pub.entity.ClubNotice;
 import semo.back.service.database.pub.entity.ClubProfile;
 import semo.back.service.database.pub.entity.ClubScheduleEvent;
 import semo.back.service.database.pub.repository.ClubNoticeBoardFeedRow;
+import semo.back.service.database.pub.repository.ClubAppearanceRepository;
 import semo.back.service.database.pub.repository.ClubMemberRepository;
 import semo.back.service.database.pub.repository.ClubActivityTagRepository;
 import semo.back.service.database.pub.repository.ClubNoticeRepository;
@@ -24,6 +26,8 @@ import semo.back.service.database.pub.repository.ClubRepository;
 import semo.back.service.database.pub.repository.ClubScheduleEventRepository;
 import semo.back.service.feature.activity.biz.ClubActivityContextHolder;
 import semo.back.service.feature.activity.biz.RecordClubActivity;
+import semo.back.service.feature.appearance.biz.ClubThemeCatalog;
+import semo.back.service.feature.appearance.vo.ClubAppearanceResponse;
 import semo.back.service.feature.club.biz.catalog.ClubRegionCatalog;
 import semo.back.service.feature.club.biz.policy.ClubAccessResolver;
 import semo.back.service.feature.club.biz.support.ClubProfileProvisioner;
@@ -75,6 +79,7 @@ public class ClubService {
     private static final DateTimeFormatter SCHEDULE_TIME_FORMATTER = DateTimeFormatter.ofPattern("hh:mm a", Locale.ENGLISH);
 
     private final ClubRepository clubRepository;
+    private final ClubAppearanceRepository clubAppearanceRepository;
     private final ClubActivityTagRepository clubActivityTagRepository;
     private final ClubMemberRepository clubMemberRepository;
     private final ClubProfileRepository clubProfileRepository;
@@ -89,9 +94,14 @@ public class ClubService {
     private final ClubProfileProvisioner clubProfileProvisioner;
     private final ClubGrowthCoreQueryService clubGrowthCoreQueryService;
 
+    /** Create the club, owner and initial theme atomically; never follow creation with a separate theme request. */
     @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     public ClubCreateResponse createClub(String userKey, String userName, CreateClubRequest request) {
         validateRequest(request);
+        String themeKey = request.themeKey() == null ? ClubThemeCatalog.DEFAULT_THEME : request.themeKey();
+        if (!ClubThemeCatalog.KEYS.contains(themeKey)) {
+            throw new SemoException.ValidationException("선택한 테마를 사용할 수 없습니다. 다른 테마를 선택해 주세요.");
+        }
 
         Long profileId = profileUserService.resolveProfileId(userKey, userName);
         LocalDateTime now = LocalDateTime.now();
@@ -142,6 +152,12 @@ public class ClubService {
 
         clubProfileProvisioner.ensureProfile(membership, userName, null, null);
         ClubGrowthCoreResponse growthCore = clubGrowthCoreQueryService.get(club.getClubId());
+        // The newly inserted club is not visible to other transactions yet. Defaults need no extra row.
+        ClubAppearance appearance = new ClubAppearance(club.getClubId());
+        if (!ClubThemeCatalog.DEFAULT_THEME.equals(themeKey)) {
+            appearance.apply(themeKey);
+            clubAppearanceRepository.saveAndFlush(appearance);
+        }
 
         return new ClubCreateResponse(
                 club.getClubId(),
@@ -164,7 +180,8 @@ public class ClubService {
                 finalImageFileName,
                 imageFileUrlResolver.resolveImageUrl(finalImageFileName),
                 imageFileUrlResolver.resolveThumbnailUrl(finalImageFileName),
-                growthCore
+                growthCore,
+                new ClubAppearanceResponse(appearance.getThemeKey(), appearance.getRevision())
         );
     }
 

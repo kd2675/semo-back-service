@@ -17,6 +17,9 @@ import semo.back.service.database.pub.repository.ClubJoinRequestRepository;
 import semo.back.service.database.pub.repository.ClubMemberRepository;
 import semo.back.service.database.pub.repository.ClubProfileRepository;
 import semo.back.service.database.pub.repository.ClubRepository;
+import semo.back.service.database.pub.repository.ClubAppearanceRepository;
+import semo.back.service.feature.appearance.biz.ClubAppearanceService;
+import semo.back.service.feature.appearance.vo.UpdateClubAppearanceRequest;
 import semo.back.service.database.pub.repository.ClubScheduleEventRepository;
 import semo.back.service.database.pub.repository.ClubScheduleVoteOptionRepository;
 import semo.back.service.database.pub.repository.ClubScheduleVoteRepository;
@@ -31,6 +34,8 @@ import semo.back.service.feature.club.vo.SubmitClubJoinRequestRequest;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -44,6 +49,12 @@ class ClubJoinRequestServiceTest {
 
     @Autowired
     private ClubService clubService;
+
+    @Autowired
+    private ClubAppearanceService clubAppearanceService;
+
+    @Autowired
+    private ClubAppearanceRepository clubAppearanceRepository;
 
     @Autowired
     private ClubJoinRequestRepository clubJoinRequestRepository;
@@ -323,7 +334,47 @@ class ClubJoinRequestServiceTest {
         assertThat(response.latestRequestedAtLabel()).isNotBlank();
     }
 
+    @Test
+    void getDiscoverClubs_distinctSavedThemes_returnsEachClubsTheme() {
+        Long tennis = clubService.createClub("theme-owner-a", "Owner A",
+                new CreateClubRequest("Theme Tennis", null, "TENNIS", "PUBLIC", "OPEN", null)).clubId();
+        Long night = clubService.createClub("theme-owner-b", "Owner B",
+                new CreateClubRequest("Theme Night", null, "OTHER", "PUBLIC", "APPROVAL", null)).clubId();
+        clubAppearanceService.update(tennis, "theme-owner-a", new UpdateClubAppearanceRequest("sports-center", 0L));
+        clubAppearanceService.update(night, "theme-owner-b", new UpdateClubAppearanceRequest("base-night", 0L));
+        createProfileUser("theme-discoverer", "Discoverer");
+
+        var themes = clubJoinRequestService.getDiscoverClubs("theme-discoverer", "Theme").clubs().stream()
+                .collect(Collectors.toMap(club -> club.clubId(), club -> club.themeKey()));
+
+        assertThat(themes).isEqualTo(Map.of(tennis, "sports-center", night, "base-night"));
+    }
+
+    @Test
+    void getDiscoverClubs_noAppearanceRow_returnsDefaultTheme() {
+        clubService.createClub("theme-default-owner", "Owner",
+                new CreateClubRequest("Default Theme Club", null, "OTHER", "PUBLIC", "OPEN", null));
+        createProfileUser("theme-default-viewer", "Viewer");
+
+        assertThat(clubJoinRequestService.getDiscoverClubs("theme-default-viewer", null).clubs().getFirst().themeKey())
+                .isEqualTo("base-semo");
+    }
+
+    @Test
+    void getDiscoverClubs_themeChanged_returnsLatestSavedTheme() {
+        Long clubId = clubService.createClub("theme-update-owner", "Owner",
+                new CreateClubRequest("Updated Theme Club", null, "OTHER", "PUBLIC", "OPEN", null)).clubId();
+        createProfileUser("theme-update-viewer", "Viewer");
+        clubAppearanceService.update(clubId, "theme-update-owner", new UpdateClubAppearanceRequest("sports-center", 0L));
+        clubJoinRequestService.getDiscoverClubs("theme-update-viewer", "Updated");
+        clubAppearanceService.update(clubId, "theme-update-owner", new UpdateClubAppearanceRequest("reading-library", 1L));
+
+        assertThat(clubJoinRequestService.getDiscoverClubs("theme-update-viewer", "Updated").clubs().getFirst().themeKey())
+                .isEqualTo("reading-library");
+    }
+
     private void cleanup() {
+        clubAppearanceRepository.deleteAll();
         clubJoinRequestRepository.deleteAll();
         clubScheduleVoteSelectionRepository.deleteAll();
         clubScheduleVoteOptionRepository.deleteAll();

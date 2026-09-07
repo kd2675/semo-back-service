@@ -2,6 +2,7 @@ package semo.back.service.feature.club.vo;
 
 import java.util.List;
 
+import semo.back.service.feature.appearance.vo.ClubAppearanceResponse;
 import semo.back.service.feature.growth.vo.ClubGrowthCoreResponse;
 
 public record ClubCreateResponse(
@@ -25,6 +26,7 @@ public record ClubCreateResponse(
         String fileName,
         String imageUrl,
         String thumbnailUrl,
-        ClubGrowthCoreResponse growthCore
+        ClubGrowthCoreResponse growthCore,
+        ClubAppearanceResponse appearance
 ) {
 }

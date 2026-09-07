@@ -65,6 +65,16 @@ CREATE TABLE IF NOT EXISTS club (
 CREATE INDEX idx_club_category_active
     ON club (category_key, active, club_id);
 
+-- Shared visual setting, independent of club classification and account menu presets.
+CREATE TABLE IF NOT EXISTS club_appearance (
+    club_id BIGINT NOT NULL PRIMARY KEY,
+    theme_key VARCHAR(60) NOT NULL DEFAULT 'base-semo',
+    revision BIGINT NOT NULL DEFAULT 0,
+    create_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    update_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+    CONSTRAINT fk_club_appearance_club FOREIGN KEY (club_id) REFERENCES club (club_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ============================================================
 -- Mandatory club growth core
 -- Created with every club. This is an always-on projection, not a

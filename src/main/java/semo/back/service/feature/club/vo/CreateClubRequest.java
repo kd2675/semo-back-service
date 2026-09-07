@@ -46,8 +46,23 @@ public record CreateClubRequest(
         String regionDepth2Name,
 
         @Size(max = 255, message = "이미지 파일 이름이 너무 깁니다.")
-        String fileName
+        String fileName,
+
+        @Size(max = 60, message = "테마 키는 60자 이하여야 합니다.")
+        String themeKey
 ) {
+    /** Older callers may omit the initial appearance; the service chooses the default theme. */
+    public CreateClubRequest(
+            String name, String description, String categoryKey, String activityCategory,
+            List<String> activityTags, String affiliationType, String visibilityStatus,
+            String membershipPolicy, String regionScope, String regionDepth1Code,
+            String regionDepth2Code, String regionDepth1Name, String regionDepth2Name, String fileName
+    ) {
+        this(name, description, categoryKey, activityCategory, activityTags, affiliationType,
+                visibilityStatus, membershipPolicy, regionScope, regionDepth1Code, regionDepth2Code,
+                regionDepth1Name, regionDepth2Name, fileName, null);
+    }
+
     public CreateClubRequest(
             String name,
             String description,

@@ -29,6 +29,7 @@ public record ClubDiscoverSummaryResponse(
         Long clubJoinRequestId,
         boolean recommendedByCategory,
         boolean recommendedByTags,
-        ClubGrowthCoreResponse growthCore
+        ClubGrowthCoreResponse growthCore,
+        String themeKey
 ) {
 }
