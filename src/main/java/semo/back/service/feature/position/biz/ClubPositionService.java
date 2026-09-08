@@ -17,6 +17,7 @@ import semo.back.service.database.pub.entity.ClubFeature;
 import semo.back.service.database.pub.entity.FeatureCatalog;
 import semo.back.service.database.pub.entity.FeaturePermissionCatalog;
 import semo.back.service.database.pub.repository.ClubFeatureRepository;
+import semo.back.service.database.pub.repository.ClubRepository;
 import semo.back.service.database.pub.repository.ClubMemberPositionRepository;
 import semo.back.service.database.pub.repository.ClubMemberPositionHistoryRepository;
 import semo.back.service.database.pub.repository.ClubPositionPermissionRepository;
@@ -72,6 +73,7 @@ public class ClubPositionService {
     private static final DateTimeFormatter DATE_TIME_LABEL_FORMATTER = DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm", Locale.KOREAN);
 
     private final ClubAccessResolver clubAccessResolver;
+    private final ClubRepository clubRepository;
     private final ClubPositionAccessPolicy clubPositionAccessPolicy;
     private final ClubPositionGrantService clubPositionGrantService;
     private final ClubPositionPermissionEvaluator clubPositionPermissionEvaluator;
@@ -113,6 +115,7 @@ public class ClubPositionService {
     @Transactional(transactionManager = "pubTransactionManager")
     @RecordClubActivity(subject = "직책관리")
     public ClubPositionDetailResponse createPosition(Long clubId, String userKey, CreateClubPositionRequest request) {
+        lockAssignments(clubId);
         requireRoleManagementFeature(clubId);
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireAdmin(clubId, userKey);
         PermissionCatalogSnapshot permissionCatalogSnapshot = loadPermissionCatalogSnapshot(clubId);
@@ -154,6 +157,7 @@ public class ClubPositionService {
             String userKey,
             UpdateClubPositionRequest request
     ) {
+        lockAssignments(clubId);
         requireRoleManagementFeature(clubId);
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireAdmin(clubId, userKey);
         PermissionCatalogSnapshot permissionCatalogSnapshot = loadPermissionCatalogSnapshot(clubId);
@@ -200,6 +204,7 @@ public class ClubPositionService {
     @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "직책관리")
     public void deletePosition(Long clubId, Long clubPositionId, Long expectedVersion, String userKey) {
+        lockAssignments(clubId);
         requireRoleManagementFeature(clubId);
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireAdmin(clubId, userKey);
         ClubPosition current = requirePosition(clubId, clubPositionId);
@@ -288,6 +293,7 @@ public class ClubPositionService {
             List<Long> clubPositionIds
     ) {
         Long clubId = actorAccess.club().getClubId();
+        lockAssignments(clubId);
         if (!clubId.equals(target.getClubId())) {
             throw new SemoException.ValidationException("다른 모임의 멤버 직책은 변경할 수 없습니다.");
         }
@@ -366,6 +372,12 @@ public class ClubPositionService {
     private void closeOpenHistories(Long clubMemberId, Long clubPositionId, Long actorClubProfileId, LocalDateTime endedAt) {
         clubMemberPositionHistoryRepository.findOpenHistories(clubMemberId, clubPositionId)
                 .forEach(history -> history.close(actorClubProfileId, endedAt));
+    }
+
+    /** Serializes role policy edits and assignments with feature and member configuration changes. */
+    private void lockAssignments(Long clubId) {
+        clubRepository.findForUpdate(clubId)
+                .orElseThrow(() -> new SemoException.ResourceNotFoundException("Club", "clubId", clubId));
     }
 
     private void closeOpenHistoriesForPosition(Long clubId, Long clubPositionId, Long actorClubProfileId, LocalDateTime endedAt) {

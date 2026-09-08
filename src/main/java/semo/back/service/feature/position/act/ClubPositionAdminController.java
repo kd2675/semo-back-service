@@ -16,6 +16,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.feature.position.biz.ClubPositionService;
+import semo.back.service.feature.position.biz.ClubPositionAssignmentService;
+import semo.back.service.feature.position.vo.ClubPositionAssignmentRequest;
+import semo.back.service.feature.position.vo.ClubPositionAssignmentPreviewResponse;
 import semo.back.service.feature.position.vo.ClubAdminRoleManagementResponse;
 import semo.back.service.feature.position.vo.ClubPositionHistoryResponse;
 import semo.back.service.feature.position.vo.ClubPositionDetailResponse;
@@ -29,6 +32,23 @@ import web.common.core.response.base.dto.ResponseDataDTO;
 @RequiredArgsConstructor
 public class ClubPositionAdminController {
     private final ClubPositionService clubPositionService;
+    private final ClubPositionAssignmentService clubPositionAssignmentService;
+
+    /** Read-only permission delta for selected members; no assignment is made here. */
+    @PostMapping("/assignments/preview")
+    public ResponseDataDTO<ClubPositionAssignmentPreviewResponse> previewAssignments(
+            @PathVariable Long clubId, @Valid @RequestBody ClubPositionAssignmentRequest request, UserContext userContext
+    ) {
+        return ResponseDataDTO.of(clubPositionAssignmentService.preview(clubId, requireUserKey(userContext), request), "직책 변경 미리보기 성공");
+    }
+
+    /** Applies only a still-current preview, atomically across all selected members. */
+    @PutMapping("/assignments")
+    public ResponseDataDTO<ClubPositionAssignmentPreviewResponse> applyAssignments(
+            @PathVariable Long clubId, @Valid @RequestBody ClubPositionAssignmentRequest request, UserContext userContext
+    ) {
+        return ResponseDataDTO.of(clubPositionAssignmentService.apply(clubId, requireUserKey(userContext), request), "직책 배정 변경 성공");
+    }
 
     @GetMapping
     public ResponseDataDTO<ClubAdminRoleManagementResponse> getRoleManagement(

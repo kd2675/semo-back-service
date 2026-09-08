@@ -11,6 +11,30 @@ public final class TestCatalogSeeder {
     private TestCatalogSeeder() {
     }
 
+    /** Policy catalog for disposable role-management browser/HTTP journeys, including starter features. */
+    public static void seedPositionPermissions(semo.back.service.database.pub.repository.FeaturePermissionCatalogRepository repository) {
+        List<String> permissions = List.of(
+                "NOTICE_CREATE|NOTICE|공지 작성|CLUB", "NOTICE_UPDATE_SELF|NOTICE|본인 공지 수정|SELF", "NOTICE_DELETE_SELF|NOTICE|본인 공지 삭제|SELF",
+                "FINANCE_VIEW|FINANCE|재정 조회|CLUB", "FINANCE_BILLING_ISSUE|FINANCE|회비 청구|CLUB", "FINANCE_EXPENSE_CREATE|FINANCE|지출 입력|CLUB",
+                "FINANCE_REQUEST_REVIEW|FINANCE|정산 승인|CLUB", "FINANCE_PAYMENT_UPDATE|FINANCE|수납 상태 변경|CLUB",
+                "FINANCE_EXPORT|FINANCE|재정 내보내기|CLUB", "FINANCE_PERIOD_CLOSE|FINANCE|기간 마감|CLUB",
+                "POLL_CREATE|POLL|투표 작성|CLUB", "POLL_UPDATE_SELF|POLL|본인 투표 수정|SELF", "POLL_DELETE_SELF|POLL|본인 투표 삭제|SELF",
+                "SCHEDULE_CREATE|SCHEDULE_MANAGE|일정 작성|CLUB", "SCHEDULE_UPDATE_SELF|SCHEDULE_MANAGE|본인 일정 수정|SELF", "SCHEDULE_DELETE_SELF|SCHEDULE_MANAGE|본인 일정 삭제|SELF",
+                "ATTENDANCE_MANAGE|ATTENDANCE|참석 관리|CLUB",
+                "TOURNAMENT_RECORD_CREATE|TOURNAMENT_RECORD|대회 작성|CLUB", "TOURNAMENT_RECORD_UPDATE_SELF|TOURNAMENT_RECORD|본인 대회 수정|SELF",
+                "TOURNAMENT_RECORD_PIN|TOURNAMENT_RECORD|대회 고정|CLUB", "TOURNAMENT_RECORD_REVIEW|TOURNAMENT_RECORD|대회 승인|CLUB", "TOURNAMENT_RECORD_DELETE_ANY|TOURNAMENT_RECORD|대회 삭제|CLUB",
+                "BRACKET_CREATE|BRACKET|대진표 작성|CLUB", "BRACKET_UPDATE_SELF|BRACKET|본인 대진표 수정|SELF", "BRACKET_REVIEW|BRACKET|대진표 승인|CLUB", "BRACKET_DELETE_ANY|BRACKET|대진표 삭제|CLUB",
+                "TODO_VIEW|TODO|할 일 조회|CLUB", "TODO_CREATE|TODO|할 일 작성|CLUB", "TODO_ASSIGN|TODO|할 일 배정|CLUB", "TODO_MANAGE_STATUS|TODO|할 일 상태 관리|CLUB", "TODO_DELETE_ANY|TODO|할 일 삭제|CLUB",
+                "HANDOVER_VIEW|HANDOVER|인수인계 조회|CLUB", "HANDOVER_MANAGE|HANDOVER|인수인계 관리|CLUB",
+                "DECISION_VIEW|DECISION_LOG|결정 기록 조회|CLUB", "DECISION_MANAGE|DECISION_LOG|결정 기록 관리|CLUB"
+        );
+        repository.saveAll(permissions.stream().map(value -> {
+            String[] parts = value.split("\\|");
+            return semo.back.service.database.pub.entity.FeaturePermissionCatalog.builder().permissionKey(parts[0]).featureKey(parts[1])
+                    .displayName(parts[2]).description(parts[2]).ownershipScope(parts[3]).active(true).sortOrder(10).build();
+        }).toList());
+    }
+
     public static void seedFeatureCatalogs(FeatureCatalogRepository featureCatalogRepository) {
         featureCatalogRepository.deleteAll();
         featureCatalogRepository.saveAll(List.of(

@@ -56,13 +56,21 @@ public class ClubActivityAspect {
                     recordClubActivity.failureDetail(),
                     recordClubActivity.subject() + " 작업에 실패했습니다."
             );
-            clubActivityRecorder.recordFailureSafely(
-                    clubId,
-                    userKey,
-                    recordClubActivity.subject(),
-                    detail,
-                    resolveErrorMessage(throwable)
-            );
+            String errorMessage = resolveErrorMessage(throwable);
+            Runnable recordFailure = () -> clubActivityRecorder.recordFailureSafely(
+                    clubId, userKey, recordClubActivity.subject(), detail, errorMessage);
+            if (TransactionSynchronizationManager.isActualTransactionActive()
+                    && TransactionSynchronizationManager.isSynchronizationActive()) {
+                // The REQUIRES_NEW log insert checks the club FK. Release the original row lock first.
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCompletion(int status) {
+                        recordFailure.run();
+                    }
+                });
+            } else {
+                recordFailure.run();
+            }
             throw throwable;
         } finally {
             ClubActivityContextHolder.pop();

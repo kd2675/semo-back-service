@@ -70,6 +70,9 @@ class ClubPositionServiceTest {
     private ClubPositionService clubPositionService;
 
     @Autowired
+    private ClubPositionAssignmentService assignmentService;
+
+    @Autowired
     private ClubPositionPermissionEvaluator clubPositionPermissionEvaluator;
 
     @Autowired
@@ -902,6 +905,190 @@ class ClubPositionServiceTest {
                     .extracting(item -> item.displayName())
                     .containsExactly("리더");
         });
+    }
+
+    @Test
+    void previewAssignments_validSelection_doesNotWriteAssignments() {
+        Long clubId = createClub("assignment-owner", "배정 테스트");
+        Long memberId = assignmentMember(clubId, "assignment-member");
+        Long roleId = assignmentRole(clubId, "NOTICE_ONE");
+        assignmentService.preview(clubId, "assignment-owner", assignmentRequest(memberId, List.of(roleId), List.of()));
+        assertThat(clubMemberPositionRepository.findByClubMemberId(memberId)).isEmpty();
+    }
+
+    @Test
+    void applyAssignments_existingOtherRole_preservesOtherRole() {
+        Long clubId = createClub("assignment-owner", "배정 테스트");
+        Long memberId = assignmentMember(clubId, "assignment-member");
+        Long first = assignmentRole(clubId, "NOTICE_ONE");
+        Long second = assignmentRole(clubId, "NOTICE_TWO");
+        applyAssignment(clubId, assignmentRequest(memberId, List.of(first), List.of()));
+        applyAssignment(clubId, assignmentRequest(memberId, List.of(second), List.of()));
+        assertThat(clubMemberPositionRepository.findByClubMemberId(memberId))
+                .extracting(semo.back.service.database.pub.entity.ClubMemberPosition::getClubPositionId).containsExactlyInAnyOrder(first, second);
+    }
+
+    @Test
+    void previewAssignments_overlappingRoleRemoval_keepsEffectivePermissions() {
+        Long clubId = createClub("assignment-owner", "배정 테스트");
+        Long memberId = assignmentMember(clubId, "assignment-member");
+        Long first = assignmentRole(clubId, "NOTICE_ONE");
+        Long second = assignmentRole(clubId, "NOTICE_TWO");
+        applyAssignment(clubId, assignmentRequest(memberId, List.of(first, second), List.of()));
+        var preview = assignmentService.preview(clubId, "assignment-owner", assignmentRequest(memberId, List.of(), List.of(first)));
+        assertThat(preview.members().getFirst().removedPermissions()).isEmpty();
+    }
+
+    @Test
+    void previewAssignments_ownerAssignment_explainsFixedAdminAccess() {
+        Long clubId = createClub("assignment-owner", "배정 테스트");
+        Long memberId = clubAccessResolver.requireAdmin(clubId, "assignment-owner").membership().getClubMemberId();
+        Long roleId = assignmentRole(clubId, "NOTICE_ONE");
+        var preview = assignmentService.preview(clubId, "assignment-owner", assignmentRequest(memberId, List.of(roleId), List.of()));
+        assertThat(preview.members().getFirst().fullAdmin()).isTrue();
+    }
+
+    @Test
+    void applyAssignments_staleMemberAssignments_rejectsWithoutOverwriting() {
+        Long clubId = createClub("assignment-owner", "배정 테스트");
+        Long memberId = assignmentMember(clubId, "assignment-member");
+        Long first = assignmentRole(clubId, "NOTICE_ONE");
+        Long second = assignmentRole(clubId, "NOTICE_TWO");
+        var request = assignmentRequest(memberId, List.of(first), List.of());
+        var preview = assignmentService.preview(clubId, "assignment-owner", request);
+        applyAssignment(clubId, assignmentRequest(memberId, List.of(second), List.of()));
+        assertThatThrownBy(() -> assignmentService.apply(clubId, "assignment-owner", confirmed(request, preview.revision())))
+                .isInstanceOf(SemoException.ConflictException.class);
+    }
+
+    @Test
+    void applyAssignments_changedRolePolicy_requiresAnotherPreview() {
+        Long clubId = createClub("assignment-owner", "배정 테스트");
+        Long memberId = assignmentMember(clubId, "assignment-member");
+        Long roleId = assignmentRole(clubId, "NOTICE_ONE");
+        var request = assignmentRequest(memberId, List.of(roleId), List.of());
+        var preview = assignmentService.preview(clubId, "assignment-owner", request);
+        var position = clubPositionService.getPositionDetail(clubId, roleId, "assignment-owner").position();
+        clubPositionService.updatePosition(clubId, roleId, "assignment-owner", new UpdateClubPositionRequest(
+                position.displayName(), position.positionCode(), position.description(), position.iconName(), position.colorHex(),
+                position.version(), true, List.of()));
+        assertThatThrownBy(() -> assignmentService.apply(clubId, "assignment-owner", confirmed(request, preview.revision())))
+                .isInstanceOf(SemoException.ConflictException.class);
+    }
+
+    @Test
+    void applyAssignments_replacement_updatesBothPeopleAndKeepsOtherDuties() {
+        Long clubId = createClub("assignment-owner", "배정 테스트");
+        Long firstMember = assignmentMember(clubId, "assignment-first");
+        Long secondMember = assignmentMember(clubId, "assignment-second");
+        Long firstRole = assignmentRole(clubId, "NOTICE_ONE");
+        Long otherRole = assignmentRole(clubId, "NOTICE_TWO");
+        applyAssignment(clubId, assignmentRequest(firstMember, List.of(firstRole, otherRole), List.of()));
+        var request = new semo.back.service.feature.position.vo.ClubPositionAssignmentRequest(List.of(
+                new semo.back.service.feature.position.vo.ClubPositionAssignmentRequest.Change(firstMember, List.of(), List.of(firstRole)),
+                new semo.back.service.feature.position.vo.ClubPositionAssignmentRequest.Change(secondMember, List.of(firstRole), List.of())
+        ), null);
+        applyAssignment(clubId, request);
+        assertThat(clubMemberPositionRepository.findAll()).extracting(row -> row.getClubMemberId() + ":" + row.getClubPositionId())
+                .containsExactlyInAnyOrder(firstMember + ":" + otherRole, secondMember + ":" + firstRole);
+    }
+
+    @Test
+    void applyAssignments_invalidSecondMember_doesNotApplyFirstMember() {
+        Long clubId = createClub("assignment-owner", "배정 테스트");
+        Long memberId = assignmentMember(clubId, "assignment-member");
+        Long roleId = assignmentRole(clubId, "NOTICE_ONE");
+        var request = new semo.back.service.feature.position.vo.ClubPositionAssignmentRequest(List.of(
+                new semo.back.service.feature.position.vo.ClubPositionAssignmentRequest.Change(memberId, List.of(roleId), List.of()),
+                new semo.back.service.feature.position.vo.ClubPositionAssignmentRequest.Change(Long.MAX_VALUE, List.of(roleId), List.of())
+        ), "invalid");
+        try { assignmentService.apply(clubId, "assignment-owner", request); } catch (SemoException.ForbiddenException expected) { /* No partial writes. */ }
+        assertThat(clubMemberPositionRepository.findByClubMemberId(memberId)).isEmpty();
+    }
+
+    @Test
+    void previewAssignments_memberActor_cannotManagePositions() {
+        Long clubId = createClub("assignment-owner", "배정 테스트");
+        Long memberId = assignmentMember(clubId, "assignment-member");
+        Long roleId = assignmentRole(clubId, "NOTICE_ONE");
+        assertThatThrownBy(() -> assignmentService.preview(clubId, "assignment-member", assignmentRequest(memberId, List.of(roleId), List.of())))
+                .isInstanceOf(SemoException.ForbiddenException.class);
+    }
+
+    @Test
+    void applyAssignments_unrelatedMembersAssignment_keepsPreviewValid() {
+        Long clubId = createClub("assignment-owner", "배정 테스트");
+        Long first = assignmentMember(clubId, "assignment-first");
+        Long second = assignmentMember(clubId, "assignment-second");
+        Long roleId = assignmentRole(clubId, "NOTICE_ONE");
+        var request = assignmentRequest(first, List.of(roleId), List.of());
+        var preview = assignmentService.preview(clubId, "assignment-owner", request);
+        applyAssignment(clubId, assignmentRequest(second, List.of(roleId), List.of()));
+        assignmentService.apply(clubId, "assignment-owner", confirmed(request, preview.revision()));
+        assertThat(clubMemberPositionRepository.findByClubMemberId(first))
+                .extracting(row -> row.getClubPositionId()).containsExactly(roleId);
+    }
+
+    @Test
+    void previewAssignments_otherClubsPosition_rejectsSelection() {
+        Long clubId = createClub("assignment-owner", "배정 테스트");
+        Long otherClubId = createClub("assignment-owner", "다른 모임");
+        Long memberId = assignmentMember(clubId, "assignment-member");
+        Long otherRole = assignmentRole(otherClubId, "NOTICE_ONE");
+        assertThatThrownBy(() -> assignmentService.preview(clubId, "assignment-owner",
+                assignmentRequest(memberId, List.of(otherRole), List.of())))
+                .isInstanceOf(SemoException.ValidationException.class);
+    }
+
+    @Test
+    void applyAssignments_concurrentSamePreview_onlyOneApplies() throws Exception {
+        Long clubId = createClub("assignment-owner", "배정 테스트");
+        Long memberId = assignmentMember(clubId, "assignment-member");
+        Long roleId = assignmentRole(clubId, "NOTICE_ONE");
+        var request = assignmentRequest(memberId, List.of(roleId), List.of());
+        var preview = assignmentService.preview(clubId, "assignment-owner", request);
+        var confirmed = confirmed(request, preview.revision());
+        var start = new java.util.concurrent.CountDownLatch(1);
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            java.util.concurrent.Callable<Boolean> action = () -> {
+                start.await();
+                try { assignmentService.apply(clubId, "assignment-owner", confirmed); return true; }
+                catch (SemoException.ConflictException expected) { return false; }
+            };
+            var first = pool.submit(action);
+            var second = pool.submit(action);
+            start.countDown();
+            assertThat(List.of(first.get(20, java.util.concurrent.TimeUnit.SECONDS), second.get(20, java.util.concurrent.TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(true, false);
+        }
+    }
+
+    private Long assignmentMember(Long clubId, String userKey) {
+        var profile = profileUserRepository.save(semo.back.service.database.pub.entity.ProfileUser.builder().userKey(userKey).displayName(userKey).build());
+        var member = clubMemberRepository.save(semo.back.service.database.pub.entity.ClubMember.builder()
+                .clubId(clubId).profileId(profile.getProfileId()).roleCode("MEMBER").membershipStatus("ACTIVE").joinedAt(java.time.LocalDateTime.now()).build());
+        clubProfileRepository.save(semo.back.service.database.pub.entity.ClubProfile.builder().clubMemberId(member.getClubMemberId()).displayName(userKey).build());
+        return member.getClubMemberId();
+    }
+
+    private Long assignmentRole(Long clubId, String code) {
+        clubFeatureService.updateClubFeatures(clubId, "assignment-owner", new UpdateClubFeaturesRequest(List.of("NOTICE")));
+        return clubPositionService.createPosition(clubId, "assignment-owner", new CreateClubPositionRequest(code, code, "업무", "badge", "#0053dd",
+                List.of(new ClubPositionFeatureGrantRequest("NOTICE", "OPERATOR", 1, List.of())))).position().clubPositionId();
+    }
+
+    private semo.back.service.feature.position.vo.ClubPositionAssignmentRequest assignmentRequest(Long memberId, List<Long> add, List<Long> remove) {
+        return new semo.back.service.feature.position.vo.ClubPositionAssignmentRequest(List.of(
+                new semo.back.service.feature.position.vo.ClubPositionAssignmentRequest.Change(memberId, add, remove)), null);
+    }
+
+    private semo.back.service.feature.position.vo.ClubPositionAssignmentRequest confirmed(semo.back.service.feature.position.vo.ClubPositionAssignmentRequest request, String revision) {
+        return new semo.back.service.feature.position.vo.ClubPositionAssignmentRequest(request.changes(), revision);
+    }
+
+    private void applyAssignment(Long clubId, semo.back.service.feature.position.vo.ClubPositionAssignmentRequest request) {
+        var preview = assignmentService.preview(clubId, "assignment-owner", request);
+        assignmentService.apply(clubId, "assignment-owner", confirmed(request, preview.revision()));
     }
 
     private Long createClub(String userKey, String clubName) {

@@ -185,6 +185,16 @@
 - `PUT /api/semo/v1/clubs/{clubId}/admin/members/{clubMemberId}/status`
 - `POST /api/semo/v1/clubs/{clubId}/admin/members/{clubMemberId}/approve`
 - `PUT /api/semo/v1/clubs/{clubId}/admin/members/{clubMemberId}/positions`
+- `POST /api/semo/v1/clubs/{clubId}/admin/more/roles/assignments/preview`
+- `PUT /api/semo/v1/clubs/{clubId}/admin/more/roles/assignments`
+
+직책 배정 미리보기와 일괄 적용은 `ClubPositionAssignmentService`가 담당합니다. 최대 50명의 추가/해제 직책만 전달하며 기존의 다른 직책을 보존합니다. 서버가 계산한 `revision`을 적용 요청에 포함하고, 클럽 행 잠금 안에서 최신 권한·회원 상태·직책 구성을 다시 확인합니다. 변경되었으면 409, 유효하면 배정과 보유 이력을 한 트랜잭션으로 처리합니다. 기존 전체 목록 교체 API는 호환용이며 새 화면은 미리보기/일괄 적용 계약만 사용합니다. 기존 테이블을 사용하므로 새 DDL은 없습니다.
+
+격리 HTTP 검증: 루트에서 `./gradlew :semo-back-service:journeyServer` 실행 후 이 디렉터리에서 `node scripts/verify-position-assignments.mjs`. 스크립트는 루프백 H2 테스트 서버의 표식을 확인한 뒤 테스트 모임을 생성합니다. 원격 DB와 실제 OAuth 인증은 검증 범위가 아닙니다.
+
+2026-09-08 검증: 모듈 전체 테스트 389개 통과(직책 서비스 30개, 활동 로그 콜백 3개 포함). 새 서버로 재시작한 뒤 25개 HTTP 요청 검증 통과. 프론트와 연결한 브라우저에서 생성 후 배정, 회원별 부여·해제, 두 담당자 교체, 탭 이동 시 선택 유지와 미저장 닫기 확인을 검증했습니다. 390px 모바일에서 가로 넘침이 없음을 확인했습니다.
+
+실패 활동 로그는 원래 트랜잭션의 `afterCompletion` 이후 기존 `REQUIRES_NEW` 기록기를 호출합니다. 클럽 잠금을 보유한 채 FK가 있는 로그를 별도 트랜잭션에 삽입하는 잠금 대기를 피하기 위한 순서입니다. 근거: [MySQL FK 검사 잠금](https://dev.mysql.com/doc/refman/8.0/en/innodb-locks-set.html), [Spring 트랜잭션 완료 콜백](https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/transaction/support/TransactionSynchronization.html). H2와 콜백 테스트는 원격 MySQL 동시성 재현을 대체하지 않습니다.
 
 회원·직책·임기 집행부 경계:
 

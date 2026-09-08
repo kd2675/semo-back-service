@@ -21,6 +21,7 @@ public final class JourneyTestServer {
             var context = event.getApplicationContext();
             TestCatalogSeeder.seedFeatureCatalogs(context.getBean(FeatureCatalogRepository.class));
             TestCatalogSeeder.seedDashboardWidgetCatalogs(context.getBean(DashboardWidgetCatalogRepository.class));
+            TestCatalogSeeder.seedPositionPermissions(context.getBean(semo.back.service.database.pub.repository.FeaturePermissionCatalogRepository.class));
         });
         application.run(args);
     }

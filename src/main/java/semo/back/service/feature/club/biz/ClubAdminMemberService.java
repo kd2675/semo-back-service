@@ -10,6 +10,7 @@ import semo.back.service.database.pub.entity.ClubMember;
 import semo.back.service.database.pub.entity.ClubProfile;
 import semo.back.service.database.pub.entity.ProfileUser;
 import semo.back.service.database.pub.repository.ClubMemberRepository;
+import semo.back.service.database.pub.repository.ClubRepository;
 import semo.back.service.database.pub.repository.ClubProfileRepository;
 import semo.back.service.database.pub.repository.ProfileUserRepository;
 import semo.back.service.feature.activity.biz.ClubActivityContextHolder;
@@ -50,6 +51,7 @@ public class ClubAdminMemberService {
     private static final DateTimeFormatter DATE_TIME_LABEL_FORMATTER = DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm", Locale.KOREAN);
 
     private final ClubAccessResolver clubAccessResolver;
+    private final ClubRepository clubRepository;
     private final ClubMemberRepository clubMemberRepository;
     private final ClubProfileRepository clubProfileRepository;
     private final ProfileUserRepository profileUserRepository;
@@ -80,6 +82,7 @@ public class ClubAdminMemberService {
             String userKey,
             UpdateClubAdminMemberRoleRequest request
     ) {
+        lockMemberChanges(clubId);
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireAdmin(clubId, userKey);
         ClubMember target = requireManagedMember(clubId, clubMemberId, access);
         String normalizedRoleCode = normalizeRoleCode(request.roleCode());
@@ -107,6 +110,7 @@ public class ClubAdminMemberService {
             String userKey,
             UpdateClubAdminMemberStatusRequest request
     ) {
+        lockMemberChanges(clubId);
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireAdmin(clubId, userKey);
         ClubMember target = requireManagedMember(clubId, clubMemberId, access);
         String normalizedStatus = normalizeStatus(request.membershipStatus());
@@ -131,6 +135,7 @@ public class ClubAdminMemberService {
     @Transactional(transactionManager = "pubTransactionManager")
     @RecordClubActivity(subject = "멤버관리")
     public ClubAdminMemberResponse approvePendingMember(Long clubId, Long clubMemberId, String userKey) {
+        lockMemberChanges(clubId);
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireAdmin(clubId, userKey);
         ClubMember target = requireManagedMember(clubId, clubMemberId, access);
         if (!STATUS_PENDING.equals(target.getMembershipStatus())) {
@@ -155,6 +160,7 @@ public class ClubAdminMemberService {
             String userKey,
             UpdateClubMemberPositionsRequest request
     ) {
+        lockMemberChanges(clubId);
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireAdmin(clubId, userKey);
         ClubMember target = requirePositionTarget(clubId, clubMemberId, access);
         clubPositionService.replaceMemberPositions(access, target, request == null ? null : request.clubPositionIds());
@@ -213,6 +219,11 @@ public class ClubAdminMemberService {
                 ))
                 .sorted(adminMemberComparator())
                 .toList();
+    }
+
+    private void lockMemberChanges(Long clubId) {
+        clubRepository.findForUpdate(clubId)
+                .orElseThrow(() -> new SemoException.ResourceNotFoundException("Club", "clubId", clubId));
     }
 
     private Comparator<ClubAdminMemberResponse> adminMemberComparator() {
