@@ -279,6 +279,21 @@ public class ClubFeatureService {
             case "ROLE_MANAGEMENT" -> "/clubs/%d/admin/more/roles".formatted(clubId);
             case FEATURE_HANDOVER -> "/clubs/%d/admin/more/handover".formatted(clubId);
             case "DECISION_LOG" -> "/clubs/%d/more/decisions".formatted(clubId);
+            case "CONSUMABLE_STOCK" -> "/clubs/%d/more/consumables".formatted(clubId);
+            case "FACILITY_MAINTENANCE" -> "/clubs/%d/more/maintenance".formatted(clubId);
+            case "SHIFT_DUTY" -> "/clubs/%d/more/duties".formatted(clubId);
+            case "CARPOOL" -> "/clubs/%d/more/carpool".formatted(clubId);
+            case "MENTORING" -> "/clubs/%d/more/mentoring".formatted(clubId);
+            case "MEMBERSHIP_BENEFIT" -> "/clubs/%d/more/benefits".formatted(clubId);
+            case "SPONSORSHIP" -> "/clubs/%d/more/sponsorships".formatted(clubId);
+            case "VOLUNTEER_HOURS" -> "/clubs/%d/more/volunteer-hours".formatted(clubId);
+            case "LOCKER_ALLOCATION" -> "/clubs/%d/more/lockers".formatted(clubId);
+            case "ACTIVITY_QUALIFICATION" -> "/clubs/%d/more/qualifications".formatted(clubId);
+            case "EQUIPMENT_RENTAL" -> "/clubs/%d/more/equipment".formatted(clubId);
+            case "SPACE_RESERVATION" -> "/clubs/%d/more/reservations".formatted(clubId);
+            case "DOCUMENT_LIBRARY" -> "/clubs/%d/more/documents".formatted(clubId);
+            case "GROUP_BUY" -> "/clubs/%d/more/group-buy".formatted(clubId);
+            case "LOST_FOUND" -> "/clubs/%d/more/lost-found".formatted(clubId);
             default -> "/clubs/%d".formatted(clubId);
         };
     }
@@ -298,6 +313,21 @@ public class ClubFeatureService {
             case "ROLE_MANAGEMENT" -> "/clubs/%d/admin/more/roles".formatted(clubId);
             case FEATURE_HANDOVER -> "/clubs/%d/admin/more/handover".formatted(clubId);
             case "DECISION_LOG" -> "/clubs/%d/admin/more/decisions".formatted(clubId);
+            case "CONSUMABLE_STOCK" -> "/clubs/%d/admin/more/consumables".formatted(clubId);
+            case "FACILITY_MAINTENANCE" -> "/clubs/%d/admin/more/maintenance".formatted(clubId);
+            case "SHIFT_DUTY" -> "/clubs/%d/admin/more/duties".formatted(clubId);
+            case "CARPOOL" -> "/clubs/%d/admin/more/carpool".formatted(clubId);
+            case "MENTORING" -> "/clubs/%d/admin/more/mentoring".formatted(clubId);
+            case "MEMBERSHIP_BENEFIT" -> "/clubs/%d/admin/more/benefits".formatted(clubId);
+            case "SPONSORSHIP" -> "/clubs/%d/admin/more/sponsorships".formatted(clubId);
+            case "VOLUNTEER_HOURS" -> "/clubs/%d/admin/more/volunteer-hours".formatted(clubId);
+            case "LOCKER_ALLOCATION" -> "/clubs/%d/admin/more/lockers".formatted(clubId);
+            case "ACTIVITY_QUALIFICATION" -> "/clubs/%d/admin/more/qualifications".formatted(clubId);
+            case "EQUIPMENT_RENTAL" -> "/clubs/%d/admin/more/equipment".formatted(clubId);
+            case "SPACE_RESERVATION" -> "/clubs/%d/admin/more/reservations".formatted(clubId);
+            case "DOCUMENT_LIBRARY" -> "/clubs/%d/admin/more/documents".formatted(clubId);
+            case "GROUP_BUY" -> "/clubs/%d/admin/more/group-buy".formatted(clubId);
+            case "LOST_FOUND" -> "/clubs/%d/admin/more/lost-found".formatted(clubId);
             default -> "/clubs/%d/admin".formatted(clubId);
         };
     }

@@ -80,6 +80,8 @@ dependencyManagement {
 
 tasks.named('test') {
     useJUnitPlatform()
+    // The full integration suite retains several Spring/JPA application contexts.
+    maxHeapSize = '1g'
 }
 
 springBoot {

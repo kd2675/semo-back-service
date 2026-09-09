@@ -13,12 +13,12 @@ import java.util.stream.Collectors;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import semo.back.service.common.exception.SemoException;
-import semo.back.service.database.pub.entity.FeatureCatalog;
 import semo.back.service.database.pub.repository.ClubPositionRepository;
-import semo.back.service.database.pub.repository.FeatureCatalogRepository;
+import semo.back.service.database.pub.repository.ClubRepository;
 import semo.back.service.feature.club.biz.policy.ClubAccessResolver;
 import semo.back.service.feature.clubfeature.vo.ApplyClubOperationTemplateRequest;
 import semo.back.service.feature.clubfeature.vo.ApplyClubOperationTemplateResponse;
@@ -204,18 +204,22 @@ public class ClubOperationsCatalogService {
     private final ClubPositionService clubPositionService;
     private final ClubTodoService clubTodoService;
     private final ClubTodoCollaborationService clubTodoCollaborationService;
-    private final FeatureCatalogRepository featureCatalogRepository;
+    private final ClubRepository clubRepository;
     private final ClubPositionRepository clubPositionRepository;
 
     public ClubOperationsCatalogResponse getCatalog(Long clubId, String userKey) {
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireAdmin(clubId, userKey);
-        List<FeatureCatalog> activeCatalogs = featureCatalogRepository.findByActiveTrueOrderBySortOrderAscFeatureKeyAsc();
-        Set<String> availableFeatureKeys = activeCatalogs.stream()
-                .map(FeatureCatalog::getFeatureKey)
+        List<ClubFeatureResponse> features = clubFeatureService.getClubFeatures(clubId, userKey);
+        Set<String> availableFeatureKeys = features.stream()
+                .filter(ClubFeatureResponse::available)
+                .map(ClubFeatureResponse::featureKey)
                 .collect(Collectors.toSet());
-        Map<String, String> displayNameByFeatureKey = activeCatalogs.stream()
-                .collect(Collectors.toMap(FeatureCatalog::getFeatureKey, FeatureCatalog::getDisplayName));
-        Set<String> enabledFeatureKeys = clubFeatureService.getEnabledFeatureKeys(clubId);
+        Map<String, String> displayNameByFeatureKey = features.stream()
+                .collect(Collectors.toMap(ClubFeatureResponse::featureKey, ClubFeatureResponse::displayName));
+        Set<String> enabledFeatureKeys = features.stream()
+                .filter(ClubFeatureResponse::enabled)
+                .map(ClubFeatureResponse::featureKey)
+                .collect(Collectors.toSet());
 
         return new ClubOperationsCatalogResponse(
                 clubId,
@@ -234,26 +238,30 @@ public class ClubOperationsCatalogService {
         );
     }
 
-    @Transactional(transactionManager = "pubTransactionManager")
+    @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     public ApplyClubPresetResponse applyPreset(
             Long clubId,
             String presetKey,
             String userKey,
             ApplyClubPresetRequest request
     ) {
+        // Read authority and the merge base only after concurrent club changes have committed.
+        clubRepository.findForUpdate(clubId)
+                .orElseThrow(() -> new SemoException.ResourceNotFoundException("Club", "clubId", clubId));
         clubAccessResolver.requireAdmin(clubId, userKey);
         PresetDefinition preset = requirePreset(presetKey);
         String applyMode = normalizeApplyMode(request == null ? null : request.applyMode());
-        Set<String> availableFeatureKeys = featureCatalogRepository.findByActiveTrueOrderBySortOrderAscFeatureKeyAsc()
-                .stream()
-                .map(FeatureCatalog::getFeatureKey)
+        List<ClubFeatureResponse> currentFeatures = clubFeatureService.getClubFeatures(clubId, userKey);
+        Set<String> availableFeatureKeys = currentFeatures.stream()
+                .filter(ClubFeatureResponse::available)
+                .map(ClubFeatureResponse::featureKey)
                 .collect(Collectors.toSet());
         List<String> presetFeatureKeys = preset.featureKeys().stream()
                 .filter(availableFeatureKeys::contains)
                 .toList();
         List<String> enabledFeatureKeys = new ArrayList<>(presetFeatureKeys);
         if (APPLY_MODE_MERGE.equals(applyMode)) {
-            clubFeatureService.getClubFeatures(clubId, userKey).stream()
+            currentFeatures.stream()
                     .filter(ClubFeatureResponse::enabled)
                     .map(ClubFeatureResponse::featureKey)
                     .filter(featureKey -> !enabledFeatureKeys.contains(featureKey))
@@ -270,7 +278,7 @@ public class ClubOperationsCatalogService {
                 preset.presetKey(),
                 preset.displayName(),
                 applyMode,
-                enabledFeatureKeys,
+                features.stream().filter(ClubFeatureResponse::enabled).map(ClubFeatureResponse::featureKey).toList(),
                 enabledWidgetKeys,
                 createdPositionNames,
                 features

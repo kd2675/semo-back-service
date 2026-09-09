@@ -349,6 +349,10 @@ public class ClubDashboardService {
             case "ATTENDANCE_STATUS", "ATTENDANCE_RECENT" -> "/clubs/%d/schedule".formatted(clubId);
             case "FINANCE_STATUS", "FINANCE_LEDGER" -> "/clubs/%d/more/finance".formatted(clubId);
             case "DECISION_LATEST" -> "/clubs/%d/more/decisions".formatted(clubId);
+            case "EQUIPMENT_STATUS" -> "/clubs/%d/more/equipment".formatted(clubId);
+            case "RESERVATION_STATUS" -> "/clubs/%d/more/reservations".formatted(clubId);
+            case "GROUP_BUY_STATUS" -> "/clubs/%d/more/group-buy".formatted(clubId);
+            case "LOST_FOUND_STATUS" -> "/clubs/%d/more/lost-found".formatted(clubId);
             default -> "/clubs/%d".formatted(clubId);
         };
     }
@@ -364,6 +368,10 @@ public class ClubDashboardService {
             case "ATTENDANCE_STATUS", "ATTENDANCE_RECENT" -> "/clubs/%d/schedule".formatted(clubId);
             case "FINANCE_STATUS", "FINANCE_LEDGER" -> "/clubs/%d/admin/more/finance".formatted(clubId);
             case "DECISION_LATEST" -> "/clubs/%d/admin/more/decisions".formatted(clubId);
+            case "EQUIPMENT_STATUS" -> "/clubs/%d/admin/more/equipment".formatted(clubId);
+            case "RESERVATION_STATUS" -> "/clubs/%d/admin/more/reservations".formatted(clubId);
+            case "GROUP_BUY_STATUS" -> "/clubs/%d/admin/more/group-buy".formatted(clubId);
+            case "LOST_FOUND_STATUS" -> "/clubs/%d/admin/more/lost-found".formatted(clubId);
             default -> "/clubs/%d/admin".formatted(clubId);
         };
     }

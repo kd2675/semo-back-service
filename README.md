@@ -328,7 +328,19 @@
 
 운영 카탈로그의 프리셋은 기존 활성 기능을 보존하는 `MERGE`를 기본으로 기능 순서, 사용자 홈 위젯, 미생성 위임 직책과 권한을 함께 구성합니다. 운영 템플릿은 `TODO` 업무와 체크리스트를 실제 생성하며 필요한 도메인 기능이 비활성화된 경우 적용을 거부합니다.
 
+## More 운영 도구
+
+추가된 독립 기능은 공용물품 대여(`equipment`), 공간 예약(`reservations`), 문서 자료실(`documents`), 공동구매(`group-buy`), 분실물 찾기(`lost-found`)입니다. 각 API는 `/api/semo/v1/clubs/{clubId}/more/<slug>`와 `/admin/more/<slug>`를 사용합니다. 활성 회원의 본인 신청과 VIEW/MANAGE 운영 권한을 분리하며, 기능을 꺼도 원장은 보존합니다.
+
+문서 자료실은 본문·HTTPS 참조 링크의 불변 발행본을 관리하며 파일 업로드는 포함하지 않습니다. 공동구매는 모집·신청·배부 기록이며 실제 결제·발주를 실행하지 않습니다. 카탈로그의 제품 경계와 권한·UI 계약은 [`SEMO_MORE_FEATURE_GUIDE.md`](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md)를 따릅니다.
+
+소모품 재고(`CONSUMABLE_STOCK`, `consumables`)는 반환하지 않는 물품의 수량 원장입니다. 입고·실사 조정·회원 신청·지급·반려·본인 취소와 품목별 원장을 제공하며, 지급 시 재고를 차감합니다. `CONSUMABLE_VIEW`/`CONSUMABLE_MANAGE`로 운영 권한을 위임합니다. 순차 확장의 검증 결과는 [`SEMO_MORE_EXPANSION_PLAN.md`](../semo-front-service/SEMO_MORE_EXPANSION_PLAN.md)에 기록합니다.
+
+시설 점검·수리(`FACILITY_MAINTENANCE`, `maintenance`)는 점검 기한·결과와 고장 조치·복구 확인을 관리합니다. `MAINTENANCE_VIEW`/`MAINTENANCE_MANAGE` 운영 권한, 본인 신고·담당 티켓 범위, 시설/티켓 변경 번호와 멱등 작업 원장을 함께 검증합니다. 기능별 검증 완료 여부는 위 확장 기록을 확인합니다.
+
 ## Schema and Seed Files
+
+2026-09-09 현재 프로젝트의 개발 연결(`kimd0.iptime.org:23306 / SEMO`)에 More 증분 DDL 13개·seed 11개를 적용했습니다. 테이블 68→121개, 기능 14→29개이며 기존 데이터·활성화·직책 배정을 보존했습니다. MySQL 사전 실행·재실행과 적용 후 161개 대조 결과는 [DB 적용 기록](SEMO_DB_APPLY_20260909.md)을 확인합니다. 다른 환경의 적용 여부와 애플리케이션 배포는 별도입니다.
 
 - DDL source of truth
   - `src/main/resources/db/ddl/semo_ddl_all.sql`
@@ -336,6 +348,14 @@
   - 활성·휴면 `club_member`에 `club_profile`이 반드시 존재하도록 레거시 누락 행을 보정하는 idempotent `INSERT ... LEFT JOIN` 구문을 포함합니다.
 - Seed source of truth
   - `src/main/resources/db/seed/semo_seed_all.sql`
+- 신규 More 운영 도구 적용 파일 (운영 DB 적용 여부는 별도 확인)
+  - `src/main/resources/db/ddl/semo_equipment_reservation_apply.sql`
+  - `src/main/resources/db/ddl/semo_documents_lostfound_apply.sql`
+  - `src/main/resources/db/ddl/semo_groupbuy_apply.sql`
+  - 위 3개 CREATE 묶음 후 `src/main/resources/db/seed/semo_more_operations_seed.sql`을 지정한 SEMO 스키마에서 실행합니다. 기존 기록을 삭제하지 않으며 재실행을 허용합니다. 기능·위젯은 기본 OFF이고 기존 직책에 권한을 자동 부여하지 않습니다.
+  - 기준 `all` 파일에도 동일 테이블·카탈로그를 통합했습니다. 기존 DB에 `semo_ddl_all.sql`을 실행하면 스키마가 삭제되므로 증분 파일만 사용합니다.
+  - 소모품 재고는 `src/main/resources/db/ddl/semo_consumables_apply.sql` 이후 `src/main/resources/db/seed/semo_consumables_seed.sql`을 적용합니다. 새 테이블 3개·기능 1개·권한 2개이며 기존 활성화·직책 부여·원장을 바꾸지 않습니다. 애플리케이션 롤백 시에도 원장을 보존합니다.
+  - 시설 점검·수리는 `src/main/resources/db/ddl/semo_maintenance_apply.sql` 이후 `src/main/resources/db/seed/semo_maintenance_seed.sql`을 적용합니다. 새 테이블 5개·기능 1개·권한 2개이며 기존 활성화·권한 부여를 유지합니다. 점검·수리·멱등 원장을 롤백 시에도 보존합니다.
 - 현재 유지되는 목적별 DDL
   - `src/main/resources/db/ddl/semo_growth_core_apply.sql`
   - 모임과 1:1인 상시 `club_growth_core` 테이블을 만들고 기존 모임을 원석 상태로 백필합니다. 누락·고아 건수가 0인지 확인한 뒤 애플리케이션의 bounded reconciler가 실제 원장 기록을 정책 V1 점수로 투영합니다.
@@ -371,6 +391,8 @@
   - `MEMBER_DIRECTORY`
   - `FEEDBACK`
   - `ROLE_MANAGEMENT`
+  - `HANDOVER`, `DECISION_LOG`
+  - `EQUIPMENT_RENTAL`, `SPACE_RESERVATION`, `DOCUMENT_LIBRARY`, `GROUP_BUY`, `LOST_FOUND`
 - `feature_permission_catalog`
   - 공지, 투표, 일정 출석, 대회, 대진표, 재정 권한
 - `dashboard_widget_catalog`
@@ -447,3 +469,19 @@
 - 전체 테스트 265개 통과. 로컬 HTTP 여정: `./gradlew :semo-back-service:journeyServer` 후 서비스 디렉터리에서 `node scripts/verify-user-journey.mjs`.
 - 테스트 서버는 loopback 30280의 폐기 가능한 H2이며 `src/test`에만 있습니다. 스크립트는 fixture 식별 API를 확인한 뒤에만 데이터를 작성합니다.
 - 제품 흐름과 검증 한계: `../semo-front-service/SEMO_COMMERCIAL_READINESS.md`.
+
+교대·당번(`SHIFT_DUTY`, `duties`)은 `DUTY_VIEW`/`DUTY_MANAGE`로 운영 조회·승인을 위임합니다. `src/main/resources/db/ddl/semo_duties_apply.sql`과 `src/main/resources/db/seed/semo_duties_seed.sql`로 새 테이블 5개·기능 1개·권한 2개를 추가하며 초기 OFF와 기존 권한을 보존합니다. 확정 담당은 대체 동의·운영 승인이 끝날 때까지 유지하며, 같은 모임의 교대 간 중복 승인도 클럽 행 잠금으로 직렬화합니다. 현재 검증 기록은 프론트 확장 계획을 따릅니다.
+
+카풀(`CARPOOL`, `carpool`)은 `CARPOOL_VIEW`/`CARPOOL_MANAGE`로 운영 조회·반려·취소를 위임합니다. 승차 승인은 해당 운전자만 수행합니다. `semo_carpool_apply.sql`과 `semo_carpool_seed.sql`로 4개 테이블·기능 1개·권한 2개를 추가하고 초기 OFF·기존 위임을 보존합니다. 상세 집결 정보는 별도 참가자 권한 검사로 반환합니다. 현재 검증 기록은 `SEMO_MORE_EXPANSION_PLAN.md`를 따릅니다.
+
+멘토링(`MENTORING`, `mentoring`)은 `MENTORING_VIEW`/`MENTORING_MANAGE`로 운영 조회·제안·관계 정리를 위임합니다. 수락은 각 당사자가 직접 처리합니다. `semo_mentoring_apply.sql`과 `semo_mentoring_seed.sql`로 5개 테이블·기능 1개·권한 2개를 추가하며 기존 활성화·위임·기록을 보존합니다. 현재 구현·검증 상태는 `SEMO_MORE_EXPANSION_PLAN.md`를 따릅니다.
+
+회원 혜택(`MEMBERSHIP_BENEFIT`, `benefits`)은 `BENEFIT_VIEW`/`BENEFIT_MANAGE`로 발급·사용 이력 조회와 운영 처리를 위임합니다. `semo_benefits_apply.sql`·`semo_benefits_seed.sql`로 4개 테이블·기능 1개·권한 2개를 추가하며 초기 비활성, 기존 위임·원장 보존을 유지합니다. 수량·회원별 한도와 사용 정정은 잠금·변경 번호·UUID 불변 이력으로 검증합니다. 현재 검증 상태는 `SEMO_MORE_EXPANSION_PLAN.md`를 따릅니다.
+
+후원·협력(`SPONSORSHIP`, `sponsorships`)은 `SPONSORSHIP_VIEW`/`SPONSORSHIP_MANAGE`로 운영 조회와 조건·제공 항목·증빙 검토를 위임합니다. `semo_sponsorships_apply.sql`·`semo_sponsorships_seed.sql`로 4개 테이블·기능 1개·권한 2개를 추가하며 초기 비활성, 기존 활성화·위임·원장 보존을 유지합니다. 같은 분야의 배타 기간, 최신 증빙 지정, 현재 담당자의 조회·재시도 권한을 모임 잠금 안에서 검증합니다. 현재 검증 상태는 `SEMO_MORE_EXPANSION_PLAN.md`를 따릅니다.
+
+봉사시간 확인(`VOLUNTEER_HOURS`, `volunteer-hours`)은 `VOLUNTEER_VIEW`/`VOLUNTEER_MANAGE`로 시간·증빙 조회와 다른 회원의 검토를 위임합니다. `semo_volunteer_hours_apply.sql`·`semo_volunteer_hours_seed.sql`로 3개 테이블·기능 1개·권한 2개를 추가하며 초기 비활성, 기존 활성화·위임·원장 보존을 유지합니다. 자기 인정 금지·전체 구간 중복·최신 제출 참조·인정 취소의 분 단위 증감 이력을 모임 잠금 안에서 검증합니다. 현재 검증 상태는 `SEMO_MORE_EXPANSION_PLAN.md`를 따릅니다.
+
+사물함 배정(`LOCKER_ALLOCATION`, `lockers`)은 `LOCKER_VIEW`/`LOCKER_MANAGE`로 조회·관리를 위임합니다. `semo_lockers_apply.sql`·`semo_lockers_seed.sql`은 4개 테이블·기능 1개·권한 2개를 추가하며 초기 비활성입니다. 대기 순서·회원당 한 건·사물함당 한 명의 점유와 갱신 공정성, 명시적 비움 확인을 모임 잠금 안에서 검증합니다. 현재 검증 상태는 `SEMO_MORE_EXPANSION_PLAN.md`를 따릅니다.
+
+활동 자격·수료(`ACTIVITY_QUALIFICATION`, `qualifications`)는 `QUALIFICATION_VIEW`/`QUALIFICATION_MANAGE`로 운영 조회·심사를 위임합니다. `semo_qualifications_apply.sql`·`semo_qualifications_seed.sql`은 5개 테이블·기능 1개·권한 2개를 추가하며 초기 비활성입니다. 불변 기준·증빙·승인 원장과 현재 인정의 대체·취소 관계를 모임 잠금 안에서 검증합니다. 본인 신청은 다른 담당자가 심사하며, 법정 자격 발급이나 서비스 권한 부여와 연동하지 않습니다. 현재 검증 상태는 프론트 `SEMO_MORE_EXPANSION_PLAN.md`를 따릅니다.

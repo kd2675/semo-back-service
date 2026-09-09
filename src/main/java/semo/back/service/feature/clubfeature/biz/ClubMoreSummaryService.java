@@ -133,6 +133,21 @@ public class ClubMoreSummaryService {
                 ClubPositionPermissionEvaluator.PERMISSION_DECISION_VIEW,
                 ClubPositionPermissionEvaluator.PERMISSION_DECISION_MANAGE
         ));
+        permissions.put("SHIFT_DUTY", Set.of(ClubCapability.DUTY_VIEW, ClubCapability.DUTY_MANAGE));
+        permissions.put("CARPOOL", Set.of(ClubCapability.CARPOOL_VIEW, ClubCapability.CARPOOL_MANAGE));
+        permissions.put("MENTORING", Set.of(ClubCapability.MENTORING_VIEW, ClubCapability.MENTORING_MANAGE));
+        permissions.put("MEMBERSHIP_BENEFIT", Set.of(ClubCapability.BENEFIT_VIEW, ClubCapability.BENEFIT_MANAGE));
+        permissions.put("SPONSORSHIP", Set.of(ClubCapability.SPONSORSHIP_VIEW, ClubCapability.SPONSORSHIP_MANAGE));
+        permissions.put("VOLUNTEER_HOURS", Set.of(ClubCapability.VOLUNTEER_VIEW, ClubCapability.VOLUNTEER_MANAGE));
+        permissions.put("LOCKER_ALLOCATION", Set.of(ClubCapability.LOCKER_VIEW, ClubCapability.LOCKER_MANAGE));
+        permissions.put("ACTIVITY_QUALIFICATION", Set.of(ClubCapability.QUALIFICATION_VIEW, ClubCapability.QUALIFICATION_MANAGE));
+        permissions.put("FACILITY_MAINTENANCE", Set.of(ClubCapability.MAINTENANCE_VIEW, ClubCapability.MAINTENANCE_MANAGE));
+        permissions.put("CONSUMABLE_STOCK", Set.of(ClubCapability.CONSUMABLE_VIEW, ClubCapability.CONSUMABLE_MANAGE));
+        permissions.put("EQUIPMENT_RENTAL", Set.of(ClubCapability.EQUIPMENT_VIEW, ClubCapability.EQUIPMENT_MANAGE));
+        permissions.put("SPACE_RESERVATION", Set.of(ClubCapability.RESERVATION_VIEW, ClubCapability.RESERVATION_MANAGE));
+        permissions.put("DOCUMENT_LIBRARY", Set.of(ClubCapability.DOCUMENT_VIEW, ClubCapability.DOCUMENT_MANAGE));
+        permissions.put("GROUP_BUY", Set.of(ClubCapability.GROUP_BUY_VIEW, ClubCapability.GROUP_BUY_MANAGE));
+        permissions.put("LOST_FOUND", Set.of(ClubCapability.LOST_FOUND_VIEW, ClubCapability.LOST_FOUND_MANAGE));
         return Map.copyOf(permissions);
     }
 }

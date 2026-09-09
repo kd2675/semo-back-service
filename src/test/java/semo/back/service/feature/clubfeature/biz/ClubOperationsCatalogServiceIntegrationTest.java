@@ -2,12 +2,24 @@ package semo.back.service.feature.clubfeature.biz;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.PersistenceContext;
+
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import semo.back.service.common.exception.SemoException;
+import semo.back.service.database.pub.entity.Club;
 import semo.back.service.database.pub.entity.FeaturePermissionCatalog;
 import semo.back.service.database.pub.repository.ClubDashboardWidgetRepository;
 import semo.back.service.database.pub.repository.ClubFeatureRepository;
@@ -32,9 +44,13 @@ import semo.back.service.feature.club.biz.ClubService;
 import semo.back.service.feature.club.vo.CreateClubRequest;
 import semo.back.service.feature.clubfeature.vo.ApplyClubOperationTemplateRequest;
 import semo.back.service.feature.clubfeature.vo.ApplyClubPresetRequest;
+import semo.back.service.feature.clubfeature.vo.ClubFeatureResponse;
+import semo.back.service.feature.clubfeature.vo.UpdateClubFeaturesRequest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.reset;
 import static semo.back.service.support.TestCatalogSeeder.seedDashboardWidgetCatalogs;
 import static semo.back.service.support.TestCatalogSeeder.seedFeatureCatalogs;
 
@@ -89,8 +105,14 @@ class ClubOperationsCatalogServiceIntegrationTest {
     @Autowired
     private ClubMemberRepository clubMemberRepository;
 
-    @Autowired
+    @MockitoSpyBean
     private ClubRepository clubRepository;
+
+    @Autowired
+    private ClubFeatureService clubFeatureService;
+
+    @PersistenceContext(unitName = "pubEntityManager")
+    private EntityManager entityManager;
 
     @Autowired
     private ProfileUserRepository profileUserRepository;
@@ -104,8 +126,12 @@ class ClubOperationsCatalogServiceIntegrationTest {
     @Autowired
     private DashboardWidgetCatalogRepository dashboardWidgetCatalogRepository;
 
+    @AfterEach
+    void resetLockSpy() { reset(clubRepository); }
+
     @BeforeEach
     void setUp() {
+        reset(clubRepository);
         todoCommentRepository.deleteAll();
         todoChecklistItemRepository.deleteAll();
         todoItemApplicationRepository.deleteAll();
@@ -214,6 +240,75 @@ class ClubOperationsCatalogServiceIntegrationTest {
         assertThat(clubPositionRepository.findByClubIdOrderByDisplayNameAscClubPositionIdAsc(clubId)).isEmpty();
     }
 
+    @Test
+    void merge_waitingForClubLock_preservesFeatureCommittedByConcurrentEditor() throws Exception {
+        String owner = "preset-merge-concurrent";
+        Long clubId = createClub(owner, "동시 변경 관리자", "병합 경쟁 테스트");
+        clubFeatureService.updateClubFeatures(clubId, owner, new UpdateClubFeaturesRequest(List.of("NOTICE")));
+        CountDownLatch enteringLock = new CountDownLatch(1), continuePreset = new CountDownLatch(1);
+        pauseFirstLock(clubId, enteringLock, continuePreset);
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            var future = executor.submit(() -> clubOperationsCatalogService.applyPreset(clubId, "STUDY", owner, new ApplyClubPresetRequest("MERGE")));
+            try {
+                assertThat(enteringLock.await(5, TimeUnit.SECONDS)).isTrue();
+                clubFeatureService.updateClubFeatures(clubId, owner, new UpdateClubFeaturesRequest(List.of("NOTICE", "VOLUNTEER_HOURS")));
+            } finally { continuePreset.countDown(); }
+            var merged = future.get(10, TimeUnit.SECONDS);
+            assertThat(merged.appliedFeatureKeys()).contains("VOLUNTEER_HOURS");
+            assertThat(clubFeatureRepository.findByClubIdAndFeatureKey(clubId, "VOLUNTEER_HOURS").orElseThrow().isEnabled()).isTrue();
+            assertThat(merged.appliedFeatureKeys().indexOf("NOTICE")).isLessThan(merged.appliedFeatureKeys().indexOf("VOLUNTEER_HOURS"));
+        }
+    }
+
+    @Test
+    void merge_waitingForClubLock_rechecksCurrentMembershipBeforeApplyingAnything() throws Exception {
+        String owner = "preset-role-concurrent";
+        Long clubId = createClub(owner, "권한 변경 관리자", "권한 경쟁 테스트");
+        var before = clubFeatureService.getClubFeatures(clubId, owner).stream().filter(ClubFeatureResponse::enabled).map(ClubFeatureResponse::featureKey).toList();
+        CountDownLatch enteringLock = new CountDownLatch(1), continuePreset = new CountDownLatch(1);
+        pauseFirstLock(clubId, enteringLock, continuePreset);
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            var future = executor.submit(() -> clubOperationsCatalogService.applyPreset(clubId, "SPORTS", owner, new ApplyClubPresetRequest("MERGE")));
+            try {
+                assertThat(enteringLock.await(5, TimeUnit.SECONDS)).isTrue();
+                var membership = clubMemberRepository.findByClubIdOrderByClubMemberIdAsc(clubId).getFirst();
+                membership.updateRoleCode("MEMBER"); clubMemberRepository.saveAndFlush(membership);
+            } finally { continuePreset.countDown(); }
+            assertThatThrownBy(() -> future.get(10, TimeUnit.SECONDS)).hasCauseInstanceOf(SemoException.ForbiddenException.class);
+            assertThat(clubFeatureService.getClubFeatures(clubId, owner).stream().filter(ClubFeatureResponse::enabled).map(ClubFeatureResponse::featureKey).toList()).isEqualTo(before);
+            assertThat(clubPositionRepository.findByClubIdOrderByDisplayNameAscClubPositionIdAsc(clubId)).isEmpty();
+        }
+    }
+
+    @Test
+    void openMembershipPreset_reportsOnlyAvailableAndActuallySavedFeatures() {
+        String owner = "preset-open-membership";
+        Long clubId = clubService.createClub(owner, "자유가입 관리자", new CreateClubRequest("자유가입 모임", "테스트", "OTHER", "PUBLIC", "OPEN", null)).clubId();
+        clubFeatureService.updateClubFeatures(clubId, owner, new UpdateClubFeaturesRequest(List.of("VOLUNTEER_HOURS")));
+        var merged = clubOperationsCatalogService.applyPreset(clubId, "STUDY", owner, new ApplyClubPresetRequest("MERGE"));
+        assertThat(merged.appliedFeatureKeys()).contains("ROLE_MANAGEMENT", "VOLUNTEER_HOURS").doesNotContain("JOIN_REQUEST");
+        assertThat(merged.appliedFeatureKeys()).containsExactlyElementsOf(merged.features().stream().filter(ClubFeatureResponse::enabled).map(ClubFeatureResponse::featureKey).toList());
+        var preset = clubOperationsCatalogService.getCatalog(clubId, owner).presets().stream().filter(row -> row.presetKey().equals("STUDY")).findFirst().orElseThrow();
+        assertThat(preset.featureKeys()).doesNotContain("JOIN_REQUEST"); assertThat(preset.includedInCurrentConfiguration()).isTrue();
+        var replaced = clubOperationsCatalogService.applyPreset(clubId, "STUDY", owner, new ApplyClubPresetRequest("REPLACE"));
+        assertThat(replaced.appliedFeatureKeys()).contains("ROLE_MANAGEMENT").doesNotContain("JOIN_REQUEST", "VOLUNTEER_HOURS");
+        assertThat(replaced.appliedFeatureKeys()).containsExactlyElementsOf(replaced.features().stream().filter(ClubFeatureResponse::enabled).map(ClubFeatureResponse::featureKey).toList());
+    }
+
+    private void pauseFirstLock(Long clubId, CountDownLatch enteringLock, CountDownLatch continuePreset) {
+        AtomicBoolean first = new AtomicBoolean(true);
+        doAnswer(invocation -> {
+            if (first.compareAndSet(true, false)) {
+                enteringLock.countDown();
+                if (!continuePreset.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("동시 변경 확인 시간 초과");
+            }
+            // Spring Data exposes an abstract proxy method; keep the fixture on a real H2 row lock.
+            return entityManager.createQuery("select c from Club c where c.clubId = :clubId", Club.class)
+                    .setParameter("clubId", clubId).setLockMode(LockModeType.PESSIMISTIC_WRITE)
+                    .getResultStream().findFirst();
+        }).when(clubRepository).findForUpdate(clubId);
+    }
+
     private Long createClub(String userKey, String displayName, String clubName) {
         return clubService.createClub(
                 userKey,
@@ -232,6 +327,11 @@ class ClubOperationsCatalogServiceIntegrationTest {
                 Map.entry("SCHEDULE_UPDATE_SELF", "SCHEDULE_MANAGE"),
                 Map.entry("SCHEDULE_DELETE_SELF", "SCHEDULE_MANAGE"),
                 Map.entry("ATTENDANCE_MANAGE", "ATTENDANCE"),
+                Map.entry("POLL_CREATE", "POLL"),
+                Map.entry("POLL_UPDATE_SELF", "POLL"),
+                Map.entry("POLL_DELETE_SELF", "POLL"),
+                Map.entry("VOLUNTEER_VIEW", "VOLUNTEER_HOURS"),
+                Map.entry("VOLUNTEER_MANAGE", "VOLUNTEER_HOURS"),
                 Map.entry("TOURNAMENT_RECORD_CREATE", "TOURNAMENT_RECORD"),
                 Map.entry("TOURNAMENT_RECORD_UPDATE_SELF", "TOURNAMENT_RECORD"),
                 Map.entry("TOURNAMENT_RECORD_PIN", "TOURNAMENT_RECORD"),

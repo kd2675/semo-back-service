@@ -26,7 +26,22 @@ public final class TestCatalogSeeder {
                 "BRACKET_CREATE|BRACKET|대진표 작성|CLUB", "BRACKET_UPDATE_SELF|BRACKET|본인 대진표 수정|SELF", "BRACKET_REVIEW|BRACKET|대진표 승인|CLUB", "BRACKET_DELETE_ANY|BRACKET|대진표 삭제|CLUB",
                 "TODO_VIEW|TODO|할 일 조회|CLUB", "TODO_CREATE|TODO|할 일 작성|CLUB", "TODO_ASSIGN|TODO|할 일 배정|CLUB", "TODO_MANAGE_STATUS|TODO|할 일 상태 관리|CLUB", "TODO_DELETE_ANY|TODO|할 일 삭제|CLUB",
                 "HANDOVER_VIEW|HANDOVER|인수인계 조회|CLUB", "HANDOVER_MANAGE|HANDOVER|인수인계 관리|CLUB",
-                "DECISION_VIEW|DECISION_LOG|결정 기록 조회|CLUB", "DECISION_MANAGE|DECISION_LOG|결정 기록 관리|CLUB"
+                "DECISION_VIEW|DECISION_LOG|결정 기록 조회|CLUB", "DECISION_MANAGE|DECISION_LOG|결정 기록 관리|CLUB",
+                "DUTY_VIEW|SHIFT_DUTY|교대·당번 조회|CLUB", "DUTY_MANAGE|SHIFT_DUTY|교대·당번 관리|CLUB",
+                "CARPOOL_VIEW|CARPOOL|카풀 조회|CLUB", "CARPOOL_MANAGE|CARPOOL|카풀 관리|CLUB",
+                "MENTORING_VIEW|MENTORING|멘토링 조회|CLUB", "MENTORING_MANAGE|MENTORING|멘토링 관리|CLUB",
+                "BENEFIT_VIEW|MEMBERSHIP_BENEFIT|회원 혜택 조회|CLUB", "BENEFIT_MANAGE|MEMBERSHIP_BENEFIT|회원 혜택 관리|CLUB",
+                "SPONSORSHIP_VIEW|SPONSORSHIP|후원·협력 조회|CLUB", "SPONSORSHIP_MANAGE|SPONSORSHIP|후원·협력 관리|CLUB",
+                "VOLUNTEER_VIEW|VOLUNTEER_HOURS|봉사시간 조회|CLUB", "VOLUNTEER_MANAGE|VOLUNTEER_HOURS|봉사시간 확인|CLUB",
+                "LOCKER_VIEW|LOCKER_ALLOCATION|사물함 조회|CLUB", "LOCKER_MANAGE|LOCKER_ALLOCATION|사물함 배정 관리|CLUB",
+                "QUALIFICATION_VIEW|ACTIVITY_QUALIFICATION|활동 자격 조회|CLUB", "QUALIFICATION_MANAGE|ACTIVITY_QUALIFICATION|활동 자격 심사|CLUB",
+                "MAINTENANCE_VIEW|FACILITY_MAINTENANCE|시설 점검 운영 조회|CLUB", "MAINTENANCE_MANAGE|FACILITY_MAINTENANCE|시설 점검 운영 관리|CLUB",
+                "CONSUMABLE_VIEW|CONSUMABLE_STOCK|소모품 재고 조회|CLUB", "CONSUMABLE_MANAGE|CONSUMABLE_STOCK|소모품 재고 관리|CLUB",
+                "EQUIPMENT_VIEW|EQUIPMENT_RENTAL|공용물품 대여 조회|CLUB", "EQUIPMENT_MANAGE|EQUIPMENT_RENTAL|공용물품 대여 관리|CLUB",
+                "RESERVATION_VIEW|SPACE_RESERVATION|공간 예약 조회|CLUB", "RESERVATION_MANAGE|SPACE_RESERVATION|공간 예약 관리|CLUB",
+                "DOCUMENT_VIEW|DOCUMENT_LIBRARY|문서 자료실 조회|CLUB", "DOCUMENT_MANAGE|DOCUMENT_LIBRARY|문서 자료실 관리|CLUB",
+                "GROUP_BUY_VIEW|GROUP_BUY|공동구매 조회|CLUB", "GROUP_BUY_MANAGE|GROUP_BUY|공동구매 관리|CLUB",
+                "LOST_FOUND_VIEW|LOST_FOUND|분실물 찾기 조회|CLUB", "LOST_FOUND_MANAGE|LOST_FOUND|분실물 찾기 관리|CLUB"
         );
         repository.saveAll(permissions.stream().map(value -> {
             String[] parts = value.split("\\|");
@@ -163,7 +178,52 @@ public final class TestCatalogSeeder {
                         .navigationScope("USER_AND_ADMIN")
                         .active(true)
                         .sortOrder(120)
-                        .build()
+                        .build(),
+                FeatureCatalog.builder().featureKey("ACTIVITY_QUALIFICATION").displayName("활동 자격·수료")
+                        .description("모임 내 인정 기준과 증빙 심사·유효기간·갱신 이력을 관리합니다.").iconName("workspace_premium")
+                        .navigationScope("USER_AND_ADMIN").active(true).sortOrder(270).build(),
+                FeatureCatalog.builder().featureKey("LOCKER_ALLOCATION").displayName("사물함 배정")
+                        .description("사물함의 대기 순서·사용 기간과 갱신·비움 확인을 관리합니다.").iconName("door_sliding")
+                        .navigationScope("USER_AND_ADMIN").active(true).sortOrder(260).build(),
+                FeatureCatalog.builder().featureKey("VOLUNTEER_HOURS").displayName("봉사시간 확인")
+                        .description("활동 시간과 증빙을 신청하고 인정·보완·정정 이력을 관리합니다.").iconName("volunteer_activism")
+                        .navigationScope("USER_AND_ADMIN").active(true).sortOrder(250).build(),
+                FeatureCatalog.builder().featureKey("SPONSORSHIP").displayName("후원·협력")
+                        .description("협력 기간·배타 조건과 양쪽 제공 항목의 증빙·이행을 관리합니다.").iconName("handshake")
+                        .navigationScope("USER_AND_ADMIN").active(true).sortOrder(240).build(),
+                FeatureCatalog.builder().featureKey("MEMBERSHIP_BENEFIT").displayName("회원 혜택")
+                        .description("기간·회원별 한도에 따른 혜택 발급·사용·정정을 관리합니다.").iconName("redeem")
+                        .navigationScope("USER_AND_ADMIN").active(true).sortOrder(230).build(),
+                FeatureCatalog.builder().featureKey("MENTORING").displayName("멘토링")
+                        .description("참여 등록과 양쪽 동의를 거친 매칭·관계 종료를 관리합니다.").iconName("diversity_3")
+                        .navigationScope("USER_AND_ADMIN").active(true).sortOrder(220).build(),
+                FeatureCatalog.builder().featureKey("CARPOOL").displayName("카풀")
+                        .description("이동별 좌석과 운전자 승인·승차 취소를 관리합니다.").iconName("directions_car")
+                        .navigationScope("USER_AND_ADMIN").active(true).sortOrder(210).build(),
+                FeatureCatalog.builder().featureKey("SHIFT_DUTY").displayName("교대·당번")
+                        .description("교대 공석과 대체 동의·배정 승인·마감을 관리합니다.").iconName("calendar_clock")
+                        .navigationScope("USER_AND_ADMIN").active(true).sortOrder(200).build(),
+                FeatureCatalog.builder().featureKey("FACILITY_MAINTENANCE").displayName("시설 점검·수리")
+                        .description("시설의 점검 기한·고장 조치·복구 확인을 관리합니다.").iconName("construction")
+                        .navigationScope("USER_AND_ADMIN").active(true).sortOrder(190).build(),
+                FeatureCatalog.builder().featureKey("CONSUMABLE_STOCK").displayName("소모품 재고")
+                        .description("소모품의 입고·실사·지급과 부족 재고를 관리합니다.").iconName("inventory")
+                        .navigationScope("USER_AND_ADMIN").active(true).sortOrder(180).build(),
+                FeatureCatalog.builder().featureKey("EQUIPMENT_RENTAL").displayName("공용물품 대여")
+                        .description("공용 물품을 신청하고 인도·반납과 연체를 관리합니다.").iconName("inventory_2")
+                        .navigationScope("USER_AND_ADMIN").active(true).sortOrder(130).build(),
+                FeatureCatalog.builder().featureKey("SPACE_RESERVATION").displayName("공간 예약")
+                        .description("코트·연습실 등 공간의 사용 시간을 신청하고 중복 없이 예약합니다.").iconName("meeting_room")
+                        .navigationScope("USER_AND_ADMIN").active(true).sortOrder(140).build(),
+                FeatureCatalog.builder().featureKey("DOCUMENT_LIBRARY").displayName("문서 자료실")
+                        .description("회칙·양식·매뉴얼의 게시본과 변경 버전을 보관합니다.").iconName("library_books")
+                        .navigationScope("USER_AND_ADMIN").active(true).sortOrder(150).build(),
+                FeatureCatalog.builder().featureKey("GROUP_BUY").displayName("공동구매")
+                        .description("옵션별 수량을 모집하고 신청 마감과 배부를 관리합니다.").iconName("shopping_bag")
+                        .navigationScope("USER_AND_ADMIN").active(true).sortOrder(160).build(),
+                FeatureCatalog.builder().featureKey("LOST_FOUND").displayName("분실물 찾기")
+                        .description("습득물과 비공개 소유 확인 신청, 반환 결과를 기록합니다.").iconName("travel_explore")
+                        .navigationScope("USER_AND_ADMIN").active(true).sortOrder(170).build()
         ));
     }
 
@@ -350,7 +410,23 @@ public final class TestCatalogSeeder {
                         .defaultRowSpan(1)
                         .defaultSortOrder(44)
                         .active(true)
-                        .build()
+                        .build(),
+                DashboardWidgetCatalog.builder().widgetKey("EQUIPMENT_STATUS").displayName("내 대여 현황")
+                        .description("대여 신청과 반납할 물품, 연체 상태를 확인합니다.").iconName("inventory_2").requiredFeatureKey("EQUIPMENT_RENTAL")
+                        .defaultVisibilityScope("USER_HOME").defaultColumnSpan(1).defaultRowSpan(1)
+                        .defaultSortOrder(130).active(true).build(),
+                DashboardWidgetCatalog.builder().widgetKey("RESERVATION_STATUS").displayName("내 공간 예약")
+                        .description("내 예약 신청과 사용 예정·완료 대기 상태를 확인합니다.").iconName("meeting_room").requiredFeatureKey("SPACE_RESERVATION")
+                        .defaultVisibilityScope("USER_HOME").defaultColumnSpan(1).defaultRowSpan(1)
+                        .defaultSortOrder(140).active(true).build(),
+                DashboardWidgetCatalog.builder().widgetKey("GROUP_BUY_STATUS").displayName("내 공동구매")
+                        .description("신청한 공동구매와 수령할 주문 상태를 확인합니다.").iconName("shopping_bag").requiredFeatureKey("GROUP_BUY")
+                        .defaultVisibilityScope("USER_HOME").defaultColumnSpan(1).defaultRowSpan(1)
+                        .defaultSortOrder(150).active(true).build(),
+                DashboardWidgetCatalog.builder().widgetKey("LOST_FOUND_STATUS").displayName("내 분실물 신청")
+                        .description("소유 확인 신청과 반환 대기 상태를 확인합니다.").iconName("travel_explore").requiredFeatureKey("LOST_FOUND")
+                        .defaultVisibilityScope("USER_HOME").defaultColumnSpan(1).defaultRowSpan(1)
+                        .defaultSortOrder(160).active(true).build()
         ));
     }
 }

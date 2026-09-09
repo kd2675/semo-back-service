@@ -161,6 +161,96 @@ public class ClubPositionAccessPolicy {
                             ClubCapability.HANDOVER_MANAGE
                     )
             )),
+            Map.entry("ACTIVITY_QUALIFICATION", policy(
+                    level(ACCESS_VIEWER, "활동 자격 조회자", "활동 자격 신청과 인정·갱신·취소 이력을 조회합니다.",
+                            ClubCapability.QUALIFICATION_VIEW),
+                    level(ACCESS_MANAGER, "활동 자격 심사 담당자", "모임의 인정 기준을 관리하고 다른 회원의 신청 심사·갱신·인정 취소를 처리합니다.",
+                            ClubCapability.QUALIFICATION_VIEW, ClubCapability.QUALIFICATION_MANAGE)
+            )),
+            Map.entry("LOCKER_ALLOCATION", policy(
+                    level(ACCESS_VIEWER, "사물함 조회자", "사물함 대기 순서와 배정·갱신·반환 이력을 조회합니다.",
+                            ClubCapability.LOCKER_VIEW),
+                    level(ACCESS_MANAGER, "사물함 배정 담당자", "사물함과 대기열을 관리하고 배정 제안·갱신·비움 확인을 처리합니다.",
+                            ClubCapability.LOCKER_VIEW, ClubCapability.LOCKER_MANAGE)
+            )),
+            Map.entry("VOLUNTEER_HOURS", policy(
+                    level(ACCESS_VIEWER, "봉사시간 조회자", "모임의 활동 시간 신청·증빙·인정과 정정 이력을 조회합니다.",
+                            ClubCapability.VOLUNTEER_VIEW),
+                    level(ACCESS_MANAGER, "봉사시간 확인 담당자", "다른 회원의 시간 신청을 확인·보완 요청하고 잘못된 인정을 취소합니다.",
+                            ClubCapability.VOLUNTEER_VIEW, ClubCapability.VOLUNTEER_MANAGE)
+            )),
+            Map.entry("SPONSORSHIP", policy(
+                    level(ACCESS_VIEWER, "후원·협력 조회자", "협력 조건과 제공 항목·증빙·이행 이력을 조회합니다.",
+                            ClubCapability.SPONSORSHIP_VIEW),
+                    level(ACCESS_MANAGER, "후원·협력 운영자", "협력 기간·배타 조건·담당 배정·증빙 검토·종료·갱신을 관리합니다.",
+                            ClubCapability.SPONSORSHIP_VIEW, ClubCapability.SPONSORSHIP_MANAGE)
+            )),
+            Map.entry("MEMBERSHIP_BENEFIT", policy(
+                    level(ACCESS_VIEWER, "회원 혜택 조회자", "혜택별 발급·사용과 정정 이력을 조회합니다.",
+                            ClubCapability.BENEFIT_VIEW),
+                    level(ACCESS_MANAGER, "회원 혜택 운영자", "혜택 조건과 사용 확인·정정·취소·만료를 관리합니다.",
+                            ClubCapability.BENEFIT_VIEW, ClubCapability.BENEFIT_MANAGE)
+            )),
+            Map.entry("MENTORING", policy(
+                    level(ACCESS_VIEWER, "멘토링 조회자", "참여 등록과 매칭·수락·종료 이력을 조회합니다.",
+                            ClubCapability.MENTORING_VIEW),
+                    level(ACCESS_MANAGER, "멘토링 운영자", "프로그램과 매칭 제안·기한 만료·관계 종료를 관리합니다. 수락은 각 당사자가 직접 합니다.",
+                            ClubCapability.MENTORING_VIEW, ClubCapability.MENTORING_MANAGE)
+            )),
+            Map.entry("CARPOOL", policy(
+                    level(ACCESS_VIEWER, "카풀 조회자", "이동별 좌석과 승차 신청·처리 이력을 조회합니다. 상세 집결 정보는 승인 당사자에게만 공개됩니다.",
+                            ClubCapability.CARPOOL_VIEW),
+                    level(ACCESS_MANAGER, "카풀 운영자", "승차 신청을 반려하거나 이동을 취소합니다. 승차 승인은 해당 운전자가 직접 처리합니다.",
+                            ClubCapability.CARPOOL_VIEW, ClubCapability.CARPOOL_MANAGE)
+            )),
+            Map.entry("SHIFT_DUTY", policy(
+                    level(ACCESS_VIEWER, "당번 조회자", "교대별 배정과 신청·대체 동의·처리 이력을 조회합니다.",
+                            ClubCapability.DUTY_VIEW),
+                    level(ACCESS_MANAGER, "당번 운영자", "교대를 만들고 공석 신청·대체 배정을 승인하며 운영을 마감합니다.",
+                            ClubCapability.DUTY_VIEW, ClubCapability.DUTY_MANAGE)
+            )),
+            Map.entry("FACILITY_MAINTENANCE", policy(
+                    level(ACCESS_VIEWER, "시설 조회자", "시설 점검과 고장·조치·확인 이력을 조회합니다.",
+                            ClubCapability.MAINTENANCE_VIEW),
+                    level(ACCESS_MANAGER, "시설 운영자", "시설 점검·담당 배정·복구 확인과 재작업을 관리합니다.",
+                            ClubCapability.MAINTENANCE_VIEW, ClubCapability.MAINTENANCE_MANAGE)
+            )),
+            Map.entry("CONSUMABLE_STOCK", policy(
+                    level(ACCESS_VIEWER, "재고 조회자", "소모품과 지급 신청·입출고 원장을 조회합니다.",
+                            ClubCapability.CONSUMABLE_VIEW),
+                    level(ACCESS_MANAGER, "재고 운영자", "소모품을 등록하고 입고·실사·지급을 처리합니다.",
+                            ClubCapability.CONSUMABLE_VIEW, ClubCapability.CONSUMABLE_MANAGE)
+            )),
+            Map.entry("EQUIPMENT_RENTAL", policy(
+                    level(ACCESS_VIEWER, "대여 조회자", "물품과 신청·대여·반납 현황을 조회합니다.",
+                            ClubCapability.EQUIPMENT_VIEW),
+                    level(ACCESS_MANAGER, "대여 운영자", "공용 물품을 등록하고 대여 신청·인도·반납을 처리합니다.",
+                            ClubCapability.EQUIPMENT_VIEW, ClubCapability.EQUIPMENT_MANAGE)
+            )),
+            Map.entry("SPACE_RESERVATION", policy(
+                    level(ACCESS_VIEWER, "공간 예약 조회자", "공간과 예약 신청·사용 현황을 조회합니다.",
+                            ClubCapability.RESERVATION_VIEW),
+                    level(ACCESS_MANAGER, "공간 예약 운영자", "공간을 등록하고 시간 중복을 확인해 예약을 승인·반려·종료합니다.",
+                            ClubCapability.RESERVATION_VIEW, ClubCapability.RESERVATION_MANAGE)
+            )),
+            Map.entry("DOCUMENT_LIBRARY", policy(
+                    level(ACCESS_VIEWER, "자료실 조회자", "문서 초안과 게시본·버전 이력을 조회합니다.",
+                            ClubCapability.DOCUMENT_VIEW),
+                    level(ACCESS_MANAGER, "자료실 운영자", "문서를 작성하고 새 버전을 게시하거나 보관합니다.",
+                            ClubCapability.DOCUMENT_VIEW, ClubCapability.DOCUMENT_MANAGE)
+            )),
+            Map.entry("GROUP_BUY", policy(
+                    level(ACCESS_VIEWER, "공동구매 조회자", "공동구매 옵션과 신청·배부 현황을 조회합니다.",
+                            ClubCapability.GROUP_BUY_VIEW),
+                    level(ACCESS_MANAGER, "공동구매 운영자", "공동구매를 등록하고 모집·마감·배부·종료를 처리합니다.",
+                            ClubCapability.GROUP_BUY_VIEW, ClubCapability.GROUP_BUY_MANAGE)
+            )),
+            Map.entry("LOST_FOUND", policy(
+                    level(ACCESS_VIEWER, "분실물 조회자", "등록 물품과 비공개 소유 확인 신청을 조회합니다.",
+                            ClubCapability.LOST_FOUND_VIEW),
+                    level(ACCESS_MANAGER, "분실물 운영자", "분실물 소유 확인 신청을 검토하고 반환·보관 종료를 처리합니다.",
+                            ClubCapability.LOST_FOUND_VIEW, ClubCapability.LOST_FOUND_MANAGE)
+            )),
             Map.entry("DECISION_LOG", policy(
                     level(
                             ACCESS_VIEWER,

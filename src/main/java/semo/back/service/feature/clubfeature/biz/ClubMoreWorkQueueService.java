@@ -2,6 +2,7 @@ package semo.back.service.feature.clubfeature.biz;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,28 @@ import semo.back.service.database.pub.repository.TodoItemApplicationRepository;
 import semo.back.service.database.pub.repository.TodoItemRepository;
 import semo.back.service.database.pub.repository.TournamentApplicationRepository;
 import semo.back.service.database.pub.repository.TournamentRecordRepository;
+import semo.back.service.database.pub.repository.EquipmentLoanRepository;
+import semo.back.service.database.pub.repository.ConsumableRequestRepository;
+import semo.back.service.database.pub.repository.MaintenanceFacilityRepository;
+import semo.back.service.database.pub.repository.MaintenanceTicketRepository;
+import semo.back.service.database.pub.repository.DutyAssignmentRepository;
+import semo.back.service.database.pub.repository.DutyRequestRepository;
+import semo.back.service.database.pub.repository.DutyShiftRepository;
+import semo.back.service.database.pub.repository.CarpoolRideRepository;
+import semo.back.service.database.pub.repository.CarpoolRequestRepository;
+import semo.back.service.database.pub.repository.MentoringEnrollmentRepository;
+import semo.back.service.database.pub.repository.MentoringMatchRepository;
+import semo.back.service.database.pub.repository.BenefitIssuanceRepository;
+import semo.back.service.database.pub.repository.SponsorshipAgreementRepository;
+import semo.back.service.database.pub.repository.VolunteerTimeClaimRepository;
+import semo.back.service.database.pub.repository.LockerAllocationRepository;
+import semo.back.service.database.pub.repository.QualificationClaimRepository;
+import semo.back.service.database.pub.repository.SponsorshipObligationRepository;
+import semo.back.service.database.pub.repository.SpaceReservationRepository;
+import semo.back.service.database.pub.repository.DocumentRecordRepository;
+import semo.back.service.database.pub.repository.LostFoundClaimRepository;
+import semo.back.service.database.pub.repository.GroupBuyCampaignRepository;
+import semo.back.service.database.pub.repository.GroupBuyOrderRepository;
 import semo.back.service.feature.clubfeature.vo.ClubFeatureResponse;
 import semo.back.service.feature.finance.vo.ClubAdminFinanceSummaryAggregate;
 
@@ -50,6 +73,29 @@ public class ClubMoreWorkQueueService {
     private final ClubEventParticipantRepository clubEventParticipantRepository;
     private final ClubScheduleVoteRepository clubScheduleVoteRepository;
     private final DecisionRecordRepository decisionRecordRepository;
+
+    private final EquipmentLoanRepository equipmentLoanRepository;
+    private final ConsumableRequestRepository consumableRequestRepository;
+    private final MaintenanceFacilityRepository maintenanceFacilityRepository;
+    private final MaintenanceTicketRepository maintenanceTicketRepository;
+    private final DutyAssignmentRepository dutyAssignmentRepository;
+    private final DutyRequestRepository dutyRequestRepository;
+    private final DutyShiftRepository dutyShiftRepository;
+    private final CarpoolRideRepository carpoolRideRepository;
+    private final CarpoolRequestRepository carpoolRequestRepository;
+    private final MentoringEnrollmentRepository mentoringEnrollmentRepository;
+    private final MentoringMatchRepository mentoringMatchRepository;
+    private final BenefitIssuanceRepository benefitIssuanceRepository;
+    private final SponsorshipAgreementRepository sponsorshipAgreementRepository;
+    private final VolunteerTimeClaimRepository volunteerTimeClaimRepository;
+    private final LockerAllocationRepository lockerAllocationRepository;
+    private final QualificationClaimRepository qualificationClaimRepository;
+    private final SponsorshipObligationRepository sponsorshipObligationRepository;
+    private final SpaceReservationRepository spaceReservationRepository;
+    private final DocumentRecordRepository documentRecordRepository;
+    private final LostFoundClaimRepository lostFoundClaimRepository;
+    private final GroupBuyCampaignRepository groupBuyCampaignRepository;
+    private final GroupBuyOrderRepository groupBuyOrderRepository;
 
     public Map<String, FeatureQueueCounts> getQueueCounts(
             Long clubId,
@@ -105,11 +151,129 @@ public class ClubMoreWorkQueueService {
                                     ) + clubTermCarryoverItemRepository.countByClubIdAndStatusCode(clubId, "OPEN")
                                 : 0
                 );
+                case "CONSUMABLE_STOCK" -> FeatureQueueCounts.of(
+                        consumableRequestRepository.countPending(clubId, clubProfileId), 0,
+                        adminAccessible ? consumableRequestRepository.countPending(clubId, null) : 0, 0);
+                case "FACILITY_MAINTENANCE" -> maintenanceCounts(clubId, clubProfileId, adminAccessible);
+                case "SHIFT_DUTY" -> dutyCounts(clubId, clubProfileId, adminAccessible);
+                case "CARPOOL" -> carpoolCounts(clubId, clubProfileId, adminAccessible);
+                case "MENTORING" -> mentoringCounts(clubId, clubProfileId, adminAccessible);
+                case "MEMBERSHIP_BENEFIT" -> benefitCounts(clubId, clubProfileId, adminAccessible);
+                case "SPONSORSHIP" -> sponsorshipCounts(clubId, clubProfileId, adminAccessible);
+                case "VOLUNTEER_HOURS" -> volunteerHoursCounts(clubId, clubProfileId, adminAccessible);
+                case "LOCKER_ALLOCATION" -> lockerCounts(clubId, clubProfileId, adminAccessible);
+                case "ACTIVITY_QUALIFICATION" -> qualificationCounts(clubId, clubProfileId, adminAccessible);
+                case "EQUIPMENT_RENTAL" -> equipmentCounts(clubId, clubProfileId, now, adminAccessible);
+                case "SPACE_RESERVATION" -> reservationCounts(clubId, clubProfileId, now, adminAccessible);
+                case "DOCUMENT_LIBRARY" -> adminOnlyCounts(adminAccessible
+                        ? documentRecordRepository.countByClubIdAndDraftPendingTrueAndStatusCodeNot(clubId, "ARCHIVED") : 0);
+                case "GROUP_BUY" -> groupBuyCounts(clubId, clubProfileId, now, adminAccessible);
+                case "LOST_FOUND" -> FeatureQueueCounts.of(
+                        lostFoundClaimRepository.countByClubIdAndClaimantClubProfileIdAndStatusCode(clubId, clubProfileId, "APPROVED"),
+                        0,
+                        adminAccessible ? lostFoundClaimRepository.countByClubIdAndStatusCodeIn(clubId, List.of("PENDING", "APPROVED")) : 0,
+                        0
+                );
                 case "DECISION_LOG" -> decisionCounts(clubId, today, adminAccessible);
                 default -> FeatureQueueCounts.empty();
             });
         }
         return Map.copyOf(counts);
+    }
+
+    private FeatureQueueCounts qualificationCounts(Long clubId, Long profileId, boolean adminAccessible) {
+        LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Seoul")).withSecond(0).withNano(0);
+        LocalDate today = now.toLocalDate();
+        long ownPending = qualificationClaimRepository.countOwnPending(clubId, profileId, today);
+        long ownOverdue = qualificationClaimRepository.countOwnOverdue(clubId, profileId, today);
+        if (!adminAccessible) return FeatureQueueCounts.of(ownPending, ownOverdue, 0, 0);
+        return FeatureQueueCounts.of(ownPending, ownOverdue,
+                qualificationClaimRepository.countReviewPending(clubId, profileId),
+                qualificationClaimRepository.countReviewOverdue(clubId, profileId, now.minusDays(7)));
+    }
+
+    private FeatureQueueCounts lockerCounts(Long clubId, Long profileId, boolean adminAccessible) {
+        LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Seoul")).withSecond(0).withNano(0);
+        LocalDate today = now.toLocalDate();
+        long ownPending = lockerAllocationRepository.countOwnPending(clubId, profileId, now, today);
+        long ownOverdue = lockerAllocationRepository.countOwnOverdue(clubId, profileId, today);
+        if (!adminAccessible) return FeatureQueueCounts.of(ownPending, ownOverdue, 0, 0);
+        return FeatureQueueCounts.of(ownPending, ownOverdue,
+                lockerAllocationRepository.countAdminPending(clubId, now, today),
+                lockerAllocationRepository.countAdminOverdue(clubId, now, today));
+    }
+
+    private FeatureQueueCounts volunteerHoursCounts(Long clubId, Long profileId, boolean adminAccessible) {
+        long ownPending = volunteerTimeClaimRepository.countOwnPending(clubId, profileId);
+        if (!adminAccessible) return FeatureQueueCounts.of(ownPending, 0, 0, 0);
+        LocalDateTime cutoff = LocalDateTime.now(ZoneId.of("Asia/Seoul")).withSecond(0).withNano(0).minusDays(7);
+        return FeatureQueueCounts.of(ownPending, 0,
+                volunteerTimeClaimRepository.countReviewPending(clubId, profileId),
+                volunteerTimeClaimRepository.countReviewOverdue(clubId, profileId, cutoff));
+    }
+
+    private FeatureQueueCounts sponsorshipCounts(Long clubId, Long profileId, boolean adminAccessible) {
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+        long ownPending = sponsorshipObligationRepository.countAssignedPending(clubId, profileId, today);
+        long ownOverdue = sponsorshipObligationRepository.countAssignedOverdue(clubId, profileId, today);
+        if (!adminAccessible) return FeatureQueueCounts.of(ownPending, ownOverdue, 0, 0);
+        long adminPending = sponsorshipObligationRepository.countReviewPending(clubId)
+                + sponsorshipObligationRepository.countUnsubmittedOverdue(clubId, today)
+                + sponsorshipAgreementRepository.countReadyToClose(clubId, today);
+        return FeatureQueueCounts.of(ownPending, ownOverdue, adminPending,
+                sponsorshipObligationRepository.countOverdue(clubId, today));
+    }
+
+    private FeatureQueueCounts benefitCounts(Long clubId, Long profileId, boolean adminAccessible) {
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+        long ownPending = benefitIssuanceRepository.countPending(clubId, profileId, today);
+        if (!adminAccessible) return FeatureQueueCounts.of(ownPending, 0, 0, 0);
+        return FeatureQueueCounts.of(ownPending, 0,
+                benefitIssuanceRepository.countPending(clubId, null, today),
+                benefitIssuanceRepository.countOverdue(clubId, today));
+    }
+
+    private FeatureQueueCounts mentoringCounts(Long clubId, Long profileId, boolean adminAccessible) {
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+        long ownPending = mentoringEnrollmentRepository.countWaiting(clubId, profileId)
+                + mentoringMatchRepository.countPendingResponse(clubId, profileId, today)
+                + mentoringMatchRepository.countActive(clubId, profileId);
+        if (!adminAccessible) return FeatureQueueCounts.of(ownPending, 0, 0, 0);
+        long overdue = mentoringMatchRepository.countOverdue(clubId, today);
+        return FeatureQueueCounts.of(ownPending, 0, mentoringEnrollmentRepository.countWaiting(clubId, null) + overdue, overdue);
+    }
+
+    private FeatureQueueCounts carpoolCounts(Long clubId, Long profileId, boolean adminAccessible) {
+        LocalDateTime carpoolNow = LocalDateTime.now(ZoneId.of("Asia/Seoul"));
+        long ownOverdue = carpoolRideRepository.countOverdue(clubId, profileId, carpoolNow);
+        long ownPending = carpoolRideRepository.countOwnUpcoming(clubId, profileId, carpoolNow)
+                + carpoolRequestRepository.countOwnUpcoming(clubId, profileId, carpoolNow)
+                + carpoolRequestRepository.countReviewable(clubId, profileId, carpoolNow) + ownOverdue;
+        if (!adminAccessible) return FeatureQueueCounts.of(ownPending, ownOverdue, 0, 0);
+        long allOverdue = carpoolRideRepository.countOverdue(clubId, null, carpoolNow);
+        return FeatureQueueCounts.of(ownPending, ownOverdue,
+                carpoolRequestRepository.countReviewable(clubId, null, carpoolNow) + allOverdue, allOverdue);
+    }
+
+    private FeatureQueueCounts dutyCounts(Long clubId, Long profileId, boolean adminAccessible) {
+        LocalDateTime dutyNow = LocalDateTime.now(ZoneId.of("Asia/Seoul"));
+        long ownPending = dutyAssignmentRepository.countUpcomingAssigned(clubId, profileId, dutyNow)
+                + dutyRequestRepository.countReviewable(clubId, profileId, dutyNow);
+        if (!adminAccessible) return userOnlyCounts(ownPending);
+        return FeatureQueueCounts.of(ownPending, 0,
+                dutyShiftRepository.countNeedsAttention(clubId, dutyNow)
+                        + dutyRequestRepository.countReviewable(clubId, null, dutyNow),
+                dutyShiftRepository.countOverdue(clubId, dutyNow));
+    }
+
+    private FeatureQueueCounts maintenanceCounts(Long clubId, Long profileId, boolean adminAccessible) {
+        long ownOpenTickets = maintenanceTicketRepository.countOpenScoped(clubId, profileId);
+        if (!adminAccessible) return userOnlyCounts(ownOpenTickets);
+        LocalDate inspectionDate = LocalDate.now(ZoneId.of("Asia/Seoul"));
+        return FeatureQueueCounts.of(ownOpenTickets, 0,
+                maintenanceTicketRepository.countOpenScoped(clubId, null)
+                        + maintenanceFacilityRepository.countDue(clubId, inspectionDate),
+                maintenanceFacilityRepository.countDue(clubId, inspectionDate.minusDays(1)));
     }
 
     private FeatureQueueCounts todoCounts(
@@ -220,6 +384,39 @@ public class ClubMoreWorkQueueService {
                 decisionRecordRepository.countByClubIdAndDeletedFalseAndStatusCode(clubId, "DRAFT")
                         + reviewDueCount,
                 reviewDueCount
+        );
+    }
+
+    private FeatureQueueCounts equipmentCounts(Long clubId, Long profileId, LocalDateTime now, boolean adminAccessible) {
+        long overdue = equipmentLoanRepository.countOverdue(clubId, profileId, now);
+        long adminOverdue = adminAccessible ? equipmentLoanRepository.countOverdue(clubId, null, now) : 0;
+        return FeatureQueueCounts.of(
+                equipmentLoanRepository.countPending(clubId, profileId)
+                        + equipmentLoanRepository.countMemberActionable(clubId, profileId, now) + overdue,
+                overdue,
+                adminAccessible ? equipmentLoanRepository.countPending(clubId, null)
+                        + equipmentLoanRepository.countAwaitingPickup(clubId) + adminOverdue : 0,
+                adminOverdue
+        );
+    }
+
+    private FeatureQueueCounts reservationCounts(Long clubId, Long profileId, LocalDateTime now, boolean adminAccessible) {
+        long awaitingCompletion = adminAccessible ? spaceReservationRepository.countAwaitingCompletion(clubId, null, now) : 0;
+        return FeatureQueueCounts.of(
+                spaceReservationRepository.countPending(clubId, profileId)
+                        + spaceReservationRepository.countMemberUpcoming(clubId, profileId, now)
+                        + spaceReservationRepository.countAwaitingCompletion(clubId, profileId, now),
+                0,
+                adminAccessible ? spaceReservationRepository.countPending(clubId, null) + awaitingCompletion : 0,
+                awaitingCompletion
+        );
+    }
+
+    private FeatureQueueCounts groupBuyCounts(Long clubId, Long profileId, LocalDateTime now, boolean adminAccessible) {
+        long overdue = adminAccessible ? groupBuyCampaignRepository.countOverdue(clubId, now) : 0;
+        return FeatureQueueCounts.of(
+                groupBuyOrderRepository.countUserPending(clubId, profileId), 0,
+                adminAccessible ? groupBuyOrderRepository.countAdminPending(clubId) + overdue : 0, overdue
         );
     }
 

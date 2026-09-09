@@ -2,6 +2,8 @@ package semo.back.service.feature.dashboard.biz;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
@@ -317,4 +319,31 @@ class ClubDashboardServiceTest {
                         tuple("FINANCE_LEDGER", "/clubs/%d/more/finance".formatted(clubId), "/clubs/%d/admin/more/finance".formatted(clubId))
                 );
     }
+    @ParameterizedTest
+    @CsvSource({
+            "EQUIPMENT_RENTAL,EQUIPMENT_STATUS,equipment",
+            "SPACE_RESERVATION,RESERVATION_STATUS,reservations",
+            "GROUP_BUY,GROUP_BUY_STATUS,group-buy",
+            "LOST_FOUND,LOST_FOUND_STATUS,lost-found"
+    })
+    void operationWidget_featureToggle_controlsAvailabilityAndCanonicalRoutes(String featureKey, String widgetKey, String slug) {
+        String owner = "widget-" + featureKey;
+        Long clubId = clubService.createClub(owner, "운영 위젯 사용자",
+                new CreateClubRequest("운영 도구 위젯", "기능 독립성", "OTHER", "PUBLIC", "OPEN", null)).clubId();
+        var before = clubDashboardService.getDashboardWidgetEditor(clubId, owner, "USER_HOME").widgets().stream()
+                .filter(widget -> widget.widgetKey().equals(widgetKey)).findFirst().orElseThrow();
+        assertThat(before.available()).isFalse();
+
+        clubFeatureService.updateClubFeatures(clubId, owner, new UpdateClubFeaturesRequest(List.of(featureKey)));
+        var enabled = clubDashboardService.getDashboardWidgetEditor(clubId, owner, "USER_HOME").widgets().stream()
+                .filter(widget -> widget.widgetKey().equals(widgetKey)).findFirst().orElseThrow();
+        assertThat(enabled).extracting("available", "userPath", "adminPath")
+                .containsExactly(true, "/clubs/" + clubId + "/more/" + slug, "/clubs/" + clubId + "/admin/more/" + slug);
+
+        clubFeatureService.updateClubFeatures(clubId, owner, new UpdateClubFeaturesRequest(List.of()));
+        var disabled = clubDashboardService.getDashboardWidgetEditor(clubId, owner, "USER_HOME").widgets().stream()
+                .filter(widget -> widget.widgetKey().equals(widgetKey)).findFirst().orElseThrow();
+        assertThat(disabled.available()).isFalse();
+    }
+
 }

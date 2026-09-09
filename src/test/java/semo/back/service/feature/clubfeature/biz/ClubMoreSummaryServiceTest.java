@@ -89,6 +89,36 @@ class ClubMoreSummaryServiceTest {
         );
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(value = semo.back.service.feature.position.biz.ClubCapability.class,
+            names = {"EQUIPMENT_VIEW", "EQUIPMENT_MANAGE", "RESERVATION_VIEW", "RESERVATION_MANAGE",
+                    "DOCUMENT_VIEW", "DOCUMENT_MANAGE", "GROUP_BUY_VIEW", "GROUP_BUY_MANAGE", "LOST_FOUND_VIEW", "LOST_FOUND_MANAGE", "CONSUMABLE_VIEW", "CONSUMABLE_MANAGE", "MAINTENANCE_VIEW", "MAINTENANCE_MANAGE", "DUTY_VIEW", "DUTY_MANAGE", "CARPOOL_VIEW", "CARPOOL_MANAGE", "MENTORING_VIEW", "MENTORING_MANAGE", "BENEFIT_VIEW", "BENEFIT_MANAGE", "SPONSORSHIP_VIEW", "SPONSORSHIP_MANAGE", "VOLUNTEER_VIEW", "VOLUNTEER_MANAGE", "LOCKER_VIEW", "LOCKER_MANAGE", "QUALIFICATION_VIEW", "QUALIFICATION_MANAGE"})
+    void getSummary_newOperationCapability_exposesOnlyItsOperatingQueue(semo.back.service.feature.position.biz.ClubCapability capability) {
+        var club = mock(Club.class);
+        var membership = mock(ClubMember.class);
+        var profile = mock(ClubProfile.class);
+        var access = mock(ClubAccessResolver.ClubAccess.class);
+        when(access.club()).thenReturn(club);
+        when(access.membership()).thenReturn(membership);
+        when(access.clubProfile()).thenReturn(profile);
+        when(club.getClubId()).thenReturn(1L);
+        when(club.getName()).thenReturn("새 운영 도구");
+        when(membership.getClubMemberId()).thenReturn(10L);
+        when(profile.getClubProfileId()).thenReturn(11L);
+        when(clubAccessResolver.requireActiveMember(1L, "delegate")).thenReturn(access);
+        when(clubFeatureService.getClubFeatures(1L, "delegate")).thenReturn(List.of(
+                feature("EQUIPMENT_RENTAL", 130), feature("SPACE_RESERVATION", 140),
+                feature("DOCUMENT_LIBRARY", 150), feature("GROUP_BUY", 160), feature("LOST_FOUND", 170), feature("CONSUMABLE_STOCK", 180), feature("FACILITY_MAINTENANCE", 190), feature("SHIFT_DUTY", 200), feature("CARPOOL", 210), feature("MENTORING", 220), feature("MEMBERSHIP_BENEFIT", 230), feature("SPONSORSHIP", 240), feature("VOLUNTEER_HOURS", 250), feature("LOCKER_ALLOCATION", 260), feature("ACTIVITY_QUALIFICATION", 270)));
+        when(clubPositionPermissionEvaluator.getCapabilitiesForMember(1L, 10L)).thenReturn(Set.of(capability));
+        when(clubMorePreferenceRepository.findByClubIdAndClubProfileId(1L, 11L)).thenReturn(List.of());
+        when(clubMoreWorkQueueService.getQueueCounts(org.mockito.ArgumentMatchers.eq(1L),
+                org.mockito.ArgumentMatchers.eq(11L), org.mockito.ArgumentMatchers.anyList(),
+                org.mockito.ArgumentMatchers.anySet())).thenReturn(java.util.Map.of());
+
+        assertThat(clubMoreSummaryService.getSummary(1L, "delegate").adminToolFeatureKeys())
+                .containsExactly(capability.featureKey());
+    }
+
     private ClubFeatureResponse feature(String featureKey, int sortOrder) {
         return new ClubFeatureResponse(
                 featureKey,

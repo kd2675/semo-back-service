@@ -1409,3 +1409,317 @@ SELECT
     NOW(),
     NOW()
 WHERE NOT EXISTS (SELECT 1 FROM dashboard_widget_catalog WHERE widget_key = 'DECISION_LATEST');
+
+-- More operational features (2026-09-08). Existing activations and position grants are unchanged.
+
+INSERT INTO feature_catalog (
+    feature_key, display_name, description, icon_name, navigation_scope,
+    active, sort_order, create_date, update_date
+)
+SELECT 'EQUIPMENT_RENTAL', '공용물품 대여', '공용 물품을 신청하고 인도·반납과 연체를 관리합니다.', 'inventory_2', 'USER_AND_ADMIN',
+       1, 130, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_catalog WHERE feature_key = 'EQUIPMENT_RENTAL');
+
+INSERT INTO feature_permission_catalog (
+    permission_key, feature_key, display_name, description, ownership_scope,
+    active, sort_order, create_date, update_date
+)
+SELECT 'EQUIPMENT_VIEW', 'EQUIPMENT_RENTAL', '공용물품 대여 운영 조회', '공용물품 대여 운영 목록과 처리 현황을 조회합니다.', 'CLUB',
+       1, 10, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'EQUIPMENT_VIEW');
+
+INSERT INTO feature_permission_catalog (
+    permission_key, feature_key, display_name, description, ownership_scope,
+    active, sort_order, create_date, update_date
+)
+SELECT 'EQUIPMENT_MANAGE', 'EQUIPMENT_RENTAL', '공용물품 대여 운영 관리', '공용물품 대여 등록과 검토, 상태 변경을 처리합니다.', 'CLUB',
+       1, 20, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'EQUIPMENT_MANAGE');
+
+INSERT INTO feature_catalog (
+    feature_key, display_name, description, icon_name, navigation_scope,
+    active, sort_order, create_date, update_date
+)
+SELECT 'SPACE_RESERVATION', '공간 예약', '코트·연습실 등 공간의 사용 시간을 신청하고 중복 없이 예약합니다.', 'meeting_room', 'USER_AND_ADMIN',
+       1, 140, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_catalog WHERE feature_key = 'SPACE_RESERVATION');
+
+INSERT INTO feature_permission_catalog (
+    permission_key, feature_key, display_name, description, ownership_scope,
+    active, sort_order, create_date, update_date
+)
+SELECT 'RESERVATION_VIEW', 'SPACE_RESERVATION', '공간 예약 운영 조회', '공간 예약 운영 목록과 처리 현황을 조회합니다.', 'CLUB',
+       1, 10, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'RESERVATION_VIEW');
+
+INSERT INTO feature_permission_catalog (
+    permission_key, feature_key, display_name, description, ownership_scope,
+    active, sort_order, create_date, update_date
+)
+SELECT 'RESERVATION_MANAGE', 'SPACE_RESERVATION', '공간 예약 운영 관리', '공간 예약 등록과 검토, 상태 변경을 처리합니다.', 'CLUB',
+       1, 20, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'RESERVATION_MANAGE');
+
+INSERT INTO feature_catalog (
+    feature_key, display_name, description, icon_name, navigation_scope,
+    active, sort_order, create_date, update_date
+)
+SELECT 'DOCUMENT_LIBRARY', '문서 자료실', '회칙·양식·매뉴얼의 게시본과 변경 버전을 보관합니다.', 'library_books', 'USER_AND_ADMIN',
+       1, 150, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_catalog WHERE feature_key = 'DOCUMENT_LIBRARY');
+
+INSERT INTO feature_permission_catalog (
+    permission_key, feature_key, display_name, description, ownership_scope,
+    active, sort_order, create_date, update_date
+)
+SELECT 'DOCUMENT_VIEW', 'DOCUMENT_LIBRARY', '문서 자료실 운영 조회', '문서 자료실 운영 목록과 처리 현황을 조회합니다.', 'CLUB',
+       1, 10, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'DOCUMENT_VIEW');
+
+INSERT INTO feature_permission_catalog (
+    permission_key, feature_key, display_name, description, ownership_scope,
+    active, sort_order, create_date, update_date
+)
+SELECT 'DOCUMENT_MANAGE', 'DOCUMENT_LIBRARY', '문서 자료실 운영 관리', '문서 자료실 등록과 검토, 상태 변경을 처리합니다.', 'CLUB',
+       1, 20, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'DOCUMENT_MANAGE');
+
+INSERT INTO feature_catalog (
+    feature_key, display_name, description, icon_name, navigation_scope,
+    active, sort_order, create_date, update_date
+)
+SELECT 'GROUP_BUY', '공동구매', '옵션별 수량을 모집하고 신청 마감과 배부를 관리합니다.', 'shopping_bag', 'USER_AND_ADMIN',
+       1, 160, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_catalog WHERE feature_key = 'GROUP_BUY');
+
+INSERT INTO feature_permission_catalog (
+    permission_key, feature_key, display_name, description, ownership_scope,
+    active, sort_order, create_date, update_date
+)
+SELECT 'GROUP_BUY_VIEW', 'GROUP_BUY', '공동구매 운영 조회', '공동구매 운영 목록과 처리 현황을 조회합니다.', 'CLUB',
+       1, 10, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'GROUP_BUY_VIEW');
+
+INSERT INTO feature_permission_catalog (
+    permission_key, feature_key, display_name, description, ownership_scope,
+    active, sort_order, create_date, update_date
+)
+SELECT 'GROUP_BUY_MANAGE', 'GROUP_BUY', '공동구매 운영 관리', '공동구매 등록과 검토, 상태 변경을 처리합니다.', 'CLUB',
+       1, 20, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'GROUP_BUY_MANAGE');
+
+INSERT INTO feature_catalog (
+    feature_key, display_name, description, icon_name, navigation_scope,
+    active, sort_order, create_date, update_date
+)
+SELECT 'LOST_FOUND', '분실물 찾기', '습득물과 비공개 소유 확인 신청, 반환 결과를 기록합니다.', 'travel_explore', 'USER_AND_ADMIN',
+       1, 170, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_catalog WHERE feature_key = 'LOST_FOUND');
+
+INSERT INTO feature_permission_catalog (
+    permission_key, feature_key, display_name, description, ownership_scope,
+    active, sort_order, create_date, update_date
+)
+SELECT 'LOST_FOUND_VIEW', 'LOST_FOUND', '분실물 찾기 운영 조회', '분실물 찾기 운영 목록과 처리 현황을 조회합니다.', 'CLUB',
+       1, 10, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'LOST_FOUND_VIEW');
+
+INSERT INTO feature_permission_catalog (
+    permission_key, feature_key, display_name, description, ownership_scope,
+    active, sort_order, create_date, update_date
+)
+SELECT 'LOST_FOUND_MANAGE', 'LOST_FOUND', '분실물 찾기 운영 관리', '분실물 찾기 등록과 검토, 상태 변경을 처리합니다.', 'CLUB',
+       1, 20, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'LOST_FOUND_MANAGE');
+
+-- Opt-in personal progress widgets. The document library stays in More favorites.
+
+INSERT INTO dashboard_widget_catalog (
+    widget_key, display_name, description, icon_name, required_feature_key,
+    default_visibility_scope, default_column_span, default_row_span, default_sort_order,
+    active, create_date, update_date
+)
+SELECT 'EQUIPMENT_STATUS', '내 대여 현황', '대여 신청과 반납할 물품, 연체 상태를 확인합니다.', 'inventory_2', 'EQUIPMENT_RENTAL',
+       'USER_HOME', 1, 1, 130, 1, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM dashboard_widget_catalog WHERE widget_key = 'EQUIPMENT_STATUS');
+
+INSERT INTO dashboard_widget_catalog (
+    widget_key, display_name, description, icon_name, required_feature_key,
+    default_visibility_scope, default_column_span, default_row_span, default_sort_order,
+    active, create_date, update_date
+)
+SELECT 'RESERVATION_STATUS', '내 공간 예약', '내 예약 신청과 사용 예정·완료 대기 상태를 확인합니다.', 'meeting_room', 'SPACE_RESERVATION',
+       'USER_HOME', 1, 1, 140, 1, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM dashboard_widget_catalog WHERE widget_key = 'RESERVATION_STATUS');
+
+INSERT INTO dashboard_widget_catalog (
+    widget_key, display_name, description, icon_name, required_feature_key,
+    default_visibility_scope, default_column_span, default_row_span, default_sort_order,
+    active, create_date, update_date
+)
+SELECT 'GROUP_BUY_STATUS', '내 공동구매', '신청한 공동구매와 수령할 주문 상태를 확인합니다.', 'shopping_bag', 'GROUP_BUY',
+       'USER_HOME', 1, 1, 150, 1, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM dashboard_widget_catalog WHERE widget_key = 'GROUP_BUY_STATUS');
+
+INSERT INTO dashboard_widget_catalog (
+    widget_key, display_name, description, icon_name, required_feature_key,
+    default_visibility_scope, default_column_span, default_row_span, default_sort_order,
+    active, create_date, update_date
+)
+SELECT 'LOST_FOUND_STATUS', '내 분실물 신청', '소유 확인 신청과 반환 대기 상태를 확인합니다.', 'travel_explore', 'LOST_FOUND',
+       'USER_HOME', 1, 1, 160, 1, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM dashboard_widget_catalog WHERE widget_key = 'LOST_FOUND_STATUS');
+
+-- Consumable stock feature. Existing club activation and delegated grants are unchanged.
+INSERT INTO feature_catalog (feature_key, display_name, description, icon_name, navigation_scope, active, sort_order, create_date, update_date)
+SELECT 'CONSUMABLE_STOCK', '소모품 재고', '소모품의 입고·실사·지급과 부족 재고를 관리합니다.', 'inventory', 'USER_AND_ADMIN', 1, 180, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_catalog WHERE feature_key = 'CONSUMABLE_STOCK');
+
+INSERT INTO feature_permission_catalog (permission_key, feature_key, display_name, description, ownership_scope, active, sort_order, create_date, update_date)
+SELECT 'CONSUMABLE_VIEW', 'CONSUMABLE_STOCK', '소모품 재고 운영 조회', '소모품과 지급 신청·입출고 원장을 조회합니다.', 'CLUB', 1, 10, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'CONSUMABLE_VIEW');
+
+INSERT INTO feature_permission_catalog (permission_key, feature_key, display_name, description, ownership_scope, active, sort_order, create_date, update_date)
+SELECT 'CONSUMABLE_MANAGE', 'CONSUMABLE_STOCK', '소모품 재고 운영 관리', '소모품을 등록하고 입고·실사·지급을 처리합니다.', 'CLUB', 1, 20, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'CONSUMABLE_MANAGE');
+
+-- Facility inspection and repair. Existing activation and delegated grants are unchanged.
+INSERT INTO feature_catalog (feature_key, display_name, description, icon_name, navigation_scope, active, sort_order, create_date, update_date)
+SELECT 'FACILITY_MAINTENANCE', '시설 점검·수리', '시설의 점검 기한·고장 조치·복구 확인을 관리합니다.', 'construction', 'USER_AND_ADMIN', 1, 190, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_catalog WHERE feature_key = 'FACILITY_MAINTENANCE');
+
+INSERT INTO feature_permission_catalog (permission_key, feature_key, display_name, description, ownership_scope, active, sort_order, create_date, update_date)
+SELECT 'MAINTENANCE_VIEW', 'FACILITY_MAINTENANCE', '시설 점검 운영 조회', '시설 점검과 고장·조치·확인 이력을 조회합니다.', 'CLUB', 1, 10, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'MAINTENANCE_VIEW');
+
+INSERT INTO feature_permission_catalog (permission_key, feature_key, display_name, description, ownership_scope, active, sort_order, create_date, update_date)
+SELECT 'MAINTENANCE_MANAGE', 'FACILITY_MAINTENANCE', '시설 점검 운영 관리', '시설 점검·담당 배정·복구 확인과 재작업을 관리합니다.', 'CLUB', 1, 20, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'MAINTENANCE_MANAGE');
+
+-- Run after semo_duties_apply.sql in the intended SEMO schema.
+USE SEMO;
+
+-- Shift duty is optional. Preserve all existing activation and delegated grants.
+INSERT INTO feature_catalog (feature_key, display_name, description, icon_name, navigation_scope, active, sort_order, create_date, update_date)
+SELECT 'SHIFT_DUTY', '교대·당번', '교대 공석과 대체 동의·배정 승인·마감을 관리합니다.', 'calendar_clock', 'USER_AND_ADMIN', 1, 200, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_catalog WHERE feature_key = 'SHIFT_DUTY');
+
+INSERT INTO feature_permission_catalog (permission_key, feature_key, display_name, description, ownership_scope, active, sort_order, create_date, update_date)
+SELECT 'DUTY_VIEW', 'SHIFT_DUTY', '교대·당번 조회', '교대별 배정과 신청·대체 동의·처리 이력을 조회합니다.', 'CLUB', 1, 10, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'DUTY_VIEW');
+
+INSERT INTO feature_permission_catalog (permission_key, feature_key, display_name, description, ownership_scope, active, sort_order, create_date, update_date)
+SELECT 'DUTY_MANAGE', 'SHIFT_DUTY', '교대·당번 관리', '교대 공석 신청·대체 배정을 승인하고 운영을 마감합니다.', 'CLUB', 1, 20, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'DUTY_MANAGE');
+
+-- Run after semo_carpool_apply.sql in the intended SEMO schema.
+USE SEMO;
+
+-- Carpool is optional. Preserve all existing activation and delegated grants.
+INSERT INTO feature_catalog (feature_key, display_name, description, icon_name, navigation_scope, active, sort_order, create_date, update_date)
+SELECT 'CARPOOL', '카풀', '이동별 좌석과 운전자 승인·승차 취소를 관리합니다.', 'directions_car', 'USER_AND_ADMIN', 1, 210, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_catalog WHERE feature_key = 'CARPOOL');
+
+INSERT INTO feature_permission_catalog (permission_key, feature_key, display_name, description, ownership_scope, active, sort_order, create_date, update_date)
+SELECT 'CARPOOL_VIEW', 'CARPOOL', '카풀 조회', '이동별 좌석과 승차 신청·처리 이력을 조회합니다. 상세 집결 정보는 승인 당사자에게만 공개됩니다.', 'CLUB', 1, 10, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'CARPOOL_VIEW');
+
+INSERT INTO feature_permission_catalog (permission_key, feature_key, display_name, description, ownership_scope, active, sort_order, create_date, update_date)
+SELECT 'CARPOOL_MANAGE', 'CARPOOL', '카풀 관리', '승차 신청을 반려하거나 이동을 취소합니다. 승차 승인은 해당 운전자가 직접 처리합니다.', 'CLUB', 1, 20, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'CARPOOL_MANAGE');
+
+-- Run after semo_mentoring_apply.sql in the intended SEMO schema.
+USE SEMO;
+
+-- Optional feature. Preserve existing activations, grants and records.
+INSERT INTO feature_catalog (feature_key, display_name, description, icon_name, navigation_scope, active, sort_order, create_date, update_date)
+SELECT 'MENTORING', '멘토링', '참여 등록과 양쪽 동의를 거친 매칭·관계 종료를 관리합니다.', 'diversity_3', 'USER_AND_ADMIN', 1, 220, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_catalog WHERE feature_key = 'MENTORING');
+
+INSERT INTO feature_permission_catalog (permission_key, feature_key, display_name, description, ownership_scope, active, sort_order, create_date, update_date)
+SELECT 'MENTORING_VIEW', 'MENTORING', '멘토링 조회', '참여 등록과 매칭·수락·종료 이력을 조회합니다.', 'CLUB', 1, 10, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'MENTORING_VIEW');
+
+INSERT INTO feature_permission_catalog (permission_key, feature_key, display_name, description, ownership_scope, active, sort_order, create_date, update_date)
+SELECT 'MENTORING_MANAGE', 'MENTORING', '멘토링 관리', '프로그램과 매칭 제안·기한 만료·관계 종료를 관리합니다. 수락은 각 당사자가 직접 합니다.', 'CLUB', 1, 20, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'MENTORING_MANAGE');
+
+-- Run after semo_benefits_apply.sql in the intended SEMO schema.
+USE SEMO;
+
+-- Optional feature. Preserve existing activations, grants and records.
+INSERT INTO feature_catalog (feature_key, display_name, description, icon_name, navigation_scope, active, sort_order, create_date, update_date)
+SELECT 'MEMBERSHIP_BENEFIT', '회원 혜택', '기간·회원별 한도에 따른 혜택 발급·사용·정정을 관리합니다.', 'redeem', 'USER_AND_ADMIN', 1, 230, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_catalog WHERE feature_key = 'MEMBERSHIP_BENEFIT');
+
+INSERT INTO feature_permission_catalog (permission_key, feature_key, display_name, description, ownership_scope, active, sort_order, create_date, update_date)
+SELECT 'BENEFIT_VIEW', 'MEMBERSHIP_BENEFIT', '회원 혜택 조회', '혜택별 발급·사용과 정정 이력을 조회합니다.', 'CLUB', 1, 10, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'BENEFIT_VIEW');
+
+INSERT INTO feature_permission_catalog (permission_key, feature_key, display_name, description, ownership_scope, active, sort_order, create_date, update_date)
+SELECT 'BENEFIT_MANAGE', 'MEMBERSHIP_BENEFIT', '회원 혜택 관리', '혜택 조건과 사용 확인·정정·취소·만료를 관리합니다.', 'CLUB', 1, 20, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'BENEFIT_MANAGE');
+
+-- Run after semo_sponsorships_apply.sql in the intended SEMO schema.
+USE SEMO;
+
+-- Optional feature. Preserve existing activations, grants and records.
+INSERT INTO feature_catalog (feature_key, display_name, description, icon_name, navigation_scope, active, sort_order, create_date, update_date)
+SELECT 'SPONSORSHIP', '후원·협력', '협력 기간·배타 조건과 양쪽 제공 항목의 증빙·이행을 관리합니다.', 'handshake', 'USER_AND_ADMIN', 1, 240, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_catalog WHERE feature_key = 'SPONSORSHIP');
+
+INSERT INTO feature_permission_catalog (permission_key, feature_key, display_name, description, ownership_scope, active, sort_order, create_date, update_date)
+SELECT 'SPONSORSHIP_VIEW', 'SPONSORSHIP', '후원·협력 조회', '협력 조건과 제공 항목·증빙·이행 이력을 조회합니다.', 'CLUB', 1, 10, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'SPONSORSHIP_VIEW');
+
+INSERT INTO feature_permission_catalog (permission_key, feature_key, display_name, description, ownership_scope, active, sort_order, create_date, update_date)
+SELECT 'SPONSORSHIP_MANAGE', 'SPONSORSHIP', '후원·협력 관리', '협력 기간·배타 조건·담당 배정·증빙 검토·종료·갱신을 관리합니다.', 'CLUB', 1, 20, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'SPONSORSHIP_MANAGE');
+
+-- Run after semo_volunteer_hours_apply.sql in the intended SEMO schema.
+USE SEMO;
+
+-- Optional feature. Preserve existing activations, grants and records.
+INSERT INTO feature_catalog (feature_key, display_name, description, icon_name, navigation_scope, active, sort_order, create_date, update_date)
+SELECT 'VOLUNTEER_HOURS', '봉사시간 확인', '활동 시간과 증빙을 신청하고 인정·보완·정정 이력을 관리합니다.', 'volunteer_activism', 'USER_AND_ADMIN', 1, 250, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_catalog WHERE feature_key = 'VOLUNTEER_HOURS');
+
+INSERT INTO feature_permission_catalog (permission_key, feature_key, display_name, description, ownership_scope, active, sort_order, create_date, update_date)
+SELECT 'VOLUNTEER_VIEW', 'VOLUNTEER_HOURS', '봉사시간 조회', '모임의 활동 시간 신청·증빙·인정과 정정 이력을 조회합니다.', 'CLUB', 1, 10, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'VOLUNTEER_VIEW');
+
+INSERT INTO feature_permission_catalog (permission_key, feature_key, display_name, description, ownership_scope, active, sort_order, create_date, update_date)
+SELECT 'VOLUNTEER_MANAGE', 'VOLUNTEER_HOURS', '봉사시간 확인', '다른 회원의 시간 신청을 확인·보완 요청하고 잘못된 인정을 취소합니다.', 'CLUB', 1, 20, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'VOLUNTEER_MANAGE');
+
+-- Run after semo_lockers_apply.sql in the intended SEMO schema.
+USE SEMO;
+
+-- Optional feature. Preserve existing activations, grants and records.
+INSERT INTO feature_catalog (feature_key, display_name, description, icon_name, navigation_scope, active, sort_order, create_date, update_date)
+SELECT 'LOCKER_ALLOCATION', '사물함 배정', '사물함의 대기 순서·사용 기간과 갱신·비움 확인을 관리합니다.', 'door_sliding', 'USER_AND_ADMIN', 1, 260, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_catalog WHERE feature_key = 'LOCKER_ALLOCATION');
+
+INSERT INTO feature_permission_catalog (permission_key, feature_key, display_name, description, ownership_scope, active, sort_order, create_date, update_date)
+SELECT 'LOCKER_VIEW', 'LOCKER_ALLOCATION', '사물함 조회', '사물함 대기 순서와 배정·갱신·반환 이력을 조회합니다.', 'CLUB', 1, 10, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'LOCKER_VIEW');
+
+INSERT INTO feature_permission_catalog (permission_key, feature_key, display_name, description, ownership_scope, active, sort_order, create_date, update_date)
+SELECT 'LOCKER_MANAGE', 'LOCKER_ALLOCATION', '사물함 배정 관리', '사물함과 대기열을 관리하고 배정 제안·갱신·비움 확인을 처리합니다.', 'CLUB', 1, 20, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'LOCKER_MANAGE');
+
+-- Run after semo_qualifications_apply.sql in the intended SEMO schema.
+USE SEMO;
+
+-- Optional feature. Preserve existing activations, grants and recognition history.
+INSERT INTO feature_catalog (feature_key, display_name, description, icon_name, navigation_scope, active, sort_order, create_date, update_date)
+SELECT 'ACTIVITY_QUALIFICATION', '활동 자격·수료', '모임 내 인정 기준과 증빙 심사·유효기간·갱신 이력을 관리합니다.', 'workspace_premium', 'USER_AND_ADMIN', 1, 270, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_catalog WHERE feature_key = 'ACTIVITY_QUALIFICATION');
+
+INSERT INTO feature_permission_catalog (permission_key, feature_key, display_name, description, ownership_scope, active, sort_order, create_date, update_date)
+SELECT 'QUALIFICATION_VIEW', 'ACTIVITY_QUALIFICATION', '활동 자격 조회', '활동 자격 신청과 인정·갱신·취소 이력을 조회합니다.', 'CLUB', 1, 10, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'QUALIFICATION_VIEW');
+
+INSERT INTO feature_permission_catalog (permission_key, feature_key, display_name, description, ownership_scope, active, sort_order, create_date, update_date)
+SELECT 'QUALIFICATION_MANAGE', 'ACTIVITY_QUALIFICATION', '활동 자격 심사', '모임의 인정 기준을 관리하고 다른 회원의 신청 심사·갱신·인정 취소를 처리합니다.', 'CLUB', 1, 20, NOW(), NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'QUALIFICATION_MANAGE');
