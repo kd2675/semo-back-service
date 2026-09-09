@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.ClubMember;
 import semo.back.service.database.pub.entity.ClubProfile;
 import semo.back.service.database.pub.repository.ClubFeatureRepository;
@@ -150,6 +151,46 @@ class ClubFinanceServiceTest {
         clubRepository.deleteAll();
         profileUserRepository.deleteAll();
         seedFeatureCatalogs(featureCatalogRepository);
+    }
+
+    @Test
+    void createFinanceRequest_excessPrecision_rejectsWithoutSaving() {
+        Long clubId = createEnabledClub("finance-precision-owner", "Finance Owner", "Finance Precision");
+
+        assertThatThrownBy(() -> clubFinanceService.createFinanceRequest(
+                clubId,
+                "finance-precision-owner",
+                new CreateFinanceRequestRequest("SETTLEMENT_REQUEST", "정산", new BigDecimal("10000.125"), null, null)
+        )).isInstanceOf(SemoException.ValidationException.class)
+                .hasMessage("금액은 소수점 둘째 자리까지 입력해주세요.");
+        assertThat(financeRequestRepository.count()).isZero();
+    }
+
+    @Test
+    void createFinanceRequest_aboveStorageLimit_rejectsBeforeDatabaseWrite() {
+        Long clubId = createEnabledClub("finance-limit-owner", "Finance Owner", "Finance Limit");
+
+        assertThatThrownBy(() -> clubFinanceService.createFinanceRequest(
+                clubId,
+                "finance-limit-owner",
+                new CreateFinanceRequestRequest("SETTLEMENT_REQUEST", "정산", new BigDecimal("10000000000"), null, null)
+        )).isInstanceOf(SemoException.ValidationException.class)
+                .hasMessage("금액은 9999999999.99 이하여야 합니다.");
+        assertThat(financeRequestRepository.count()).isZero();
+    }
+
+    @Test
+    void createFinanceRequest_maximumStorableAmount_persistsExactValue() {
+        Long clubId = createEnabledClub("finance-exact-owner", "Finance Owner", "Finance Exact");
+        clubFinanceService.createFinanceRequest(
+                clubId,
+                "finance-exact-owner",
+                new CreateFinanceRequestRequest("SETTLEMENT_REQUEST", "정산", new BigDecimal("9999999999.9900"), null, null)
+        );
+
+        assertThat(financeRequestRepository.findAll()).singleElement()
+                .extracting(request -> request.getAmount())
+                .isEqualTo(new BigDecimal("9999999999.99"));
     }
 
     @Test

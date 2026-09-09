@@ -6,7 +6,6 @@ import semo.back.service.common.exception.SemoException;
 import semo.back.service.feature.finance.vo.ClubFinanceUserObligationResponse;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.text.DecimalFormat;
 import java.time.LocalDateTime;
 import java.time.LocalDate;
@@ -16,6 +15,8 @@ import java.util.Set;
 
 @Component
 public class ClubFinanceSupport {
+    private static final BigDecimal MAX_TRANSACTION_AMOUNT = new BigDecimal("9999999999.99");
+    private static final BigDecimal MAX_BALANCE_AMOUNT = new BigDecimal("999999999999.99");
     private static final String STATUS_PENDING = "PENDING";
     private static final String STATUS_PAID = "PAID";
     private static final String STATUS_WAIVED = "WAIVED";
@@ -118,17 +119,28 @@ public class ClubFinanceSupport {
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new SemoException.ValidationException("청구 금액은 0보다 커야 합니다.");
         }
-        return amount.setScale(2, RoundingMode.HALF_UP);
+        return normalizeStoredAmount(amount, MAX_TRANSACTION_AMOUNT);
     }
 
     public BigDecimal normalizeNonNegativeAmount(BigDecimal amount, String message) {
         if (amount == null) {
-            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+            return BigDecimal.ZERO.setScale(2);
         }
         if (amount.compareTo(BigDecimal.ZERO) < 0) {
             throw new SemoException.ValidationException(message);
         }
-        return amount.setScale(2, RoundingMode.HALF_UP);
+        return normalizeStoredAmount(amount, MAX_BALANCE_AMOUNT);
+    }
+
+    private BigDecimal normalizeStoredAmount(BigDecimal amount, BigDecimal maximum) {
+        if (amount.compareTo(maximum) > 0) {
+            throw new SemoException.ValidationException("금액은 " + maximum.toPlainString() + " 이하여야 합니다.");
+        }
+        BigDecimal normalized = amount.stripTrailingZeros();
+        if (normalized.scale() > 2) {
+            throw new SemoException.ValidationException("금액은 소수점 둘째 자리까지 입력해주세요.");
+        }
+        return normalized.setScale(2);
     }
 
     public String normalizePeriodTitle(String title) {

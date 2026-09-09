@@ -3,13 +3,17 @@ package semo.back.service.common.exception;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BindingResult;
+import org.springframework.validation.ObjectError;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import web.common.core.response.base.dto.ResponseErrorDTO;
 import web.common.core.response.base.exception.GeneralException;
@@ -39,9 +43,8 @@ public class GlobalExceptionHandler {
             WebRequest request) {
         BindingResult bindingResult = ex.getBindingResult();
         var fieldErrors = bindingResult.getFieldErrors().stream()
-                .map(error -> String.format("%s=%s (%s)",
+                .map(error -> String.format("%s (%s)",
                         error.getField(),
-                        error.getRejectedValue(),
                         error.getDefaultMessage()))
                 .collect(Collectors.toList());
 
@@ -49,8 +52,44 @@ public class GlobalExceptionHandler {
                 request.getDescription(false).replace("uri=", ""),
                 fieldErrors);
 
-        ResponseErrorDTO errorResponse = ResponseErrorDTO.of(Code.VALIDATION_ERROR, "Validation failed");
+        String message = bindingResult.getAllErrors().stream()
+                .map(ObjectError::getDefaultMessage)
+                .filter(value -> value != null && !value.isBlank())
+                .distinct()
+                .limit(3)
+                .collect(Collectors.joining(" "));
+        ResponseErrorDTO errorResponse = ResponseErrorDTO.of(
+                Code.VALIDATION_ERROR,
+                message.isBlank() ? "입력 값을 확인해주세요." : message
+        );
         return new ResponseEntity<>(errorResponse, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ResponseErrorDTO> handleUnreadableRequest(HttpMessageNotReadableException ex) {
+        log.warn("Request body could not be read: type={}", ex.getClass().getSimpleName());
+        return ResponseEntity.badRequest().body(ResponseErrorDTO.of(
+                Code.VALIDATION_ERROR,
+                "입력 형식이 올바르지 않습니다. 날짜와 숫자 등을 확인해주세요."
+        ));
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ResponseErrorDTO> handleRequestTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        log.warn("Request parameter type mismatch: parameter={}", ex.getName());
+        return ResponseEntity.badRequest().body(ResponseErrorDTO.of(
+                Code.VALIDATION_ERROR,
+                "요청 값의 형식이 올바르지 않습니다. 주소와 선택 값을 확인해주세요."
+        ));
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ResponseErrorDTO> handleMissingRequestParameter(MissingServletRequestParameterException ex) {
+        log.warn("Required request parameter missing: parameter={}", ex.getParameterName());
+        return ResponseEntity.badRequest().body(ResponseErrorDTO.of(
+                Code.VALIDATION_ERROR,
+                "필수 요청 값이 누락되었습니다. 화면을 새로고침한 뒤 다시 시도해주세요."
+        ));
     }
 
     @ExceptionHandler(NoHandlerFoundException.class)
