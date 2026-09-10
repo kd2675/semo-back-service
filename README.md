@@ -52,6 +52,7 @@
   - 프론트/이미지 서버에서 임시 업로드
   - 백엔드는 `ImageFinalizeClient`로 `/files/finalize` 호출
   - DB에는 `fileName` 중심으로 저장하고 URL은 `ImageFileUrlResolver`가 조합
+  - 기존 모임의 `PATCH /clubs/{clubId}/admin/settings`도 대표 사진 추가·교체(`fileName`)·연결 제거(`removeImage`)를 지원합니다. 기존 `club.image_file_name`을 사용하므로 DB 변경은 없으며, 상세 계약은 프론트 [기능 가이드](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md)의 모임 정보 수정을 따릅니다. 모임 탐색·소개 응답에도 원본·썸네일 URL을 제공합니다.
 - 첨부파일 처리
   - 프론트는 이미지 서버의 `/upload/temp-file`에 임시 업로드
   - 백엔드는 동일한 `ATTACHMENT_INTERNAL_TOKEN`으로 이미지 서버의 내부 확정 API를 호출
@@ -260,6 +261,15 @@
 - `GET /api/semo/v1/clubs/{clubId}/admin/activity`
   - 클럽 관리자 감사 로그이며 기능 활성화 여부와 무관하게 항상 기록·조회
 
+### Admin statistics
+
+- `GET /api/semo/v1/clubs/{clubId}/admin/statistics?days=30&endDate=2026-09-09`
+  - 활성 OWNER/ADMIN 전용. `days`는 7/30/90, 기준일은 한국 시간 어제까지이며 기본값은 30일/어제입니다.
+  - 이전 같은 기간과 비교하는 가입·성공 활동·일정·업무 완료·통화별 수납 집계와 현재 멤버/대기·지연 항목을 반환합니다. 출석은 참석 신청과 구분한 실제 확인 기록입니다.
+  - `ClubStatisticsRepository`의 DB 합계/일별 그룹 조회를 사용합니다. 목록 일부를 전체로 세거나 개인 목록을 브라우저에 내려보내 집계하지 않습니다. 기능 비활성화는 `null`, 정상 조회 결과 없음은 0/빈 목록으로 구분하며 응답은 `no-store`입니다.
+  - 현재 원장의 조회 통계이며 영구 보고서 스냅샷이 아닙니다. 기록 정정 시 과거 기간 집계도 달라집니다. 지표 정의는 프론트 `SEMO_MORE_FEATURE_GUIDE.md`의 관리자 통계 계약을 따릅니다. 이번 API는 추가 DDL이 없습니다.
+  - 검증: 루트에서 `./gradlew :semo-back-service:test --tests '*ClubStatisticsServiceTest'`, 폐기 가능한 H2 `journeyServer` 실행 후 앱 폴더에서 `node scripts/verify-club-statistics.mjs`.
+
 ### Notification / attachment
 - `GET /api/semo/v1/notifications`
 - `GET /api/semo/v1/notifications/summary`
@@ -453,6 +463,7 @@
 - `club-theme-keys.txt`는 프론트의 개별 JSON으로부터 `npm run themes:sync`가 생성합니다. 테마 추가/중단 시 두 저장소의 생성물을 함께 배포하고 백엔드를 재시작합니다. `../semo-front-service/SEMO_THEME_GUIDE.md`에 관리 방법이 있습니다.
 - 테마 HTTP 검증: 폐기 가능한 `journeyServer` 실행 후 `node scripts/verify-club-appearance.mjs`. 원격 DB에는 테스트 모임/테마를 작성하지 않습니다.
 - 모임 검색 `GET /api/semo/v1/clubs/discover`는 각 결과의 `themeKey`를 함께 반환합니다. 공개·활성·미가입 필터와 정렬을 유지하고 표시할 모임의 외관을 한 번에 조회합니다. 설정 행이 없으면 `base-semo`이며 멤버 전용 `/appearance` 권한과 revision은 공개하지 않습니다. 검색 테마 반영에는 백엔드 재시작/배포가 필요하지만 추가 DDL은 없습니다.
+- 현재 시작·검색 경로인 GET `/clubs/my`, `/clubs/{clubId}`, `/discovery/clubs`, `/discovery/clubs/{clubId}`에도 `themeKey`를 반환합니다(모두 `/api/semo/v1` 아래, 로그인 필수). 내 모임/검색은 외관을 목록 단위로 일괄 조회합니다. `/profile/join-requests`는 기존 페이지 쿼리에 외관을 연결하며 비공개/비활성 모임의 테마는 null입니다. 저장 후 전파·기본값·권한·revision 충돌 검증은 폐기 가능한 `journeyServer`에서 `node scripts/verify-club-theme-projection.mjs`로 실행합니다. 기존 테이블을 사용하므로 추가 DDL은 없습니다.
 - 모임 생성 POST `/api/semo/v1/clubs`의 선택 항목 `themeKey`는 기존 `club_appearance`에 생성 트랜잭션으로 함께 저장합니다. 생략/null은 세모 블루, 알 수 없는/선택 중단된 키는 400입니다. 응답 `appearance: { themeKey, revision }`는 생성 직후 화면과 후속 변경 버전의 기준입니다. 별도 추가 DDL은 없으며 API 변경 반영에는 백엔드 재시작/배포가 필요합니다.
 
 - 신규 외부 HTTP 호출은 현재 코드처럼 `RestClient` 패턴을 우선합니다.
@@ -512,7 +523,7 @@
 
 개인 도전은 13개 분야·64개입니다. `PersonalAchievementCatalog`가 기존 24개를 포함한 달성 기준을 관리하고 `PersonalAchievementService`가 가입·출석·꾸준함·봉사·자격·업무·멘토링·당번·카풀·물품 반납·대회·투표·분실물 인계를 같은 계정 소유권 기준으로 집계합니다. 진행률은 계정별 그룹 집계 14개와 활성 모임 수 조회 1개를 사용합니다. `personal_achievement`의 불변 획득 기록은 모임 탈퇴·원장 취소·카탈로그 변경에도 유지하며, 상세 기준과 공개 범위는 프론트 `SEMO_MORE_FEATURE_GUIDE.md`를 따릅니다.
 
-`PersonalShowcaseService`는 GET/PUT `/profile/showcase`의 대표 성취 3개·다음 목표를 저장합니다. 가입 신청 POST의 선택 필드 `showcase`는 신청별 공개 선택을 같은 트랜잭션으로 저장하며 이전 신청의 공개 선택을 승계하지 않습니다. 운영자 GET `/clubs/{clubId}/admin/more/join-requests/{requestId}/showcase`는 같은 모임의 대기 신청만 허용하고 일반 회원·다른 모임·종료 신청을 차단합니다. 임의 계정 프로필 조회는 제공하지 않습니다.
+`PersonalShowcaseService`는 GET/PUT `/profile/showcase`의 대표 성취 3개·다음 목표를 저장합니다. 가입 신청 POST의 선택 필드 `showcase`는 신청별 공개 선택을 같은 트랜잭션으로 저장하며 이전 신청의 공개 선택을 승계하지 않습니다. 운영자 GET `/clubs/{clubId}/admin/more/join-requests/{requestId}/showcase`는 같은 모임의 대기 신청만 허용하고 일반 회원·다른 모임·종료 신청을 차단합니다. 전체 개인 프로필·활동 원장의 임의 계정 조회는 제공하지 않습니다. 본인이 별도로 공개한 대표 뱃지 조회는 아래 별도 계약을 따릅니다.
 
 본인은 GET/PUT `/clubs/{clubId}/join-requests/me/showcase`에서 공개 내용을 확인·변경·철회합니다. 다른 모임 이름/ID·계정 식별자·활동 본문·증빙은 공유 응답에 없으며, 선택한 보유 성취의 획득 당시 기준·기록일과 동의한 현재 합계만 반환합니다. 모든 공개 응답은 `Cache-Control: no-store`입니다.
 
@@ -524,3 +535,27 @@
 
 
 종료 임기 지표 보존: 기존 DB에 `src/main/resources/db/ddl/semo_term_metrics_snapshot_apply.sql`을 먼저 적용합니다. 새 종료는 종료 시점에 보존하고, 이전 종료 임기는 남아 있는 기록으로 한 번 이관해 출처를 구분합니다. 세부 조회·마감·트로피 전시 계약은 `../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md`를 따릅니다.
+
+### 개인 트로피·뱃지 획득 확인
+
+- `GET /api/semo/v1/profile/badges/unseen`: 본인 미확인 획득 20개와 총 개수. 활동 집계 없이 영구 원장 조회.
+- `PUT /api/semo/v1/profile/badges/seen`: `{badgeIds:[...]}`로 실제 본인 보유 ID 1~20개 확인. 별도 `personal_badge_receipt`에 저장하며 획득 원장은 불변.
+- 기존 DB 배포 전 `src/main/resources/db/ddl/semo_personal_badge_receipts_apply.sql` 적용. 신규 테이블 생성 때만 과거 획득을 확인 처리하며 재실행으로 새로운 성취를 숨기지 않습니다.
+
+### 프로필 대표 뱃지
+
+`PersonalProfileBadgeService`는 `personal_profile_badge`에 보유 뱃지 최대 3개와 순서를 저장합니다. GET/PUT `/api/semo/v1/profile/badges/featured`는 인증된 본인 전용이며, POST `/api/semo/v1/profile/badges/lookup`은 로그인한 회원에게 명시적으로 공개한 뱃지의 ID·제목·분야·단계만 묶어서 반환합니다. 요청 대상은 계정/모임 프로필/모임 회원 ID 공간을 구분합니다. 공개 선택을 지워도 영구 획득, 수령 확인, 대표 트로피와 가입 신청의 별도 소개 설정은 유지합니다.
+
+기존 DB에는 `src/main/resources/db/ddl/semo_profile_badges_apply.sql`을 먼저 적용하고 새 백엔드를 실행합니다. 계정 슬롯/보유 ID 중복 방지와 획득 원장 외래키를 사용하며 기존 개인 전시를 공개 선택으로 백필하지 않습니다. 프론트의 `SEMO_MORE_FEATURE_GUIDE.md`가 공개 범위·화면·캐시·배포 계약의 단일 기준입니다.
+
+검증: `./gradlew :semo-back-service:test`와 폐기 가능한 H2 `journeyServer`의 `node scripts/verify-profile-badges.mjs`. 테스트 fixture는 `src/test`에만 있으며 loopback의 메모리 H2임을 확인한 뒤에만 예시 획득을 준비합니다.
+
+## 모임 소개와 참여 안내
+
+`POST /api/semo/v1/clubs`, `PATCH /api/semo/v1/clubs/{clubId}/admin/settings`에 독립 `summary`와 선택 `participationInfo`를 지원합니다. 운영자는 공개·가입 방식을 변경할 수 있으며 대기 신청이 있으면 바로 가입 전환을 거절합니다. 생성·조회·검색·가입 미리보기 응답과 권한·초안 계약은 프론트 [기능 가이드](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md)의 모임 정보 수정 항목을 따릅니다.
+
+기존 DB는 `src/main/resources/db/ddl/semo_club_information_apply.sql`의 nullable 컬럼 3개를 먼저 적용합니다. 사전 스키마 비교·백업·격리 복원과 SQL 검증 후 1회만 실행하며, 기존 소개·가입·활동 데이터의 백필은 없습니다. 애플리케이션 롤백 시에도 안내 컬럼과 데이터를 유지합니다. 2026-09-11 연결 SEMO 스키마에 컬럼 3개를 적용했습니다. 전체 127개 테이블·834건의 백업과 별도 MySQL 복원 검증을 먼저 수행하고, 적용 후 기존 모든 컬럼 값의 해시가 동일함을 확인했습니다. 이미 적용된 DB에는 SQL을 재실행하지 않습니다. 백업은 `~/Documents/Codex/backups/semo/20260911-084047-club-information/SEMO-before.sql`에 보관하며 실행 중인 개발 서버는 재시작하지 않았습니다.
+
+비공개 전환 후에도 기존 신청자는 본인 PENDING 가입 신청을 취소할 수 있습니다. 취소와 심사는 같은 신청 행 잠금을 사용해 승인이 취소 상태로 덮이지 않으며, 취소 후 신청별 트로피·활동 소개 조회는 차단됩니다. 시작 화면 대기 목록의 취소와 관련 캐시 갱신 계약은 프론트 기능 가이드를 따릅니다.
+
+검증은 루트의 `./gradlew :semo-back-service:test --tests 'semo.back.service.feature.club.*' --tests 'semo.back.service.feature.clubfeature.*'`와, 폐기 가능한 `journeyServer` 실행 후 이 디렉터리의 `node scripts/verify-club-information.mjs`를 사용합니다. HTTP 스크립트는 127.0.0.1:30280의 H2 표식을 확인한 뒤 테스트 데이터를 작성하며 실제 사용자 데이터와 운영 OAuth를 대신하지 않습니다.
