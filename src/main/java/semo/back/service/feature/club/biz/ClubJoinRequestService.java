@@ -34,6 +34,7 @@ import semo.back.service.feature.clubfeature.biz.ClubFeatureService;
 import semo.back.service.feature.club.vo.ClubDiscoverResponse;
 import semo.back.service.feature.club.vo.ClubJoinPreviewResponse;
 import semo.back.service.feature.club.vo.ClubDiscoverSummaryResponse;
+import semo.back.service.feature.club.vo.ClubParticipationInfo;
 import semo.back.service.feature.club.vo.ClubJoinActionResponse;
 import semo.back.service.feature.club.vo.ClubJoinRequestInboxItemResponse;
 import semo.back.service.feature.club.vo.ClubJoinRequestInboxResponse;
@@ -237,13 +238,16 @@ public class ClubJoinRequestService {
         );
     }
 
-    @Transactional(transactionManager = "pubTransactionManager")
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager")
     public ClubJoinActionResponse cancelMyJoinRequest(Long clubId, String userKey) {
         ProfileUser profileUser = requireProfileUser(userKey);
-        Club club = requireJoinableClub(clubId);
-        ClubJoinRequest joinRequest = clubJoinRequestRepository.findByClubIdAndProfileId(clubId, profileUser.getProfileId())
+        // Withdrawal belongs to the applicant even after public admission closes.
+        // Share the review row lock so an approval cannot be overwritten by a stale cancellation.
+        ClubJoinRequest joinRequest = clubJoinRequestRepository.findOwnForUpdate(clubId, profileUser.getProfileId())
                 .filter(request -> STATUS_PENDING.equals(request.getRequestStatus()))
                 .orElseThrow(() -> new SemoException.ResourceNotFoundException("ClubJoinRequest", "clubId", clubId));
+        Club club = clubRepository.findById(clubId)
+                .orElseThrow(() -> new SemoException.ResourceNotFoundException("Club", "clubId", clubId));
         joinRequest.cancel(LocalDateTime.now());
         return new ClubJoinActionResponse(
                 club.getClubId(),
@@ -457,7 +461,8 @@ public class ClubJoinRequestService {
                 recommendedByCategory,
                 recommendedByTags,
                 growthCore,
-                themeKey
+                themeKey,
+                ClubParticipationInfo.from(club)
         );
     }
 
@@ -547,7 +552,8 @@ public class ClubJoinRequestService {
     }
 
     private Club requireJoinableClub(Long clubId) {
-        Club club = clubRepository.findById(clubId)
+        // Serialize new applications with membership-policy and visibility changes.
+        Club club = clubRepository.findForUpdate(clubId)
                 .filter(Club::isActive)
                 .orElseThrow(() -> new SemoException.ResourceNotFoundException("Club", "clubId", clubId));
         if (!VISIBILITY_PUBLIC.equals(club.getVisibilityStatus())) {

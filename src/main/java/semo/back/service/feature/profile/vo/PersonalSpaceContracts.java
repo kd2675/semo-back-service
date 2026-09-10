@@ -17,7 +17,7 @@ public final class PersonalSpaceContracts {
                             long current, long target, String unit, boolean achieved, int tier, String evidenceLabel,
                             LocalDateTime earnedAt) { }
     public record Overview(ProfileSummaryResponse profile, Stats stats, List<Challenge> challenges) { }
-    public record PendingJoin(Long id, Long clubId, String clubName, boolean available) { }
+    public record PendingJoin(Long id, Long clubId, String clubName, boolean available, String themeKey) { }
     public record Activity(Long id, String kind, String title, String description, String status, LocalDateTime occurredAt,
                            Long clubId, String clubName, boolean clubAvailable) { }
     public record Recognition(Long id, String title, String memberName, String status, LocalDateTime recognizedAt,

@@ -27,6 +27,7 @@ import semo.back.service.database.pub.repository.ClubActivityTagRepository;
 import semo.back.service.database.pub.repository.ClubNoticeRepository;
 import semo.back.service.database.pub.repository.ClubProfileRepository;
 import semo.back.service.database.pub.repository.ClubRepository;
+import semo.back.service.database.pub.repository.ClubJoinRequestRepository;
 import semo.back.service.database.pub.repository.ClubScheduleEventRepository;
 import semo.back.service.feature.activity.biz.ClubActivityContextHolder;
 import semo.back.service.feature.activity.biz.RecordClubActivity;
@@ -37,6 +38,7 @@ import semo.back.service.feature.club.biz.policy.ClubAccessResolver;
 import semo.back.service.feature.club.biz.support.ClubProfileProvisioner;
 import semo.back.service.feature.club.biz.support.ClubClassificationSupport;
 import semo.back.service.feature.club.vo.ClubCreateResponse;
+import semo.back.service.feature.club.vo.ClubParticipationInfo;
 import semo.back.service.feature.club.vo.ClubBoardNoticeResponse;
 import semo.back.service.feature.club.vo.ClubBoardResponse;
 import semo.back.service.feature.club.vo.ClubProfileDetailResponse;
@@ -65,6 +67,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -83,6 +86,7 @@ public class ClubService {
     private static final DateTimeFormatter SCHEDULE_TIME_FORMATTER = DateTimeFormatter.ofPattern("hh:mm a", Locale.ENGLISH);
 
     private final ClubRepository clubRepository;
+    private final ClubJoinRequestRepository clubJoinRequestRepository;
     private final ClubAppearanceRepository clubAppearanceRepository;
     private final ClubActivityTagRepository clubActivityTagRepository;
     private final ClubMemberRepository clubMemberRepository;
@@ -110,7 +114,6 @@ public class ClubService {
 
         Long profileId = profileUserService.resolveProfileId(userKey, userName);
         LocalDateTime now = LocalDateTime.now();
-        String finalImageFileName = finalizeImageFileName(request.fileName());
         ClubClassificationSupport.ResolvedClubClassification resolvedClassification = clubClassificationSupport.resolveForWrite(
                 request.activityCategory(),
                 request.activityTags(),
@@ -124,11 +127,15 @@ public class ClubService {
                 request.regionDepth1Name(),
                 request.regionDepth2Name()
         );
+        String finalImageFileName = finalizeImageFileName(request.fileName());
 
         Club club = clubRepository.save(Club.builder()
                 .name(request.name().trim())
-                .summary(toSummary(request.description()))
+                .summary(request.summary() == null ? toSummary(request.description()) : informationText(request.summary(), 255, "한 줄 소개"))
                 .description(trimToNull(request.description()))
+                .targetAudience(informationText(request.participationInfo() == null ? null : request.participationInfo().targetAudience(), 300, "참여 대상 안내"))
+                .meetingSchedule(informationText(request.participationInfo() == null ? null : request.participationInfo().meetingSchedule(), 200, "정기모임 안내"))
+                .feeGuide(informationText(request.participationInfo() == null ? null : request.participationInfo().feeGuide(), 300, "회비·비용 안내"))
                 .categoryKey(resolvedClassification.legacyCategoryKey())
                 .activityCategory(resolvedClassification.activityCategory())
                 .affiliationType(resolvedClassification.affiliationType())
@@ -186,7 +193,8 @@ public class ClubService {
                 imageFileUrlResolver.resolveImageUrl(finalImageFileName),
                 imageFileUrlResolver.resolveThumbnailUrl(finalImageFileName),
                 growthCore,
-                new ClubAppearanceResponse(appearance.getThemeKey(), appearance.getRevision())
+                new ClubAppearanceResponse(appearance.getThemeKey(), appearance.getRevision()),
+                ClubParticipationInfo.from(club)
         );
     }
 
@@ -206,13 +214,17 @@ public class ClubService {
                 .forEach(club -> clubById.put(club.getClubId(), club));
         Map<Long, List<String>> activityTagsByClubId = toActivityTagsByClubId(clubActivityTagRepository.findByClubIdIn(clubIds));
         Map<Long, ClubGrowthCoreResponse> growthCoreByClubId = clubGrowthCoreQueryService.getByClubIds(clubIds);
+        Map<Long, String> themeKeyByClubId = new HashMap<>();
+        clubAppearanceRepository.findAllById(clubIds)
+                .forEach(appearance -> themeKeyByClubId.put(appearance.getClubId(), appearance.getThemeKey()));
 
         return memberships.stream()
                 .map(membership -> toMyClubSummary(
                         membership,
                         clubById.get(membership.getClubId()),
                         activityTagsByClubId.getOrDefault(membership.getClubId(), List.of()),
-                        growthCoreByClubId.get(membership.getClubId())
+                        growthCoreByClubId.get(membership.getClubId()),
+                        themeKeyByClubId.getOrDefault(membership.getClubId(), ClubThemeCatalog.DEFAULT_THEME)
                 ))
                 .filter(response -> response != null)
                 .toList();
@@ -226,13 +238,19 @@ public class ClubService {
                 membership,
                 club,
                 toTagKeys(clubActivityTagRepository.findByClubId(clubId)),
-                clubGrowthCoreQueryService.get(clubId)
+                clubGrowthCoreQueryService.get(clubId),
+                clubAppearanceRepository.findById(clubId).map(ClubAppearance::getThemeKey)
+                        .orElse(ClubThemeCatalog.DEFAULT_THEME)
         );
     }
 
-    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "모임관리")
     public MyClubSummaryResponse updateClubSettings(Long clubId, String userKey, UpdateClubSettingsRequest request) {
+        // Load under the same club lock used by other settings writers before resolving access.
+        // An omitted image must preserve the latest saved image, including concurrent edits.
+        clubRepository.findForUpdate(clubId)
+                .orElseThrow(() -> new SemoException.ResourceNotFoundException("Club", "clubId", clubId));
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireAdmin(clubId, userKey);
         Club current = access.club();
         if (request != null && request.name() != null
@@ -241,6 +259,23 @@ public class ClubService {
         }
         if (request != null && request.description() != null && request.description().length() > 2000) {
             throw new SemoException.ValidationException("모임 소개는 2000자 이하여야 합니다.");
+        }
+        ClubParticipationInfo info = request == null ? null : request.participationInfo();
+        String summary = request == null || request.summary() == null ? current.getSummary()
+                : informationText(request.summary(), 255, "한 줄 소개");
+        String audience = info == null || info.targetAudience() == null ? current.getTargetAudience()
+                : informationText(info.targetAudience(), 300, "참여 대상 안내");
+        String meeting = info == null || info.meetingSchedule() == null ? current.getMeetingSchedule()
+                : informationText(info.meetingSchedule(), 200, "정기모임 안내");
+        String fees = info == null || info.feeGuide() == null ? current.getFeeGuide()
+                : informationText(info.feeGuide(), 300, "회비·비용 안내");
+        String visibility = request == null || request.visibilityStatus() == null ? current.getVisibilityStatus()
+                : settingChoice(request.visibilityStatus(), ALLOWED_VISIBILITY_STATUSES, "공개 범위");
+        String membership = request == null || request.membershipPolicy() == null ? current.getMembershipPolicy()
+                : settingChoice(request.membershipPolicy(), ALLOWED_MEMBERSHIP_POLICIES, "가입 방식");
+        if (!"OPEN".equals(current.getMembershipPolicy()) && "OPEN".equals(membership)
+                && clubJoinRequestRepository.countByClubIdAndRequestStatus(clubId, "PENDING") > 0) {
+            throw new SemoException.ConflictException("대기 중인 가입 신청을 승인하거나 거절한 뒤 바로 가입으로 변경해주세요.");
         }
         boolean updatesRegion = request != null && (request.regionScope() != null || request.regionDepth1Code() != null
                 || request.regionDepth2Code() != null || request.regionDepth1Name() != null || request.regionDepth2Name() != null);
@@ -258,6 +293,7 @@ public class ClubService {
                 updatesRegion ? request.regionDepth1Name() : current.getRegionDepth1Name(),
                 updatesRegion ? request.regionDepth2Name() : current.getRegionDepth2Name()
         );
+        String imageFileName = resolveClubImageFileName(current.getImageFileName(), request);
 
         ClubActivityContextHolder.setDetails(
                 "모임 기본 정보를 수정했습니다.",
@@ -267,23 +303,28 @@ public class ClubService {
         clubRepository.save(Club.builder()
                 .clubId(current.getClubId())
                 .name(request == null || request.name() == null ? current.getName() : request.name().trim())
-                .summary(request == null || request.description() == null ? current.getSummary() : toSummary(request.description()))
+                .summary(summary)
+                .targetAudience(audience)
+                .meetingSchedule(meeting)
+                .feeGuide(fees)
                 .description(request == null || request.description() == null ? current.getDescription() : trimToNull(request.description()))
                 .categoryKey(resolvedClassification.legacyCategoryKey())
                 .activityCategory(resolvedClassification.activityCategory())
                 .affiliationType(resolvedClassification.affiliationType())
-                .visibilityStatus(current.getVisibilityStatus())
-                .membershipPolicy(current.getMembershipPolicy())
+                .visibilityStatus(visibility)
+                .membershipPolicy(membership)
                 .regionScope(resolvedRegion.regionScope())
                 .regionDepth1Code(resolvedRegion.regionDepth1Code())
                 .regionDepth2Code(resolvedRegion.regionDepth2Code())
                 .regionDepth1Name(resolvedRegion.regionDepth1Name())
                 .regionDepth2Name(resolvedRegion.regionDepth2Name())
                 .regionLabel(resolvedRegion.regionLabel())
-                .imageFileName(current.getImageFileName())
+                .imageFileName(imageFileName)
                 .active(current.isActive())
                 .build());
-        saveActivityTags(clubId, resolvedClassification.activityTags());
+        if (!Set.copyOf(currentActivityTags).equals(Set.copyOf(resolvedClassification.activityTags()))) {
+            saveActivityTags(clubId, resolvedClassification.activityTags());
+        }
 
         return getMyClub(clubId, userKey);
     }
@@ -413,6 +454,14 @@ public class ClubService {
         if (!StringUtils.hasText(request.name())) {
             throw new SemoException.ValidationException("클럽 이름은 필수입니다.");
         }
+        informationText(request.name(), 120, "모임 이름");
+        informationText(request.description(), 2000, "모임 소개");
+        informationText(request.summary(), 255, "한 줄 소개");
+        if (request.participationInfo() != null) {
+            informationText(request.participationInfo().targetAudience(), 300, "참여 대상 안내");
+            informationText(request.participationInfo().meetingSchedule(), 200, "정기모임 안내");
+            informationText(request.participationInfo().feeGuide(), 300, "회비·비용 안내");
+        }
         clubClassificationSupport.resolveForWrite(
                 request.activityCategory(),
                 request.activityTags(),
@@ -425,6 +474,19 @@ public class ClubService {
         if (!ALLOWED_MEMBERSHIP_POLICIES.contains(normalizeMembershipPolicy(request.membershipPolicy()))) {
             throw new SemoException.ValidationException("지원하지 않는 가입 방식입니다.");
         }
+    }
+
+    private String settingChoice(String value, Set<String> allowed, String label) {
+        String normalized = value.trim().toUpperCase(Locale.ROOT);
+        if (!allowed.contains(normalized)) throw new SemoException.ValidationException("지원하지 않는 " + label + "입니다.");
+        return normalized;
+    }
+
+    private String informationText(String value, int limit, String label) {
+        if (value != null && value.length() > limit) {
+            throw new SemoException.ValidationException(label + "는 " + limit + "자 이하여야 합니다.");
+        }
+        return trimToNull(value);
     }
 
     private String normalizeVisibilityStatus(String visibilityStatus) {
@@ -464,6 +526,29 @@ public class ClubService {
         return imageFinalizeClient.finalizeImage(normalized, CLUB_IMAGE_TARGET_DIR).fileName();
     }
 
+    private String resolveClubImageFileName(String currentFileName, UpdateClubSettingsRequest request) {
+        if (request == null) {
+            return currentFileName;
+        }
+        if (Boolean.TRUE.equals(request.removeImage())) {
+            if (request.fileName() != null) {
+                throw new SemoException.ValidationException("대표 사진 변경과 제거를 동시에 요청할 수 없습니다.");
+            }
+            return null;
+        }
+        if (request.fileName() == null) {
+            return currentFileName;
+        }
+        String normalized = trimToNull(request.fileName());
+        if (normalized == null || normalized.length() > 255) {
+            throw new SemoException.ValidationException("변경할 대표 사진 파일이 올바르지 않습니다.");
+        }
+        if (normalized.equals(currentFileName)) {
+            return currentFileName;
+        }
+        return finalizeImageFileName(normalized);
+    }
+
     private String resolveClubProfileAvatarFileName(String currentFileName, UpdateClubProfileRequest request) {
         if (request == null) {
             return currentFileName;
@@ -500,7 +585,8 @@ public class ClubService {
             ClubMember membership,
             Club club,
             List<String> storedActivityTags,
-            ClubGrowthCoreResponse growthCore
+            ClubGrowthCoreResponse growthCore,
+            String themeKey
     ) {
         if (club == null) {
             return null;
@@ -534,16 +620,24 @@ public class ClubService {
                 fileName,
                 imageFileUrlResolver.resolveImageUrl(fileName),
                 imageFileUrlResolver.resolveThumbnailUrl(fileName),
-                growthCore
+                growthCore,
+                themeKey,
+                club.getVisibilityStatus(),
+                club.getMembershipPolicy(),
+                ClubParticipationInfo.from(club)
         );
     }
 
     private void saveActivityTags(Long clubId, List<String> activityTags) {
-        clubActivityTagRepository.deleteByClubId(clubId);
-        if (activityTags == null || activityTags.isEmpty()) {
-            return;
-        }
-        clubActivityTagRepository.saveAll(activityTags.stream()
+        List<ClubActivityTag> current = clubActivityTagRepository.findByClubId(clubId);
+        List<String> desired = activityTags == null ? List.of() : activityTags;
+        Set<String> desiredKeys = Set.copyOf(desired);
+        Set<String> currentKeys = current.stream().map(ClubActivityTag::getTagKey).collect(Collectors.toSet());
+        // Keep unchanged rows. Hibernate can insert before queued deletes, so replacing the
+        // whole collection violates the (club_id, tag_key) unique key on ordinary text edits.
+        clubActivityTagRepository.deleteAll(current.stream().filter(tag -> !desiredKeys.contains(tag.getTagKey())).toList());
+        clubActivityTagRepository.saveAll(desired.stream()
+                .filter(activityTag -> !currentKeys.contains(activityTag))
                 .map(activityTag -> ClubActivityTag.builder()
                         .clubId(clubId)
                         .tagKey(activityTag)

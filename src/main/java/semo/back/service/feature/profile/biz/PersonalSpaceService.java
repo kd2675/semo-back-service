@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.repository.PersonalRecordRepository;
+import semo.back.service.feature.appearance.biz.ClubThemeCatalog;
 import semo.back.service.feature.profile.vo.PersonalSpaceContracts.*;
 
 @Service
@@ -33,7 +34,8 @@ public class PersonalSpaceService {
 
     public RecordPage<PendingJoin> getPendingJoins(String userKey, int page) {
         var rows = records.findPendingJoins(profiles.getProfileIdByUserKey(userKey), page(page));
-        return new RecordPage<>(rows.map(r -> new PendingJoin(r.getId(), r.getClubId(), r.getClubName(), r.getAvailable()))
+        return new RecordPage<>(rows.map(r -> new PendingJoin(r.getId(), r.getClubId(), r.getClubName(), r.getAvailable(),
+                        r.getAvailable() ? (r.getThemeKey() == null ? ClubThemeCatalog.DEFAULT_THEME : r.getThemeKey()) : null))
                 .getContent(), page, rows.getTotalElements(), rows.hasNext());
     }
 

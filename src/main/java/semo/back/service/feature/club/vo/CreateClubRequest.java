@@ -1,5 +1,6 @@
 package semo.back.service.feature.club.vo;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -49,8 +50,19 @@ public record CreateClubRequest(
         String fileName,
 
         @Size(max = 60, message = "테마 키는 60자 이하여야 합니다.")
-        String themeKey
+        String themeKey,
+
+        @Size(max = 255, message = "한 줄 소개는 255자 이하여야 합니다.") String summary,
+        @Valid ClubParticipationInfo participationInfo
 ) {
+    public CreateClubRequest(String name, String description, String categoryKey, String activityCategory,
+            List<String> activityTags, String affiliationType, String visibilityStatus, String membershipPolicy,
+            String regionScope, String regionDepth1Code, String regionDepth2Code, String regionDepth1Name,
+            String regionDepth2Name, String fileName, String themeKey) {
+        this(name, description, categoryKey, activityCategory, activityTags, affiliationType, visibilityStatus,
+                membershipPolicy, regionScope, regionDepth1Code, regionDepth2Code, regionDepth1Name,
+                regionDepth2Name, fileName, themeKey, null, null);
+    }
     /** Older callers may omit the initial appearance; the service chooses the default theme. */
     public CreateClubRequest(
             String name, String description, String categoryKey, String activityCategory,

@@ -34,6 +34,15 @@ public class Club extends CommonDateEntity {
     @Column(name = "description", length = 2000)
     private String description;
 
+    @Column(name = "target_audience", length = 300)
+    private String targetAudience;
+
+    @Column(name = "meeting_schedule", length = 200)
+    private String meetingSchedule;
+
+    @Column(name = "fee_guide", length = 300)
+    private String feeGuide;
+
     @Column(name = "category_key", length = 40)
     private String categoryKey;
 

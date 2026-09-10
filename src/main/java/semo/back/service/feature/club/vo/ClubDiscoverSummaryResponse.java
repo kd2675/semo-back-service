@@ -30,6 +30,7 @@ public record ClubDiscoverSummaryResponse(
         boolean recommendedByCategory,
         boolean recommendedByTags,
         ClubGrowthCoreResponse growthCore,
-        String themeKey
+        String themeKey,
+        ClubParticipationInfo participationInfo
 ) {
 }

@@ -135,6 +135,38 @@ class PersonalSpaceServiceTest {
     }
 
     @Test
+    void pendingJoins_publicClub_returnsSavedTheme() {
+        var club = pendingClub("PUBLIC", true);
+        var appearance = new ClubAppearance(club.getClubId());
+        appearance.apply("reading-library");
+        save(appearance);
+        assertThat(service.getPendingJoins(me.getUserKey(), 0).items().getFirst().themeKey()).isEqualTo("reading-library");
+    }
+
+    @Test
+    void pendingJoins_withoutAppearance_returnsDefaultTheme() {
+        pendingClub("PUBLIC", true);
+        assertThat(service.getPendingJoins(me.getUserKey(), 0).items().getFirst().themeKey()).isEqualTo("base-semo");
+    }
+
+    @Test
+    void pendingJoins_privateOrInactiveClub_doesNotExposeSavedTheme() {
+        for (var club : List.of(pendingClub("PRIVATE", true), pendingClub("PUBLIC", false))) {
+            var appearance = new ClubAppearance(club.getClubId());
+            appearance.apply("base-night");
+            save(appearance);
+        }
+        assertThat(service.getPendingJoins(me.getUserKey(), 0).items()).allMatch(r -> !r.available() && r.themeKey() == null);
+    }
+
+    private Club pendingClub(String visibility, boolean active) {
+        var club = save(Club.builder().name("신청한 모임").visibilityStatus(visibility).membershipPolicy("APPROVAL")
+                .regionScope("NATIONWIDE").regionLabel("전국").active(active).build());
+        save(ClubJoinRequest.builder().clubId(club.getClubId()).profileId(me.getProfileId()).requestStatus("PENDING").build());
+        return club;
+    }
+
+    @Test
     void profileEdit_validText_persistsOnlyOwnProfile() {
         profiles.updateProfile(me.getUserKey(), new UpdateProfile("  새 이름  ", "  함께하는 나  "));
         assertThat(service.getOverview(me.getUserKey()).profile().displayName()).isEqualTo("새 이름");

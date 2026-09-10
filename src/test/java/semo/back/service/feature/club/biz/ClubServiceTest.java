@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import semo.back.service.common.util.ImageFinalizeClient;
 import semo.back.service.database.pub.entity.ClubProfile;
 import semo.back.service.database.pub.repository.ClubMemberRepository;
 import semo.back.service.database.pub.repository.ClubGrowthCoreRepository;
@@ -26,6 +28,10 @@ import semo.back.service.feature.club.vo.UpdateClubProfileRequest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.mockingDetails;
+import static org.mockito.Mockito.when;
 
 import semo.back.service.common.exception.SemoException;
 
@@ -33,11 +39,17 @@ import semo.back.service.common.exception.SemoException;
 @ActiveProfiles("test")
 class ClubServiceTest {
 
+    @MockitoBean
+    private ImageFinalizeClient imageFinalizeClient;
+
     @Autowired
     private ClubService clubService;
 
     @Autowired
     private ClubRepository clubRepository;
+
+    @Autowired
+    private semo.back.service.database.pub.repository.ClubActivityTagRepository clubActivityTagRepository;
 
     @Autowired
     private ClubGrowthCoreRepository clubGrowthCoreRepository;
@@ -312,7 +324,7 @@ class ClubServiceTest {
                 null, null, null, null, null, null, null, null, "  새 이름  ", "새 소개"));
         var saved = clubRepository.findById(created.clubId()).orElseThrow();
         assertThat(java.util.List.of(saved.getName(), saved.getDescription(), saved.getSummary(), saved.getRegionLabel()))
-                .containsExactly("새 이름", "새 소개", "새 소개", "부산광역시 해운대구");
+                .containsExactly("새 이름", "새 소개", "원래 소개", "부산광역시 해운대구");
     }
 
     @Test
@@ -325,13 +337,214 @@ class ClubServiceTest {
     }
 
     @Test
-    void updateClubSettings_emptyIntroduction_clearsDescriptionAndSummary() {
+    void updateClubSettings_emptyIntroduction_preservesIndependentSummary() {
         var created = clubService.createClub("settings-owner", "Owner", new CreateClubRequest(
                 "원래 이름", "지울 소개", "OTHER", "PUBLIC", "OPEN", null));
         clubService.updateClubSettings(created.clubId(), "settings-owner", new UpdateClubSettingsRequest(
                 null, null, null, null, null, null, null, null, null, ""));
         var saved = clubRepository.findById(created.clubId()).orElseThrow();
-        assertThat(java.util.Arrays.asList(saved.getDescription(), saved.getSummary())).containsExactly(null, null);
+        assertThat(java.util.Arrays.asList(saved.getDescription(), saved.getSummary())).containsExactly(null, "지울 소개");
+    }
+
+    @Test
+    void updateClubSettings_newPhoto_finalizesAndPersistsImageAndUrls() {
+        var created = createPhotoSettingsClub(null);
+        stubImage("temp/new.png", "semo/clubs/new.png");
+        var response = clubService.updateClubSettings(created.clubId(), "photo-owner", photoSettings("temp/new.png", null));
+        assertThat(java.util.List.of(response.fileName(), response.imageUrl(), response.thumbnailUrl(),
+                clubRepository.findById(created.clubId()).orElseThrow().getImageFileName()))
+                .containsExactly("semo/clubs/new.png", "http://localhost:8081/images/semo/clubs/new.png",
+                        "http://localhost:8081/images/semo/clubs/new_thumb.png", "semo/clubs/new.png");
+    }
+
+    @Test
+    void updateClubSettings_replacementPhoto_changesExistingImage() {
+        var created = createPhotoSettingsClub("temp/original.png");
+        stubImage("temp/new.png", "semo/clubs/new.png");
+        clubService.updateClubSettings(created.clubId(), "photo-owner", photoSettings("temp/new.png", false));
+        assertThat(clubService.getMyClubs("photo-owner").getFirst().fileName()).isEqualTo("semo/clubs/new.png");
+    }
+
+    @Test
+    void updateClubSettings_omittedImage_preservesExistingPhotoWithoutFinalizing() {
+        var created = createPhotoSettingsClub("temp/original.png");
+        clearInvocations(imageFinalizeClient);
+        var result = clubService.updateClubSettings(created.clubId(), "photo-owner", new UpdateClubSettingsRequest(
+                null, null, null, null, null, null, null, null, "새 이름", null));
+        assertThat(java.util.List.of(result.fileName(), result.name(), mockingDetails(imageFinalizeClient).getInvocations().size()))
+                .containsExactly("semo/clubs/original.png", "새 이름", 0);
+    }
+
+    @Test
+    void updateClubSettings_removeImage_clearsOnlyClubPhoto() {
+        var created = createPhotoSettingsClub("temp/original.png");
+        var result = clubService.updateClubSettings(created.clubId(), "photo-owner", photoSettings(null, true));
+        assertThat(java.util.Arrays.asList(result.fileName(), result.imageUrl(), result.thumbnailUrl(),
+                clubRepository.findById(created.clubId()).orElseThrow().getImageFileName(), result.name(), result.description()))
+                .containsExactly(null, null, null, null, "사진 모임", "기존 소개");
+    }
+
+    @Test
+    void updateClubSettings_sameFinalizedImage_doesNotRefinalize() {
+        var created = createPhotoSettingsClub("temp/original.png");
+        clearInvocations(imageFinalizeClient);
+        clubService.updateClubSettings(created.clubId(), "photo-owner", photoSettings("semo/clubs/original.png", null));
+        assertThat(mockingDetails(imageFinalizeClient).getInvocations()).isEmpty();
+    }
+
+    @Test
+    void updateClubSettings_removeAndReplace_rejectsAmbiguousRequest() {
+        var created = createPhotoSettingsClub("temp/original.png");
+        assertThatThrownBy(() -> clubService.updateClubSettings(created.clubId(), "photo-owner", photoSettings("temp/new.png", true)))
+                .isInstanceOf(SemoException.ValidationException.class);
+    }
+
+    @Test
+    void updateClubSettings_blankImage_rejectsImplicitRemoval() {
+        var created = createPhotoSettingsClub("temp/original.png");
+        assertThatThrownBy(() -> clubService.updateClubSettings(created.clubId(), "photo-owner", photoSettings("  ", false)))
+                .isInstanceOf(SemoException.ValidationException.class);
+    }
+
+    @Test
+    void updateClubSettings_finalizeFailure_preservesAllSavedInformation() {
+        var created = createPhotoSettingsClub("temp/original.png");
+        when(imageFinalizeClient.finalizeImage("temp/broken.png", "semo/clubs"))
+                .thenThrow(new SemoException.ValidationException("사진 서버 연결 실패"));
+        Throwable failure = catchThrowable(() -> clubService.updateClubSettings(created.clubId(), "photo-owner", new UpdateClubSettingsRequest(
+                null, null, null, null, null, null, null, null, "실패할 이름", "실패할 소개", "temp/broken.png", null)));
+        var saved = clubRepository.findById(created.clubId()).orElseThrow();
+        assertThat(java.util.List.of(failure.getClass(), saved.getName(), saved.getDescription(), saved.getImageFileName()))
+                .containsExactly(SemoException.ValidationException.class, "사진 모임", "기존 소개", "semo/clubs/original.png");
+    }
+
+    @Test
+    void updateClubSettings_regularMember_rejectsBeforeImageFinalization() {
+        var created = createPhotoSettingsClub("temp/original.png");
+        var member = clubMemberRepository.findAll().getFirst();
+        member.updateRoleCode("MEMBER");
+        clubMemberRepository.saveAndFlush(member);
+        clearInvocations(imageFinalizeClient);
+        Throwable failure = catchThrowable(() -> clubService.updateClubSettings(created.clubId(), "photo-owner", photoSettings("temp/new.png", null)));
+        assertThat(java.util.List.of(failure.getClass(), mockingDetails(imageFinalizeClient).getInvocations().size(),
+                clubRepository.findById(created.clubId()).orElseThrow().getImageFileName()))
+                .containsExactly(SemoException.ForbiddenException.class, 0, "semo/clubs/original.png");
+    }
+
+    @Test
+    void updateClubSettings_concurrentTextEdit_keepsNewImage() throws Exception {
+        var created = createPhotoSettingsClub("temp/original.png");
+        var finalizing = new java.util.concurrent.CountDownLatch(1);
+        var releaseImage = new java.util.concurrent.CountDownLatch(1);
+        when(imageFinalizeClient.finalizeImage("temp/new.png", "semo/clubs")).thenAnswer(invocation -> {
+            finalizing.countDown();
+            if (!releaseImage.await(5, java.util.concurrent.TimeUnit.SECONDS)) throw new IllegalStateException("Image test timed out");
+            return new ImageFinalizeClient.FinalizedImage("semo/clubs/new.png", "new.png", null, null, false);
+        });
+        try (var executor = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var imageWrite = executor.submit(() -> clubService.updateClubSettings(created.clubId(), "photo-owner", photoSettings("temp/new.png", null)));
+            if (!finalizing.await(5, java.util.concurrent.TimeUnit.SECONDS)) throw new IllegalStateException("Image write did not start");
+            var textWrite = executor.submit(() -> clubService.updateClubSettings(created.clubId(), "photo-owner", new UpdateClubSettingsRequest(
+                    null, null, null, null, null, null, null, null, "동시 수정 이름", null)));
+            try {
+                textWrite.get(200, java.util.concurrent.TimeUnit.MILLISECONDS);
+                throw new IllegalStateException("Text write bypassed the club lock");
+            } catch (java.util.concurrent.TimeoutException expected) {
+                releaseImage.countDown();
+            }
+            imageWrite.get(5, java.util.concurrent.TimeUnit.SECONDS);
+            textWrite.get(5, java.util.concurrent.TimeUnit.SECONDS);
+            var saved = clubService.getMyClub(created.clubId(), "photo-owner");
+            assertThat(java.util.List.of(saved.name(), saved.fileName())).containsExactly("동시 수정 이름", "semo/clubs/new.png");
+        } finally {
+            releaseImage.countDown();
+        }
+    }
+
+    private ClubCreateResponse createPhotoSettingsClub(String fileName) {
+        if (fileName != null) stubImage(fileName, "semo/clubs/original.png");
+        return clubService.createClub("photo-owner", "Owner", new CreateClubRequest(
+                "사진 모임", "기존 소개", "OTHER", "PUBLIC", "OPEN", fileName));
+    }
+
+    private void stubImage(String temporary, String finalized) {
+        when(imageFinalizeClient.finalizeImage(temporary, "semo/clubs"))
+                .thenReturn(new ImageFinalizeClient.FinalizedImage(finalized, "photo.png", null, null, false));
+    }
+
+    private UpdateClubSettingsRequest photoSettings(String fileName, Boolean removeImage) {
+        return new UpdateClubSettingsRequest(null, null, null, null, null, null, null, null, null, null, fileName, removeImage);
+    }
+
+    @Test
+    void updateClubSettings_participationInfo_persistsAndReturnsPublicGuidance() {
+        var created = createPhotoSettingsClub(null);
+        var info = new semo.back.service.feature.club.vo.ClubParticipationInfo(" 초보 환영 ", "매주 토요일", "장소비 실비 정산");
+        var saved = clubService.updateClubSettings(created.clubId(), "photo-owner", informationSettings("함께 배우는 모임", info, null, null));
+        var stored = clubRepository.findById(created.clubId()).orElseThrow();
+        assertThat(java.util.List.of(saved.summary(), stored.getTargetAudience(), stored.getMeetingSchedule(), stored.getFeeGuide()))
+                .containsExactly("함께 배우는 모임", "초보 환영", "매주 토요일", "장소비 실비 정산");
+    }
+
+    @Test
+    void updateClubSettings_partialGuidance_preservesOmittedFieldsAndClearsExplicitBlank() {
+        var created = createPhotoSettingsClub(null);
+        clubService.updateClubSettings(created.clubId(), "photo-owner", informationSettings("한 줄", new semo.back.service.feature.club.vo.ClubParticipationInfo("초보", "토요일", "무료"), null, null));
+        var saved = clubService.updateClubSettings(created.clubId(), "photo-owner", informationSettings(null, new semo.back.service.feature.club.vo.ClubParticipationInfo(null, " ", null), null, null));
+        assertThat(java.util.Arrays.asList(saved.summary(), saved.participationInfo().targetAudience(), saved.participationInfo().meetingSchedule(), saved.participationInfo().feeGuide()))
+                .containsExactly("한 줄", "초보", null, "무료");
+    }
+
+    @Test
+    void updateClubSettings_blankSummary_clearsOnlySummary() {
+        var created = createPhotoSettingsClub(null);
+        var saved = clubService.updateClubSettings(created.clubId(), "photo-owner", informationSettings("", null, null, null));
+        assertThat(java.util.Arrays.asList(saved.summary(), saved.description())).containsExactly(null, "기존 소개");
+    }
+
+    @Test
+    void updateClubSettings_accessSettings_updatesWithoutChangingMembership() {
+        var created = createPhotoSettingsClub(null);
+        var saved = clubService.updateClubSettings(created.clubId(), "photo-owner", informationSettings(null, null, "PRIVATE", "OPEN"));
+        assertThat(java.util.List.of(saved.visibilityStatus(), saved.membershipPolicy(), saved.roleCode()))
+                .containsExactly("PRIVATE", "OPEN", "OWNER");
+    }
+
+    @Test
+    void updateClubSettings_invalidAccess_rejectsBeforeSavingIntroduction() {
+        var created = createPhotoSettingsClub(null);
+        assertThatThrownBy(() -> clubService.updateClubSettings(created.clubId(), "photo-owner", informationSettings("안 저장됨", null, " ", "ANYONE")))
+                .isInstanceOf(SemoException.ValidationException.class);
+    }
+
+    @Test
+    void updateClubSettings_oversizedGuidance_rejectsServiceCall() {
+        var created = createPhotoSettingsClub(null);
+        assertThatThrownBy(() -> clubService.updateClubSettings(created.clubId(), "photo-owner", informationSettings(null,
+                new semo.back.service.feature.club.vo.ClubParticipationInfo(null, "가".repeat(201), null), null, null)))
+                .isInstanceOf(SemoException.ValidationException.class);
+    }
+
+    private UpdateClubSettingsRequest informationSettings(String summary, semo.back.service.feature.club.vo.ClubParticipationInfo info, String visibility, String membership) {
+        return new UpdateClubSettingsRequest(null, null, null, null, null, null, null, null, null, null, null, null,
+                summary, info, visibility, membership);
+    }
+
+    @Test
+    void updateClubSettings_introductionOnly_preservesExistingTagRow() {
+        var created = clubService.createClub("tag-owner", "Owner", new CreateClubRequest("달리기", "소개", "RUNNING", "PUBLIC", "OPEN", null));
+        var tagId = clubActivityTagRepository.findByClubId(created.clubId()).getFirst().getClubActivityTagId();
+        clubService.updateClubSettings(created.clubId(), "tag-owner", new UpdateClubSettingsRequest(null, null, null, null, null, null, null, null, "이름 변경", "소개 변경"));
+        assertThat(clubActivityTagRepository.findByClubId(created.clubId()).getFirst().getClubActivityTagId()).isEqualTo(tagId);
+    }
+
+    @Test
+    void updateClubSettings_overlappingTags_preservesKeptRows() {
+        var created = clubService.createClub("tag-owner", "Owner", new CreateClubRequest("달리기", "소개", "RUNNING", "PUBLIC", "OPEN", null));
+        var tagId = clubActivityTagRepository.findByClubId(created.clubId()).getFirst().getClubActivityTagId();
+        clubService.updateClubSettings(created.clubId(), "tag-owner", new UpdateClubSettingsRequest("SPORTS", java.util.List.of("RUNNING", "HIKING"), null, null, null, null, null, null));
+        var rows = clubActivityTagRepository.findByClubId(created.clubId());
+        assertThat(java.util.List.of(rows.size(), rows.stream().filter(tag -> tag.getTagKey().equals("RUNNING")).findFirst().orElseThrow().getClubActivityTagId())).containsExactly(2, tagId);
     }
 
 }

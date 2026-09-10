@@ -27,6 +27,7 @@ public record ClubCreateResponse(
         String imageUrl,
         String thumbnailUrl,
         ClubGrowthCoreResponse growthCore,
-        ClubAppearanceResponse appearance
+        ClubAppearanceResponse appearance,
+        ClubParticipationInfo participationInfo
 ) {
 }

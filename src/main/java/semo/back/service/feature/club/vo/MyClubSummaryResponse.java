@@ -24,6 +24,10 @@ public record MyClubSummaryResponse(
         String fileName,
         String imageUrl,
         String thumbnailUrl,
-        ClubGrowthCoreResponse growthCore
+        ClubGrowthCoreResponse growthCore,
+        String themeKey,
+        String visibilityStatus,
+        String membershipPolicy,
+        ClubParticipationInfo participationInfo
 ) {
 }

@@ -43,8 +43,10 @@ public interface PersonalRecordRepository extends Repository<ProfileUser, Long> 
 
     @Query("""
             select r.clubJoinRequestId as id, c.clubId as clubId, c.name as clubName,
-                   case when c.active = true and c.visibilityStatus = 'PUBLIC' then true else false end as available
+                   case when c.active = true and c.visibilityStatus = 'PUBLIC' then true else false end as available,
+                   case when c.active = true and c.visibilityStatus = 'PUBLIC' then a.themeKey else null end as themeKey
             from ClubJoinRequest r join Club c on c.clubId = r.clubId
+            left join ClubAppearance a on a.clubId = c.clubId
             where r.profileId = :profileId and r.requestStatus = 'PENDING'
             order by r.clubJoinRequestId desc
             """)
@@ -135,6 +137,7 @@ public interface PersonalRecordRepository extends Repository<ProfileUser, Long> 
         Long getClubId();
         String getClubName();
         boolean getAvailable();
+        String getThemeKey();
     }
 
     interface RecognitionRow {

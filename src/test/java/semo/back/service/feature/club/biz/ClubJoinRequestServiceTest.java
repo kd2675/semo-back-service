@@ -31,6 +31,7 @@ import semo.back.service.feature.club.vo.ClubJoinRequestInboxResponse;
 import semo.back.service.feature.club.vo.CreateClubRequest;
 import semo.back.service.feature.club.vo.ReviewClubJoinRequestRequest;
 import semo.back.service.feature.club.vo.SubmitClubJoinRequestRequest;
+import semo.back.service.feature.club.vo.UpdateClubSettingsRequest;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -82,7 +83,7 @@ class ClubJoinRequestServiceTest {
     @Test
     void publicDiscovery_summary_doesNotExposeMemberOrApplicationFields() {
         assertThat(java.util.Arrays.stream(semo.back.service.feature.club.vo.PublicClubSummaryResponse.class.getRecordComponents()).map(java.lang.reflect.RecordComponent::getName))
-                .containsExactly("clubId", "name", "description", "activityCategory", "activityTags", "regionLabel", "membershipPolicy", "activeMemberCount");
+                .containsExactly("clubId", "name", "description", "activityCategory", "activityTags", "regionLabel", "membershipPolicy", "activeMemberCount", "imageUrl", "thumbnailUrl", "themeKey", "summary", "affiliationType", "participationInfo");
     }
 
     @Autowired
@@ -242,6 +243,48 @@ class ClubJoinRequestServiceTest {
         assertThat(response.actionType()).isEqualTo("CANCELED");
         assertThat(response.joinStatus()).isEqualTo("CANCELED");
         assertThat(storedRequest.getRequestStatus()).isEqualTo("CANCELED");
+    }
+
+    @Test
+    void cancelMyJoinRequest_privateClub_cancelsOwnPendingApplication() {
+        var application = createPrivatePendingApplication();
+        clubJoinRequestService.cancelMyJoinRequest(application.clubId(), "withdraw-applicant");
+        assertThat(clubJoinRequestRepository.findById(application.clubJoinRequestId()).orElseThrow().getRequestStatus())
+                .isEqualTo("CANCELED");
+    }
+
+    @Test
+    void cancelMyJoinRequest_privateClub_rejectsAnotherAccount() {
+        var application = createPrivatePendingApplication();
+        createProfileUser("withdraw-outsider", "다른 사용자");
+        assertThatThrownBy(() -> clubJoinRequestService.cancelMyJoinRequest(application.clubId(), "withdraw-outsider"))
+                .isInstanceOf(SemoException.ResourceNotFoundException.class);
+    }
+
+    @Test
+    void cancelMyJoinRequest_alreadyApproved_doesNotOverwriteReview() {
+        var application = createPrivatePendingApplication();
+        clubJoinRequestService.reviewJoinRequest(application.clubId(), application.clubJoinRequestId(), "withdraw-owner", new ReviewClubJoinRequestRequest("APPROVED"));
+        assertThatThrownBy(() -> clubJoinRequestService.cancelMyJoinRequest(application.clubId(), "withdraw-applicant"))
+                .isInstanceOf(SemoException.ResourceNotFoundException.class);
+    }
+
+    @Test
+    void reviewJoinRequest_alreadyCanceled_doesNotCreateMembership() {
+        var application = createPrivatePendingApplication();
+        clubJoinRequestService.cancelMyJoinRequest(application.clubId(), "withdraw-applicant");
+        assertThatThrownBy(() -> clubJoinRequestService.reviewJoinRequest(application.clubId(), application.clubJoinRequestId(), "withdraw-owner", new ReviewClubJoinRequestRequest("APPROVED")))
+                .isInstanceOf(SemoException.ValidationException.class);
+    }
+
+    private ClubJoinActionResponse createPrivatePendingApplication() {
+        Long clubId = clubService.createClub("withdraw-owner", "운영자",
+                new CreateClubRequest("공개 전환 모임", null, "OTHER", "PUBLIC", "APPROVAL", null)).clubId();
+        createProfileUser("withdraw-applicant", "신청자");
+        var application = clubJoinRequestService.submitJoinRequest(clubId, "withdraw-applicant", new SubmitClubJoinRequestRequest("가입 인사"));
+        clubService.updateClubSettings(clubId, "withdraw-owner", new UpdateClubSettingsRequest(
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null, "PRIVATE", null));
+        return application;
     }
 
     @Test
