@@ -2,6 +2,8 @@ package semo.back.service.database.pub.repository;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -12,59 +14,32 @@ import semo.back.service.database.pub.entity.ProfileUser;
 
 /** Account-owned records. Every query resolves ownership through club_member.profile_id. */
 public interface PersonalRecordRepository extends Repository<ProfileUser, Long> {
-    @Query("select count(m) from ClubMember m where m.profileId = :profileId and m.joinedAt is not null")
-    long countJoinedClubs(Long profileId);
+    default long countJoinedClubs(Long profileId) {
+        return countJoinedClubsByProfiles(List.of(profileId)).stream().mapToLong(AchievementProgressRow::getValue).sum();
+    }
 
     @Query("select count(m) from ClubMember m join Club c on c.clubId = m.clubId where m.profileId = :profileId and m.membershipStatus = 'ACTIVE' and c.active = true")
     long countActiveClubs(Long profileId);
 
-    @Query("""
-            select count(distinct e.eventId) from ClubEventParticipant a
-            join ClubProfile p on p.clubProfileId = a.clubProfileId
-            join ClubMember m on m.clubMemberId = p.clubMemberId
-            join ClubScheduleEvent e on e.eventId = a.eventId and e.clubId = m.clubId
-            where m.profileId = :profileId and a.attendanceStatus in ('PRESENT', 'LATE')
-              and a.verifiedByClubProfileId is not null and e.eventStatus <> 'CANCELLED'
-              and e.startAt <= current_timestamp
-            """)
-    long countVerifiedAttendance(Long profileId);
+    default long countVerifiedAttendance(Long profileId) {
+        return countVerifiedAttendanceByProfiles(List.of(profileId), LocalDateTime.now(java.time.ZoneId.of("Asia/Seoul"))).stream().mapToLong(AchievementProgressRow::getValue).sum();
+    }
 
-    @Query("""
-            select count(distinct (year(e.startAt) * 100 + month(e.startAt))) from ClubEventParticipant a
-            join ClubProfile p on p.clubProfileId = a.clubProfileId
-            join ClubMember m on m.clubMemberId = p.clubMemberId
-            join ClubScheduleEvent e on e.eventId = a.eventId and e.clubId = m.clubId
-            where m.profileId = :profileId and a.attendanceStatus in ('PRESENT', 'LATE')
-              and a.verifiedByClubProfileId is not null and e.eventStatus <> 'CANCELLED'
-              and e.startAt <= current_timestamp
-            """)
-    long countActiveMonths(Long profileId);
+    default long countActiveMonths(Long profileId) {
+        return countActiveMonthsByProfiles(List.of(profileId), LocalDateTime.now(java.time.ZoneId.of("Asia/Seoul"))).stream().mapToLong(AchievementProgressRow::getValue).sum();
+    }
 
-    @Query("""
-            select count(distinct t.todoItemId) from TodoItem t
-            join ClubProfile p on (p.clubProfileId = t.assignedClubProfileId or exists
-                (select a.todoItemAssigneeId from TodoItemAssignee a where a.todoItemId = t.todoItemId and a.clubProfileId = p.clubProfileId))
-            join ClubMember m on m.clubMemberId = p.clubMemberId and m.clubId = t.clubId
-            where m.profileId = :profileId and t.statusCode = 'COMPLETED' and t.completedAt is not null
-            """)
-    long countCompletedAssignments(Long profileId);
+    default long countCompletedAssignments(Long profileId) {
+        return countCompletedAssignmentsByProfiles(List.of(profileId)).stream().mapToLong(AchievementProgressRow::getValue).sum();
+    }
 
-    @Query("""
-            select coalesce(sum(v.recordedMinutes), 0) from VolunteerTimeClaim v
-            join ClubProfile p on p.clubProfileId = v.clubProfileId
-            join ClubMember m on m.clubMemberId = p.clubMemberId and m.clubId = v.clubId
-            where m.profileId = :profileId and v.statusCode = 'APPROVED'
-            """)
-    long sumApprovedVolunteerMinutes(Long profileId);
+    default long sumApprovedVolunteerMinutes(Long profileId) {
+        return sumApprovedVolunteerMinutesByProfiles(List.of(profileId)).stream().mapToLong(AchievementProgressRow::getValue).sum();
+    }
 
-    @Query("""
-            select count(q) from QualificationClaim q
-            join ClubProfile p on p.clubProfileId = q.claimantClubProfileId
-            join ClubMember m on m.clubMemberId = p.clubMemberId and m.clubId = q.clubId
-            where m.profileId = :profileId and q.recognizedAt is not null
-              and q.statusCode in ('APPROVED', 'SUPERSEDED')
-            """)
-    long countRecognitions(Long profileId);
+    default long countRecognitions(Long profileId) {
+        return countRecognitionsByProfiles(List.of(profileId)).stream().mapToLong(AchievementProgressRow::getValue).sum();
+    }
 
     @Query("""
             select r.clubJoinRequestId as id, c.clubId as clubId, c.name as clubName,
@@ -172,4 +147,65 @@ public interface PersonalRecordRepository extends Repository<ProfileUser, Long> 
         Long getClubId();
         String getClubName();
     }
+
+    // Shared bulk queries: activity capture and owner read repair use the same eligibility rules.
+    @Query("""
+            select m.profileId as profileId, count(m) as value from ClubMember m where m.profileId in :profileIds and m.joinedAt is not null
+            group by m.profileId
+            """)
+    List<AchievementProgressRow> countJoinedClubsByProfiles(Collection<Long> profileIds);
+
+    @Query("""
+            select m.profileId as profileId, count(distinct e.eventId) as value from ClubEventParticipant a
+            join ClubProfile p on p.clubProfileId = a.clubProfileId
+            join ClubMember m on m.clubMemberId = p.clubMemberId
+            join ClubScheduleEvent e on e.eventId = a.eventId and e.clubId = m.clubId
+            where m.profileId in :profileIds and a.attendanceStatus in ('PRESENT', 'LATE')
+              and a.verifiedByClubProfileId is not null and e.eventStatus <> 'CANCELLED'
+              and e.startAt <= :now
+            group by m.profileId
+            """)
+    List<AchievementProgressRow> countVerifiedAttendanceByProfiles(Collection<Long> profileIds, LocalDateTime now);
+
+    @Query("""
+            select m.profileId as profileId, count(distinct (year(e.startAt) * 100 + month(e.startAt))) as value from ClubEventParticipant a
+            join ClubProfile p on p.clubProfileId = a.clubProfileId
+            join ClubMember m on m.clubMemberId = p.clubMemberId
+            join ClubScheduleEvent e on e.eventId = a.eventId and e.clubId = m.clubId
+            where m.profileId in :profileIds and a.attendanceStatus in ('PRESENT', 'LATE')
+              and a.verifiedByClubProfileId is not null and e.eventStatus <> 'CANCELLED'
+              and e.startAt <= :now
+            group by m.profileId
+            """)
+    List<AchievementProgressRow> countActiveMonthsByProfiles(Collection<Long> profileIds, LocalDateTime now);
+
+    @Query("""
+            select m.profileId as profileId, count(distinct t.todoItemId) as value from TodoItem t
+            join ClubProfile p on (p.clubProfileId = t.assignedClubProfileId or exists
+                (select a.todoItemAssigneeId from TodoItemAssignee a where a.todoItemId = t.todoItemId and a.clubProfileId = p.clubProfileId))
+            join ClubMember m on m.clubMemberId = p.clubMemberId and m.clubId = t.clubId
+            where m.profileId in :profileIds and t.statusCode = 'COMPLETED' and t.completedAt is not null
+            group by m.profileId
+            """)
+    List<AchievementProgressRow> countCompletedAssignmentsByProfiles(Collection<Long> profileIds);
+
+    @Query("""
+            select m.profileId as profileId, coalesce(sum(v.recordedMinutes), 0) as value from VolunteerTimeClaim v
+            join ClubProfile p on p.clubProfileId = v.clubProfileId
+            join ClubMember m on m.clubMemberId = p.clubMemberId and m.clubId = v.clubId
+            where m.profileId in :profileIds and v.statusCode = 'APPROVED'
+            group by m.profileId
+            """)
+    List<AchievementProgressRow> sumApprovedVolunteerMinutesByProfiles(Collection<Long> profileIds);
+
+    @Query("""
+            select m.profileId as profileId, count(q) as value from QualificationClaim q
+            join ClubProfile p on p.clubProfileId = q.claimantClubProfileId
+            join ClubMember m on m.clubMemberId = p.clubMemberId and m.clubId = q.clubId
+            where m.profileId in :profileIds and q.recognizedAt is not null
+              and q.statusCode in ('APPROVED', 'SUPERSEDED')
+            group by m.profileId
+            """)
+    List<AchievementProgressRow> countRecognitionsByProfiles(Collection<Long> profileIds);
+
 }

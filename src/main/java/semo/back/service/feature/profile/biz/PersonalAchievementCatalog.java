@@ -18,7 +18,7 @@ public final class PersonalAchievementCatalog {
                              Metric metric, long target, String unit, int tier, String evidenceLabel) {
         public Challenge evaluate(long value) {
             long current = Math.max(0, value);
-            return new Challenge(id, title, description, rewardType, category, current, target, unit, current >= target, tier, evidenceLabel);
+            return new Challenge(id, title, description, rewardType, category, current, target, unit, current >= target, tier, evidenceLabel, null);
         }
     }
 
@@ -63,8 +63,8 @@ public final class PersonalAchievementCatalog {
         series(rows, "TOURNAMENT", Metric.TOURNAMENTS, "회", "종료일이 지난 승인 대회에서 체크인된 본인 신청 또는 등록된 팀 참가를 모아요. 팀 체크인은 팀 참가 기록이며 개인별 출석 인증은 아니에요. 중복 신청·명단 경로는 대회당 한 번만 세요.", "종료 대회 · 개인 또는 등록 팀 체크인",
                 new long[]{1, 3, 5, 10}, new String[]{"first-tournament", "three-tournaments", "five-tournaments", "ten-tournaments"},
                 new String[]{"첫 출전의 설렘", "세 무대의 경험", "다섯 번의 도전장", "열 무대를 건너"});
-        add(rows, "first-podium", "첫 시상대", "종료된 승인 대회에서 본인 또는 등록 팀이 체크인되고 운영자가 1~3위를 기록했어요. 취소·삭제·체크인 철회나 순위 정정은 반영돼요.", "TROPHY", "TOURNAMENT", Metric.TOURNAMENT_PODIUMS, 1, "회", 5, "운영자 기록 · 개인 또는 등록 팀 1~3위");
-        add(rows, "first-victory", "첫 우승의 순간", "종료된 승인 대회에서 본인 또는 등록 팀이 체크인되고 운영자가 1위를 기록했어요. 취소·삭제·체크인 철회나 순위 정정은 반영돼요.", "TROPHY", "TOURNAMENT", Metric.TOURNAMENT_WINS, 1, "회", 6, "운영자 기록 · 개인 또는 등록 팀 1위");
+        add(rows, "first-podium", "첫 시상대", "종료된 승인 대회에서 본인 또는 등록 팀이 체크인되고 운영자가 1~3위를 기록했어요. 달성하기 전의 취소·삭제·체크인 철회나 순위 정정은 반영돼요. 이미 받은 트로피는 유지돼요.", "TROPHY", "TOURNAMENT", Metric.TOURNAMENT_PODIUMS, 1, "회", 5, "운영자 기록 · 개인 또는 등록 팀 1~3위");
+        add(rows, "first-victory", "첫 우승의 순간", "종료된 승인 대회에서 본인 또는 등록 팀이 체크인되고 운영자가 1위를 기록했어요. 달성하기 전의 취소·삭제·체크인 철회나 순위 정정은 반영돼요. 이미 받은 트로피는 유지돼요.", "TROPHY", "TOURNAMENT", Metric.TOURNAMENT_WINS, 1, "회", 6, "운영자 기록 · 개인 또는 등록 팀 1위");
         series(rows, "VOICE", Metric.CLOSED_VOTES, "회", "선택을 남긴 뒤 마감된 모임 투표를 모아요. 여러 선택지를 골라도 투표당 한 번만 세고 진행 중인 투표는 제외해요. 선택 내용은 트로피에 표시하지 않아요.", "마감된 투표 · 본인의 선택 기록",
                 new long[]{1, 5, 10, 25}, new String[]{"first-vote", "five-votes", "ten-votes", "twenty-five-votes"},
                 new String[]{"내 의견의 첫 한 표", "다섯 번의 함께한 선택", "열 번의 목소리", "스물다섯 번의 함께 결정"});

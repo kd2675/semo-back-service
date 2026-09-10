@@ -131,11 +131,11 @@ class PersonalShowcaseServiceTest {
     }
 
     @Test
-    void sharing_sourceCorrection_removesInvalidAward() {
+    void sharing_sourceCorrection_preservesOwnedAward() {
         var event = attendance(LocalDateTime.now().minusDays(1));
         share(List.of("first-meeting"), false);
         em.createNativeQuery("update club_schedule_event set event_status = 'CANCELLED' where event_id = :id").setParameter("id", event.getEventId()).executeUpdate();
-        assertThat(view().trophies()).isEmpty();
+        assertThat(view().trophies()).hasSize(1);
     }
 
     @Test
@@ -148,12 +148,12 @@ class PersonalShowcaseServiceTest {
     }
 
     @Test
-    void sharing_newDutySourceCorrection_removesTheSharedTrophy() {
+    void sharing_newDutySourceCorrection_preservesTheSharedTrophy() {
         var shift = completedDuty();
         share(List.of("first-duty"), false);
         em.createNativeQuery("update duty_shift set status_code = 'CANCELLED' where duty_shift_id = :id")
                 .setParameter("id", shift.getDutyShiftId()).executeUpdate();
-        assertThat(view().trophies()).isEmpty();
+        assertThat(view().trophies()).hasSize(1);
     }
 
     @Test
@@ -165,12 +165,12 @@ class PersonalShowcaseServiceTest {
     }
 
     @Test
-    void settings_newDutySourceCorrection_removesTheFeaturedTrophy() {
+    void settings_newDutySourceCorrection_preservesTheFeaturedTrophy() {
         var shift = completedDuty();
         service.updateSettings(applicant.getUserKey(), new UpdateShowcase(List.of("first-duty"), null));
         em.createNativeQuery("update duty_shift set status_code = 'CANCELLED' where duty_shift_id = :id")
                 .setParameter("id", shift.getDutyShiftId()).executeUpdate();
-        assertThat(service.getSettings(applicant.getUserKey()).featuredIds()).isEmpty();
+        assertThat(service.getSettings(applicant.getUserKey()).featuredIds()).containsExactly("first-duty");
     }
 
     @Test

@@ -27,6 +27,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import semo.back.service.feature.profile.biz.RecordPersonalAchievements;
+import semo.back.service.feature.profile.biz.PersonalAchievementCatalog.Metric;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.*;
 import semo.back.service.database.pub.repository.*;
@@ -101,6 +104,7 @@ public class ClubDutyService {
 
     @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     @RecordClubActivity(subject = "교대·당번")
+    @RecordPersonalAchievements(value = {Metric.COMPLETED_DUTIES})
     public Shift saveShift(Long clubId, Long shiftId, String userKey, ShiftRequest request) {
         ClubAccess access = writeAccess(clubId, userKey); requireManage(access);
         if (request == null) throw validation("당번 정보를 입력해주세요.");
@@ -121,6 +125,7 @@ public class ClubDutyService {
 
     @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     @RecordClubActivity(subject = "교대·당번 처리")
+    @RecordPersonalAchievements(value = {Metric.COMPLETED_DUTIES})
     public Event command(Long clubId, Long shiftId, String userKey, EventRequest body) {
         ClubAccess access = writeAccess(clubId, userKey);
         if (body == null) throw validation("처리 내용을 입력해주세요.");

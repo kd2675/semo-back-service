@@ -13,6 +13,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Isolation;
 
+import semo.back.service.feature.profile.biz.RecordPersonalAchievements;
+import semo.back.service.feature.profile.biz.PersonalAchievementCatalog.Metric;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.ClubProfile;
 import semo.back.service.database.pub.entity.LostFoundClaim;
@@ -154,6 +157,7 @@ public class ClubLostFoundService {
 
     @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     @RecordClubActivity(subject = "분실물 인계", successDetail = "확인된 신청자에게 물품 인계를 완료했습니다.")
+    @RecordPersonalAchievements(value = {Metric.RETURNED_FINDS})
     public LostFoundDtos.Item handOver(Long clubId, String userKey, Long itemId, LostFoundDtos.ItemAction request) {
         ClubAccess access = access(clubId, userKey, true, true);
         LostFoundItem item = locked(clubId, itemId);
@@ -172,6 +176,7 @@ public class ClubLostFoundService {
 
     @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     @RecordClubActivity(subject = "분실물 보관", successDetail = "분실물의 공개와 신청 접수를 종료했습니다.")
+    @RecordPersonalAchievements(value = {Metric.RETURNED_FINDS})
     public LostFoundDtos.Item archive(Long clubId, String userKey, Long itemId, LostFoundDtos.ItemAction request) {
         ClubAccess access = access(clubId, userKey, true, true);
         LostFoundItem item = locked(clubId, itemId);

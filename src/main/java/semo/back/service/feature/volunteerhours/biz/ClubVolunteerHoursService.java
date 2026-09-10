@@ -21,6 +21,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import semo.back.service.feature.profile.biz.RecordPersonalAchievements;
+import semo.back.service.feature.profile.biz.PersonalAchievementCatalog.Metric;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.*;
 import semo.back.service.database.pub.repository.*;
@@ -76,6 +79,7 @@ public class ClubVolunteerHoursService {
 
     @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     @RecordClubActivity(subject = "봉사·활동 시간")
+    @RecordPersonalAchievements(value = {Metric.VOLUNTEER_MINUTES})
     public Claim saveClaim(Long clubId, Long claimId, String userKey, ClaimRequest body, boolean admin) {
         ClubAccess access = writeAccess(clubId, userKey); Access rights = rights(access); if (admin) requireView(rights);
         if (body == null) throw validation("활동 내용을 입력해주세요.");
@@ -101,6 +105,7 @@ public class ClubVolunteerHoursService {
 
     @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     @RecordClubActivity(subject = "봉사·활동 시간")
+    @RecordPersonalAchievements(value = {Metric.VOLUNTEER_MINUTES})
     public Event command(Long clubId, Long claimId, String userKey, EventRequest body, boolean admin) {
         ClubAccess access = writeAccess(clubId, userKey); Access rights = rights(access); if (admin) requireView(rights);
         VolunteerTimeClaim row = claim(clubId, claimId); visible(row, access, rights);

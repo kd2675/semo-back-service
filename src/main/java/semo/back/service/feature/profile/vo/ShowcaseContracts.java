@@ -16,7 +16,7 @@ public final class ShowcaseContracts {
     public record ShareSelection(@NotNull @Size(max = 3) List<@NotBlank @Size(max = 60) String> trophyIds,
                                  boolean shareActivitySummary) { }
     public record SharedTrophy(String id, String title, String description, String rewardType, String category,
-                               long target, String unit, int tier, String evidenceLabel) { }
+                               long target, String unit, int tier, String evidenceLabel, LocalDateTime earnedAt) { }
     public record ActivitySummary(long attendanceCount, long activeMonths, long volunteerMinutes,
                                   long recognitionCount, long completedTodos) { }
     public record ApplicantShowcase(String displayName, String tagline, boolean shared, List<SharedTrophy> trophies,

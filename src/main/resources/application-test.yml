@@ -52,6 +52,9 @@ integration:
     internal-token: test-semo-attachment-token
 
 semo:
+  personal-achievements:
+    reconcile:
+      enabled: false
   growth-core:
     reconcile:
       enabled: false

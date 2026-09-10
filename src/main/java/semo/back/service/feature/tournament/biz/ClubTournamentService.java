@@ -3,7 +3,11 @@ package semo.back.service.feature.tournament.biz;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import semo.back.service.feature.profile.biz.RecordPersonalAchievements;
+import semo.back.service.feature.profile.biz.PersonalAchievementCatalog.Metric;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.ClubProfile;
 import semo.back.service.database.pub.entity.ClubMember;
@@ -167,8 +171,9 @@ public class ClubTournamentService {
         return clubTournamentViewAssembler.toSummaries(access, tournaments);
     }
 
-    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "대회관리")
+    @RecordPersonalAchievements(value = {Metric.TOURNAMENTS, Metric.TOURNAMENT_PODIUMS, Metric.TOURNAMENT_WINS})
     public TournamentUpsertResponse createTournament(Long clubId, String userKey, UpsertTournamentRequest request) {
         requireTournamentFeature(clubId);
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
@@ -223,8 +228,9 @@ public class ClubTournamentService {
         return clubTournamentViewAssembler.toUpsertResponse(saved);
     }
 
-    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "대회관리")
+    @RecordPersonalAchievements(value = {Metric.TOURNAMENTS, Metric.TOURNAMENT_PODIUMS, Metric.TOURNAMENT_WINS})
     public TournamentUpsertResponse updateTournament(
             Long clubId,
             Long tournamentRecordId,
@@ -294,8 +300,9 @@ public class ClubTournamentService {
         return clubTournamentViewAssembler.toUpsertResponse(saved);
     }
 
-    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "대회관리")
+    @RecordPersonalAchievements(value = {Metric.TOURNAMENTS, Metric.TOURNAMENT_PODIUMS, Metric.TOURNAMENT_WINS})
     public TournamentDetailResponse reviewTournament(
             Long clubId,
             Long tournamentRecordId,
@@ -375,8 +382,9 @@ public class ClubTournamentService {
         return clubTournamentViewAssembler.toDetail(access, saved);
     }
 
-    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "대회관리")
+    @RecordPersonalAchievements(value = {Metric.TOURNAMENTS, Metric.TOURNAMENT_PODIUMS, Metric.TOURNAMENT_WINS})
     public TournamentDetailResponse cancelTournament(
             Long clubId,
             Long tournamentRecordId,
@@ -460,8 +468,9 @@ public class ClubTournamentService {
         return clubTournamentViewAssembler.toDetail(access, saved);
     }
 
-    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "대회관리")
+    @RecordPersonalAchievements(value = {Metric.TOURNAMENTS, Metric.TOURNAMENT_PODIUMS, Metric.TOURNAMENT_WINS})
     public void deleteTournament(Long clubId, Long tournamentRecordId, String userKey) {
         requireTournamentFeature(clubId);
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
@@ -506,8 +515,9 @@ public class ClubTournamentService {
                 .build());
     }
 
-    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "대회관리")
+    @RecordPersonalAchievements(value = {Metric.TOURNAMENTS, Metric.TOURNAMENT_PODIUMS, Metric.TOURNAMENT_WINS})
     public TournamentDetailResponse applyToTournament(
             Long clubId,
             Long tournamentRecordId,
@@ -565,8 +575,9 @@ public class ClubTournamentService {
         return clubTournamentViewAssembler.toDetail(access, tournament);
     }
 
-    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "대회관리")
+    @RecordPersonalAchievements(value = {Metric.TOURNAMENTS, Metric.TOURNAMENT_PODIUMS, Metric.TOURNAMENT_WINS})
     public TournamentDetailResponse cancelMyApplication(Long clubId, Long tournamentRecordId, String userKey) {
         requireTournamentFeature(clubId);
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
@@ -589,8 +600,9 @@ public class ClubTournamentService {
         return clubTournamentViewAssembler.toDetail(access, tournament);
     }
 
-    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "대회관리")
+    @RecordPersonalAchievements(value = {Metric.TOURNAMENTS, Metric.TOURNAMENT_PODIUMS, Metric.TOURNAMENT_WINS})
     public TournamentDetailResponse reviewApplication(
             Long clubId,
             Long tournamentRecordId,
@@ -760,8 +772,9 @@ public class ClubTournamentService {
         return clubTournamentViewAssembler.toDetail(access, tournament);
     }
 
-    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "대회관리")
+    @RecordPersonalAchievements(value = {Metric.TOURNAMENTS, Metric.TOURNAMENT_PODIUMS, Metric.TOURNAMENT_WINS})
     public TournamentDetailResponse updateApplicationOperations(
             Long clubId,
             Long tournamentRecordId,

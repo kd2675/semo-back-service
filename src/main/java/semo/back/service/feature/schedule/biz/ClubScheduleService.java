@@ -3,7 +3,11 @@ package semo.back.service.feature.schedule.biz;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import semo.back.service.feature.profile.biz.RecordPersonalAchievements;
+import semo.back.service.feature.profile.biz.PersonalAchievementCatalog.Metric;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.ClubCalendarItem;
 import semo.back.service.database.pub.entity.ClubEventParticipant;
@@ -161,8 +165,9 @@ public class ClubScheduleService {
         return clubScheduleResponseAssembler.toEventSummaries(access, events);
     }
 
-    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "일정관리")
+    @RecordPersonalAchievements(value = {Metric.ATTENDANCE, Metric.ACTIVE_MONTHS})
     public ScheduleEventUpsertResponse createScheduleEvent(Long clubId, String userKey, UpsertScheduleEventRequest request) {
         requireScheduleFeature(clubId);
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
@@ -204,8 +209,9 @@ public class ClubScheduleService {
         return clubScheduleResponseAssembler.toEventUpsert(event);
     }
 
-    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "일정관리")
+    @RecordPersonalAchievements(value = {Metric.ATTENDANCE, Metric.ACTIVE_MONTHS})
     public ScheduleEventUpsertResponse updateScheduleEvent(
             Long clubId,
             Long eventId,
@@ -254,8 +260,9 @@ public class ClubScheduleService {
         return clubScheduleResponseAssembler.toEventUpsert(updated);
     }
 
-    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "일정관리")
+    @RecordPersonalAchievements(value = {Metric.ATTENDANCE, Metric.ACTIVE_MONTHS})
     public void deleteScheduleEvent(Long clubId, Long eventId, String userKey) {
         requireScheduleFeature(clubId);
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
@@ -288,8 +295,9 @@ public class ClubScheduleService {
         return clubScheduleResponseAssembler.isVoteOpen(vote);
     }
 
-    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "일정관리")
+    @RecordPersonalAchievements(value = {Metric.ATTENDANCE, Metric.ACTIVE_MONTHS})
     public ScheduleEventDetailResponse updateScheduleEventParticipation(
             Long clubId,
             Long eventId,
@@ -329,8 +337,9 @@ public class ClubScheduleService {
         return clubScheduleResponseAssembler.toEventDetail(access, event);
     }
 
-    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "투표관리")
+    @RecordPersonalAchievements(value = {Metric.CLOSED_VOTES})
     public ScheduleVoteUpsertResponse createScheduleVote(Long clubId, String userKey, UpsertScheduleVoteRequest request) {
         requirePollFeature(clubId);
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
@@ -362,8 +371,9 @@ public class ClubScheduleService {
         return clubScheduleResponseAssembler.toVoteUpsert(vote, draft.optionLabels().size());
     }
 
-    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "투표관리")
+    @RecordPersonalAchievements(value = {Metric.CLOSED_VOTES})
     public ScheduleVoteUpsertResponse updateScheduleVote(
             Long clubId,
             Long voteId,
@@ -417,8 +427,9 @@ public class ClubScheduleService {
         return clubScheduleResponseAssembler.toVoteUpsert(updated, draft.optionLabels().size());
     }
 
-    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "투표관리")
+    @RecordPersonalAchievements(value = {Metric.CLOSED_VOTES})
     public void deleteScheduleVote(Long clubId, Long voteId, String userKey) {
         requirePollFeature(clubId);
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
@@ -434,8 +445,9 @@ public class ClubScheduleService {
         clubScheduleVoteRepository.delete(current);
     }
 
-    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "투표관리")
+    @RecordPersonalAchievements(value = {Metric.CLOSED_VOTES})
     public ScheduleVoteDetailResponse closeScheduleVote(Long clubId, Long voteId, String userKey) {
         requirePollFeature(clubId);
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
@@ -469,8 +481,9 @@ public class ClubScheduleService {
         return clubScheduleResponseAssembler.toVoteDetail(access, closedVote);
     }
 
-    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "투표관리")
+    @RecordPersonalAchievements(value = {Metric.CLOSED_VOTES})
     public ScheduleVoteDetailResponse submitScheduleVoteSelection(
             Long clubId,
             Long voteId,

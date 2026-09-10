@@ -19,6 +19,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import semo.back.service.feature.profile.biz.RecordPersonalAchievements;
+import semo.back.service.feature.profile.biz.PersonalAchievementCatalog.Metric;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.*;
 import semo.back.service.database.pub.repository.*;
@@ -95,6 +98,7 @@ public class ClubMentoringService {
 
     @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     @RecordClubActivity(subject = "멘토링 프로그램")
+    @RecordPersonalAchievements(value = {Metric.MENTORS, Metric.MENTEES})
     public Program saveProgram(Long clubId, Long programId, String userKey, ProgramRequest body) {
         ClubAccess access = writeAccess(clubId, userKey); Access rights = rights(access); requireManage(rights);
         if (body == null) throw validation("프로그램 정보를 입력해주세요.");
@@ -110,6 +114,7 @@ public class ClubMentoringService {
 
     @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     @RecordClubActivity(subject = "멘토링 처리")
+    @RecordPersonalAchievements(value = {Metric.MENTORS, Metric.MENTEES})
     public Event command(Long clubId, Long programId, String userKey, EventRequest body, boolean admin) {
         ClubAccess access = writeAccess(clubId, userKey); Access rights = rights(access); if (admin) requireView(rights);
         if (body == null) throw validation("처리 내용을 입력해주세요.");

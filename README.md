@@ -505,18 +505,18 @@
 - `GET /api/semo/v1/profile/join-requests?page=0`: 검색 추천 제한과 분리한 본인 가입 대기 목록.
 - `PUT /api/semo/v1/profile`: 본인 개인 이름(1~100자)·한 줄 소개(255자 이내) 수정.
 
-계정 식별자는 `UserContext`에서 가져옵니다. 개인 피드는 20개 페이지이며 모든 원장은 `club_member.profile_id` 소유권을 확인합니다. 개인 응답은 HTTP 캐시를 허용하지 않습니다. 개인 기록 조회는 pub 읽기 트랜잭션이며 읽기 중 DB 변경은 없습니다. 트로피 전시/다음 목표와 가입 신청별 공개 선택에는 별도 설정 테이블을 사용합니다. 이전 모임의 본인 기록은 조회할 수 있지만 현재 접근 권한을 부여하지 않습니다. 원장 정정 시 도전 상태도 다시 계산합니다. 기준·UI 계약은 프론트의 `SEMO_MORE_FEATURE_GUIDE.md`에 있습니다.
+계정 식별자는 `UserContext`에서 가져옵니다. 개인 피드는 20개 페이지이며 모든 원장은 `club_member.profile_id` 소유권을 확인합니다. 개인 응답은 HTTP 캐시를 허용하지 않습니다. 활동/인정 피드는 읽기 트랜잭션입니다. 개인 개요와 전시·소개 조회는 누락 획득을 보완하므로 pub master의 쓰기 트랜잭션을 사용합니다. 트로피 전시/다음 목표와 가입 신청별 공개 선택에는 별도 설정 테이블을 사용합니다. 이전 모임의 본인 기록은 조회할 수 있지만 현재 접근 권한을 부여하지 않습니다. 원장 정정 시 미달성 진행률과 현재 통계만 갱신하며 획득한 보상은 영구 유지합니다. 기준·UI 계약은 프론트의 `SEMO_MORE_FEATURE_GUIDE.md`에 있습니다.
 
 
 ### 트로피 전시와 가입 심사 활동 소개
 
-개인 도전은 13개 분야·64개입니다. `PersonalAchievementCatalog`가 기존 24개를 포함한 달성 기준을 관리하고 `PersonalAchievementService`가 가입·출석·꾸준함·봉사·자격·업무·멘토링·당번·카풀·물품 반납·대회·투표·분실물 인계를 같은 계정 소유권 기준으로 집계합니다. 신규 분야는 `PersonalAchievementRecordRepository`의 고정 8개 집계 쿼리를 사용하며 기록 정정은 다음 조회에 반영합니다. 신규 DB 구조 변경은 없고, 상세 기준과 공개 범위는 프론트 `SEMO_MORE_FEATURE_GUIDE.md`를 따릅니다.
+개인 도전은 13개 분야·64개입니다. `PersonalAchievementCatalog`가 기존 24개를 포함한 달성 기준을 관리하고 `PersonalAchievementService`가 가입·출석·꾸준함·봉사·자격·업무·멘토링·당번·카풀·물품 반납·대회·투표·분실물 인계를 같은 계정 소유권 기준으로 집계합니다. 진행률은 계정별 그룹 집계 14개와 활성 모임 수 조회 1개를 사용합니다. `personal_achievement`의 불변 획득 기록은 모임 탈퇴·원장 취소·카탈로그 변경에도 유지하며, 상세 기준과 공개 범위는 프론트 `SEMO_MORE_FEATURE_GUIDE.md`를 따릅니다.
 
 `PersonalShowcaseService`는 GET/PUT `/profile/showcase`의 대표 성취 3개·다음 목표를 저장합니다. 가입 신청 POST의 선택 필드 `showcase`는 신청별 공개 선택을 같은 트랜잭션으로 저장하며 이전 신청의 공개 선택을 승계하지 않습니다. 운영자 GET `/clubs/{clubId}/admin/more/join-requests/{requestId}/showcase`는 같은 모임의 대기 신청만 허용하고 일반 회원·다른 모임·종료 신청을 차단합니다. 임의 계정 프로필 조회는 제공하지 않습니다.
 
-본인은 GET/PUT `/clubs/{clubId}/join-requests/me/showcase`에서 공개 내용을 확인·변경·철회합니다. 다른 모임 이름/ID·계정 식별자·활동 본문·증빙은 공유 응답에 없으며, 현재 달성한 선택 성취와 동의한 합계만 반환합니다. 모든 공개 응답은 `Cache-Control: no-store`입니다.
+본인은 GET/PUT `/clubs/{clubId}/join-requests/me/showcase`에서 공개 내용을 확인·변경·철회합니다. 다른 모임 이름/ID·계정 식별자·활동 본문·증빙은 공유 응답에 없으며, 선택한 보유 성취의 획득 당시 기준·기록일과 동의한 현재 합계만 반환합니다. 모든 공개 응답은 `Cache-Control: no-store`입니다.
 
-DB는 `personal_showcase`, `club_join_request_showcase`의 2개 설정 테이블입니다. 기존 DB에는 `src/main/resources/db/ddl/semo_personal_showcase_apply.sql`만 적용합니다. 기존 신청/계정은 기본 비공개이고 seed·백필은 없습니다. 기준과 모바일 UI 계약은 프론트 `SEMO_MORE_FEATURE_GUIDE.md`를 따릅니다.
+설정은 `personal_showcase`, `club_join_request_showcase`에, 획득은 `personal_achievement`에 저장합니다. 기존 DB에는 `src/main/resources/db/ddl/semo_personal_showcase_apply.sql`과 `semo_personal_achievements_apply.sql`을 적용합니다. 기본 비공개 선택은 유지합니다. 활동 쓰기와 획득은 같은 트랜잭션이며, 100계정씩 60초 간격의 재확인 작업이 시간 조건과 기존 데이터의 현재 달성 조건을 보완합니다. 최초 과거 달성일을 추정하지 않고 처음 확인한 날짜를 저장합니다. 기준과 모바일 UI 계약은 프론트 `SEMO_MORE_FEATURE_GUIDE.md`를 따릅니다.
 
 회귀 검사: `./gradlew :semo-back-service:test --tests '*PersonalSpaceServiceTest' --tests '*PersonalShowcaseServiceTest' --tests '*ClubJoinRequestServiceTest'`. H2 검증과 실제 MySQL 반영/실행 결과는 구분합니다.
 

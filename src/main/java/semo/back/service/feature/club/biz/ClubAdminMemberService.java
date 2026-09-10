@@ -2,8 +2,12 @@ package semo.back.service.feature.club.biz;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import semo.back.service.feature.profile.biz.RecordPersonalAchievements;
+import semo.back.service.feature.profile.biz.PersonalAchievementCatalog.Metric;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.common.util.ImageFileUrlResolver;
 import semo.back.service.database.pub.entity.ClubMember;
@@ -102,8 +106,9 @@ public class ClubAdminMemberService {
         return response;
     }
 
-    @Transactional(transactionManager = "pubTransactionManager")
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager")
     @RecordClubActivity(subject = "멤버관리")
+    @RecordPersonalAchievements(value = {Metric.JOINED_CLUBS}, scope = RecordPersonalAchievements.Scope.MEMBERSHIP)
     public ClubAdminMemberResponse updateMemberStatus(
             Long clubId,
             Long clubMemberId,
@@ -132,8 +137,9 @@ public class ClubAdminMemberService {
         return response;
     }
 
-    @Transactional(transactionManager = "pubTransactionManager")
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager")
     @RecordClubActivity(subject = "멤버관리")
+    @RecordPersonalAchievements(value = {Metric.JOINED_CLUBS}, scope = RecordPersonalAchievements.Scope.MEMBERSHIP)
     public ClubAdminMemberResponse approvePendingMember(Long clubId, Long clubMemberId, String userKey) {
         lockMemberChanges(clubId);
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireAdmin(clubId, userKey);

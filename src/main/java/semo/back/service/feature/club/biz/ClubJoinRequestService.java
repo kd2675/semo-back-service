@@ -2,8 +2,12 @@ package semo.back.service.feature.club.biz;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import semo.back.service.feature.profile.biz.RecordPersonalAchievements;
+import semo.back.service.feature.profile.biz.PersonalAchievementCatalog.Metric;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.common.util.ImageFileUrlResolver;
 import semo.back.service.database.pub.entity.Club;
@@ -180,7 +184,8 @@ public class ClubJoinRequestService {
                 toDiscoverSummary(club, tags, growth.memberCount(), request, false, false, growth, theme), membershipStatus);
     }
 
-    @Transactional(transactionManager = "pubTransactionManager")
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager")
+    @RecordPersonalAchievements(value = {Metric.JOINED_CLUBS}, scope = RecordPersonalAchievements.Scope.ACTOR)
     public ClubJoinActionResponse submitJoinRequest(Long clubId, String userKey, SubmitClubJoinRequestRequest request) {
         ProfileUser profileUser = requireProfileUser(userKey);
         Club club = requireJoinableClub(clubId);
@@ -256,8 +261,9 @@ public class ClubJoinRequestService {
         return buildJoinRequestInboxResponse(access);
     }
 
-    @Transactional(transactionManager = "pubTransactionManager")
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager")
     @RecordClubActivity(subject = "가입신청")
+    @RecordPersonalAchievements(value = {Metric.JOINED_CLUBS}, scope = RecordPersonalAchievements.Scope.JOIN_REQUEST)
     public ClubJoinActionResponse reviewJoinRequest(
             Long clubId,
             Long clubJoinRequestId,

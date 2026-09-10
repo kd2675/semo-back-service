@@ -22,7 +22,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 @Configuration
-@EnableTransactionManagement
+@EnableTransactionManagement(order = org.springframework.core.Ordered.LOWEST_PRECEDENCE - 100)
 @EnableJpaRepositories(
         basePackages = {"semo.back.service.database.pub.repository"},
         entityManagerFactoryRef = "pubEntityManagerFactory",

@@ -3,6 +3,7 @@ package semo.back.service.feature.profile.biz;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import semo.back.service.common.exception.SemoException;
@@ -17,6 +18,7 @@ public class PersonalSpaceService {
     private final PersonalRecordRepository records;
     private final PersonalAchievementService achievements;
 
+    @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     public Overview getOverview(String userKey) {
         var profile = profiles.getProfileSummary(userKey);
         var snapshot = achievements.calculate(profile.profileId());

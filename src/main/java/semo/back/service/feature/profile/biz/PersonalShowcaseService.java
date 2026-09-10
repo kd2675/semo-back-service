@@ -7,6 +7,7 @@ import java.util.Objects;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import semo.back.service.common.exception.SemoException;
@@ -25,7 +26,7 @@ import semo.back.service.feature.profile.vo.ShowcaseContracts.*;
 
 @Service
 @RequiredArgsConstructor
-@Transactional(transactionManager = "pubTransactionManager", readOnly = true)
+@Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
 public class PersonalShowcaseService {
     private final ProfileUserRepository profiles;
     private final PersonalShowcaseRepository settings;
@@ -43,7 +44,7 @@ public class PersonalShowcaseService {
         return new ShowcaseSettings(earnedIds(split(row.getFeaturedChallengeIds()), challenges), validGoal(row.getGoalChallengeId(), challenges));
     }
 
-    @Transactional(transactionManager = "pubTransactionManager")
+    @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     public ShowcaseSettings updateSettings(String userKey, UpdateShowcase body) {
         var profile = profiles.findForUpdateByUserKey(userKey)
                 .orElseThrow(() -> new SemoException.UnauthorizedException("프로필을 찾을 수 없습니다."));
@@ -60,7 +61,7 @@ public class PersonalShowcaseService {
     }
 
     /** Called inside the submission transaction. Re-submission never inherits previous consent. */
-    @Transactional(transactionManager = "pubTransactionManager")
+    @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     public void attachToSubmission(ClubJoinRequest request, ShareSelection selection) {
         saveSelection(request, selection == null ? new ShareSelection(List.of(), false) : selection);
     }
@@ -73,9 +74,11 @@ public class PersonalShowcaseService {
         return new MyApplicationShowcase(new ShareSelection(view.trophies().stream().map(SharedTrophy::id).toList(), view.summary() != null), view);
     }
 
-    @Transactional(transactionManager = "pubTransactionManager")
+    @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     public MyApplicationShowcase updateMyApplication(Long clubId, String userKey, ShareSelection selection) {
-        var profile = profile(userKey);
+        // Same order as join review and trophy capture: account, then request.
+        var profile = profiles.findForUpdateByUserKey(userKey)
+                .orElseThrow(() -> new SemoException.UnauthorizedException("프로필을 찾을 수 없습니다."));
         // Acquire the lock on the first read: a prior unlocked entity can retain stale PENDING state in JPA.
         var request = requests.findOwnForUpdate(clubId, profile.getProfileId()).orElseThrow(this::missingRequest);
         requirePending(request);
@@ -111,7 +114,7 @@ public class PersonalShowcaseService {
         var trophies = split(row.getSharedChallengeIds()).stream()
                 .map(id -> snapshot.challenges().stream().filter(c -> c.id().equals(id) && c.achieved()).findFirst().orElse(null))
                 .filter(Objects::nonNull)
-                .map(c -> new SharedTrophy(c.id(), c.title(), c.description(), c.rewardType(), c.category(), c.target(), c.unit(), c.tier(), c.evidenceLabel()))
+                .map(c -> new SharedTrophy(c.id(), c.title(), c.description(), c.rewardType(), c.category(), c.target(), c.unit(), c.tier(), c.evidenceLabel(), c.earnedAt()))
                 .toList();
         var s = snapshot.stats();
         var summary = row.isShareActivitySummary() ? new ActivitySummary(s.attendanceCount(), s.activeMonths(), s.volunteerMinutes(), s.recognitionCount(), s.completedTodos()) : null;
@@ -140,7 +143,7 @@ public class PersonalShowcaseService {
         if (ids == null || ids.size() > 3 || new HashSet<>(ids).size() != ids.size()
                 || ids.stream().anyMatch(id -> id == null || !id.matches("[a-z0-9-]{1,60}"))
                 || earnedIds(ids, challenges).size() != ids.size()) {
-            throw new SemoException.ValidationException("현재 달성한 트로피를 중복 없이 최대 3개 선택해주세요.");
+            throw new SemoException.ValidationException("보유한 트로피를 중복 없이 최대 3개 선택해주세요.");
         }
     }
 

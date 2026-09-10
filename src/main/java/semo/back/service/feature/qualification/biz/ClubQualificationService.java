@@ -20,6 +20,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import semo.back.service.feature.profile.biz.RecordPersonalAchievements;
+import semo.back.service.feature.profile.biz.PersonalAchievementCatalog.Metric;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.*;
 import semo.back.service.database.pub.repository.*;
@@ -99,6 +102,7 @@ public class ClubQualificationService {
 
     @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     @RecordClubActivity(subject = "활동 자격·수료")
+    @RecordPersonalAchievements(value = {Metric.RECOGNITIONS})
     public Type saveType(Long clubId, Long typeId, String userKey, TypeRequest body) {
         ClubAccess access = writeAccess(clubId, userKey); Access rights = rights(access); requireManage(rights); if (body == null) throw validation("인정 기준을 입력해주세요.");
         String title = text(body.title(), 120, true), description = text(body.description(), 2000, false), definition = text(body.criteriaText(), 4000, true); days(body.validityDays());
@@ -119,6 +123,7 @@ public class ClubQualificationService {
 
     @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     @RecordClubActivity(subject = "활동 자격·수료")
+    @RecordPersonalAchievements(value = {Metric.RECOGNITIONS})
     public Claim saveClaim(Long clubId, Long claimId, String userKey, ClaimRequest body, boolean admin) {
         ClubAccess access = writeAccess(clubId, userKey); Access rights = rights(access); if (admin) requireView(rights); if (body == null) throw validation("수료·활동 증빙을 입력해주세요.");
         QualificationClaim row = claimId == null ? null : claim(clubId, claimId); if (row != null) { visible(row, access, rights); requireOwn(row, access); }
@@ -146,6 +151,7 @@ public class ClubQualificationService {
 
     @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     @RecordClubActivity(subject = "활동 자격·수료")
+    @RecordPersonalAchievements(value = {Metric.RECOGNITIONS})
     public Event command(Long clubId, Long claimId, String userKey, EventRequest body, boolean admin) {
         ClubAccess access = writeAccess(clubId, userKey); Access rights = rights(access); if (admin) requireView(rights); QualificationClaim row = claim(clubId, claimId); visible(row, access, rights);
         if (body == null) throw validation("신청 처리 내용을 입력해주세요."); Action action = action(body.actionCode()); authorize(action, row, access, rights); target(action, body.sourceEventId()); nonnegative(body.expectedVersion());

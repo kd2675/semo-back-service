@@ -8,7 +8,11 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import semo.back.service.feature.profile.biz.RecordPersonalAchievements;
+import semo.back.service.feature.profile.biz.PersonalAchievementCatalog.Metric;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.*;
 import semo.back.service.database.pub.repository.*;
@@ -53,8 +57,9 @@ public class ClubEquipmentService {
                 loans.countPending(clubId, scope), loans.countOverdue(clubId, scope, LocalDateTime.now()));
     }
 
-    @Transactional(transactionManager = "pubTransactionManager")
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager")
     @RecordClubActivity(subject = "물품대여")
+    @RecordPersonalAchievements(value = {Metric.RETURNED_LOANS})
     public Item saveItem(Long clubId, Long itemId, String userKey, CatalogRequest request) {
         var access = requireAccess(clubId, userKey);
         requireManage(access);
@@ -86,8 +91,9 @@ public class ClubEquipmentService {
         return toLoan(loan, item, access.clubProfile(), access);
     }
 
-    @Transactional(transactionManager = "pubTransactionManager")
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager")
     @RecordClubActivity(subject = "물품대여")
+    @RecordPersonalAchievements(value = {Metric.RETURNED_LOANS})
     public Loan changeStatus(Long clubId, Long loanId, String userKey, StatusRequest request, boolean selfCancel) {
         var access = requireAccess(clubId, userKey);
         if (!selfCancel) requireManage(access);

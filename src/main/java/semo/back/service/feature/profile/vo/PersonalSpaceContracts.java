@@ -13,7 +13,8 @@ public final class PersonalSpaceContracts {
     public record Stats(long activeClubs, long joinedClubs, long attendanceCount, long volunteerMinutes, long recognitionCount,
                         long activeMonths, long completedTodos) { }
     public record Challenge(String id, String title, String description, String rewardType, String category,
-                            long current, long target, String unit, boolean achieved, int tier, String evidenceLabel) { }
+                            long current, long target, String unit, boolean achieved, int tier, String evidenceLabel,
+                            LocalDateTime earnedAt) { }
     public record Overview(ProfileSummaryResponse profile, Stats stats, List<Challenge> challenges) { }
     public record PendingJoin(Long id, Long clubId, String clubName, boolean available) { }
     public record Activity(Long id, String kind, String title, String description, String status, LocalDateTime occurredAt,

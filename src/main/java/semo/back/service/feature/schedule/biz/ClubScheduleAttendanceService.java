@@ -14,8 +14,12 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import semo.back.service.feature.profile.biz.RecordPersonalAchievements;
+import semo.back.service.feature.profile.biz.PersonalAchievementCatalog.Metric;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.ClubEventParticipant;
 import semo.back.service.database.pub.entity.ClubScheduleEvent;
@@ -113,8 +117,9 @@ public class ClubScheduleAttendanceService {
         return buildEventAttendanceResponse(access, event);
     }
 
-    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "일정출석")
+    @RecordPersonalAchievements(value = {Metric.ATTENDANCE, Metric.ACTIVE_MONTHS}, scope = RecordPersonalAchievements.Scope.CLUB_PROFILE, targetArgument = 2)
     public ScheduleEventAttendanceResponse updateEventAttendance(
             Long clubId,
             Long eventId,

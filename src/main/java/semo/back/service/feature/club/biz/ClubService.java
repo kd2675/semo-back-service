@@ -4,8 +4,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import semo.back.service.feature.profile.biz.RecordPersonalAchievements;
+import semo.back.service.feature.profile.biz.PersonalAchievementCatalog.Metric;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.common.util.ImageFileUrlResolver;
 import semo.back.service.common.util.ImageFinalizeClient;
@@ -95,7 +99,8 @@ public class ClubService {
     private final ClubGrowthCoreQueryService clubGrowthCoreQueryService;
 
     /** Create the club, owner and initial theme atomically; never follow creation with a separate theme request. */
-    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @RecordPersonalAchievements(value = {Metric.JOINED_CLUBS}, scope = RecordPersonalAchievements.Scope.ACTOR)
     public ClubCreateResponse createClub(String userKey, String userName, CreateClubRequest request) {
         validateRequest(request);
         String themeKey = request.themeKey() == null ? ClubThemeCatalog.DEFAULT_THEME : request.themeKey();

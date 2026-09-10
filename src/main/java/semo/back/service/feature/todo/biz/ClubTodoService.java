@@ -4,7 +4,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import semo.back.service.feature.profile.biz.RecordPersonalAchievements;
+import semo.back.service.feature.profile.biz.PersonalAchievementCatalog.Metric;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.ClubProfile;
 import semo.back.service.database.pub.entity.ClubScheduleEvent;
@@ -277,8 +281,9 @@ public class ClubTodoService {
         return clubTodoApplicationService.cancel(clubId, todoItemId, userKey);
     }
 
-    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "할 일")
+    @RecordPersonalAchievements(value = {Metric.COMPLETED_TODOS})
     public TodoActionResponse completeTodo(Long clubId, Long todoItemId, String userKey) {
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
         requireTodoFeature(clubId);
@@ -473,8 +478,9 @@ public class ClubTodoService {
         );
     }
 
-    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "할 일관리")
+    @RecordPersonalAchievements(value = {Metric.COMPLETED_TODOS})
     public TodoItemApplicationResponse reviewTodoApplication(
             Long clubId,
             Long todoItemId,
@@ -491,8 +497,9 @@ public class ClubTodoService {
         );
     }
 
-    @Transactional(transactionManager = "pubTransactionManager")
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager")
     @RecordClubActivity(subject = "할 일관리")
+    @RecordPersonalAchievements(value = {Metric.COMPLETED_TODOS})
     public TodoSummaryResponse createTodo(Long clubId, String userKey, CreateClubTodoRequest request) {
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
         requireTodoFeature(clubId);
@@ -606,8 +613,9 @@ public class ClubTodoService {
         );
     }
 
-    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "할 일관리")
+    @RecordPersonalAchievements(value = {Metric.COMPLETED_TODOS})
     public TodoSummaryResponse updateTodo(Long clubId, Long todoItemId, String userKey, UpdateClubTodoRequest request) {
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
         requireTodoFeature(clubId);
@@ -779,8 +787,9 @@ public class ClubTodoService {
         );
     }
 
-    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "할 일관리")
+    @RecordPersonalAchievements(value = {Metric.COMPLETED_TODOS})
     public TodoActionResponse updateTodoStatus(
             Long clubId,
             Long todoItemId,
@@ -848,8 +857,9 @@ public class ClubTodoService {
         return clubTodoViewSupport.toActionResponse(updated, profileById);
     }
 
-    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "할 일관리")
+    @RecordPersonalAchievements(value = {Metric.COMPLETED_TODOS})
     public void deleteTodo(Long clubId, Long todoItemId, String userKey) {
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
         requireTodoFeature(clubId);
