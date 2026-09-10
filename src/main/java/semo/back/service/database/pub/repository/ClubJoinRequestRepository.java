@@ -24,6 +24,10 @@ public interface ClubJoinRequestRepository extends JpaRepository<ClubJoinRequest
             """)
     Optional<ClubJoinRequest> findForUpdate(Long clubJoinRequestId, Long clubId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select request from ClubJoinRequest request where request.clubId = :clubId and request.profileId = :profileId")
+    Optional<ClubJoinRequest> findOwnForUpdate(Long clubId, Long profileId);
+
     List<ClubJoinRequest> findByClubIdAndRequestStatusOrderByCreateDateDescClubJoinRequestIdDesc(Long clubId, String requestStatus);
 
     List<ClubJoinRequest> findByProfileIdAndClubIdIn(Long profileId, Collection<Long> clubIds);

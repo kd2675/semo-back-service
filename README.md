@@ -485,3 +485,39 @@
 사물함 배정(`LOCKER_ALLOCATION`, `lockers`)은 `LOCKER_VIEW`/`LOCKER_MANAGE`로 조회·관리를 위임합니다. `semo_lockers_apply.sql`·`semo_lockers_seed.sql`은 4개 테이블·기능 1개·권한 2개를 추가하며 초기 비활성입니다. 대기 순서·회원당 한 건·사물함당 한 명의 점유와 갱신 공정성, 명시적 비움 확인을 모임 잠금 안에서 검증합니다. 현재 검증 상태는 `SEMO_MORE_EXPANSION_PLAN.md`를 따릅니다.
 
 활동 자격·수료(`ACTIVITY_QUALIFICATION`, `qualifications`)는 `QUALIFICATION_VIEW`/`QUALIFICATION_MANAGE`로 운영 조회·심사를 위임합니다. `semo_qualifications_apply.sql`·`semo_qualifications_seed.sql`은 5개 테이블·기능 1개·권한 2개를 추가하며 초기 비활성입니다. 불변 기준·증빙·승인 원장과 현재 인정의 대체·취소 관계를 모임 잠금 안에서 검증합니다. 본인 신청은 다른 담당자가 심사하며, 법정 자격 발급이나 서비스 권한 부여와 연동하지 않습니다. 현재 검증 상태는 프론트 `SEMO_MORE_EXPANSION_PLAN.md`를 따릅니다.
+
+### 가입 안내와 기본 정보 편집 (2026-09-09)
+
+- 인증된 사용자 GET `/api/semo/v1/clubs/{clubId}/join-preview`: 공개·활성 모임의 탐색용 정보와 요청자 본인의 가입 상태만 반환합니다. 비공개·비활성 모임은 404이며, 가입·취소는 기존 `/join-requests` 계약을 사용합니다.
+- 관리자 PATCH `/api/semo/v1/clubs/{clubId}/admin/settings`: 선택적 `name`(1~120자), `description`(최대 2000자)을 지원합니다. 생략 시 현재 값을 유지하고 빈 소개는 삭제합니다. 지역을 생략한 이름 변경으로 기존 활동 지역이 초기화되지 않습니다.
+- 준비 상태의 멤버 단계는 `/admin/members`의 모집 화면으로 연결합니다. 기존 테이블을 사용하며 이번 변경에 DDL은 없습니다.
+- 물품 대여 목록의 각 물품은 요청자 본인의 `hasActiveRequest`를 제공합니다. `REQUESTED`·`APPROVED`·`BORROWED`를 신청 내역 페이지와 별도로 조회하며, 물품 자체의 대여 가능 상태인 `available`과 구분합니다. 취소·반려·반납한 신청은 중복 신청 표시에서 제외합니다.
+
+
+### 계정의 시작 화면·개인 공간 API
+
+아래 경로는 모두 인증이 필요합니다. 게이트웨이의 `/api/semo/**` 인증 정책을 따르며 비로그인 모임 검색 예외는 없습니다.
+
+- `GET /api/semo/v1/discovery/clubs?query=&page=0`, `GET /api/semo/v1/discovery/clubs/{clubId}`: 공개·활성 모임의 최소 소개와 12개 단위 검색 페이지.
+- `GET /api/semo/v1/profile/space`: 본인 프로필과 실제 가입·확인 출석·승인 봉사시간·인정 기록에서 계산한 도전과제.
+- `GET /api/semo/v1/profile/activity?page=0`: 본인의 가입·출석·봉사/자격 인정과 활동 로그 통합 피드.
+- `GET /api/semo/v1/profile/recognitions?page=0`: 승인 당시 제목을 보존하는 본인 자격·수료 이력.
+- `GET /api/semo/v1/profile/join-requests?page=0`: 검색 추천 제한과 분리한 본인 가입 대기 목록.
+- `PUT /api/semo/v1/profile`: 본인 개인 이름(1~100자)·한 줄 소개(255자 이내) 수정.
+
+계정 식별자는 `UserContext`에서 가져옵니다. 개인 피드는 20개 페이지이며 모든 원장은 `club_member.profile_id` 소유권을 확인합니다. 개인 응답은 HTTP 캐시를 허용하지 않습니다. 개인 기록 조회는 pub 읽기 트랜잭션이며 읽기 중 DB 변경은 없습니다. 트로피 전시/다음 목표와 가입 신청별 공개 선택에는 별도 설정 테이블을 사용합니다. 이전 모임의 본인 기록은 조회할 수 있지만 현재 접근 권한을 부여하지 않습니다. 원장 정정 시 도전 상태도 다시 계산합니다. 기준·UI 계약은 프론트의 `SEMO_MORE_FEATURE_GUIDE.md`에 있습니다.
+
+
+### 트로피 전시와 가입 심사 활동 소개
+
+개인 도전은 13개 분야·64개입니다. `PersonalAchievementCatalog`가 기존 24개를 포함한 달성 기준을 관리하고 `PersonalAchievementService`가 가입·출석·꾸준함·봉사·자격·업무·멘토링·당번·카풀·물품 반납·대회·투표·분실물 인계를 같은 계정 소유권 기준으로 집계합니다. 신규 분야는 `PersonalAchievementRecordRepository`의 고정 8개 집계 쿼리를 사용하며 기록 정정은 다음 조회에 반영합니다. 신규 DB 구조 변경은 없고, 상세 기준과 공개 범위는 프론트 `SEMO_MORE_FEATURE_GUIDE.md`를 따릅니다.
+
+`PersonalShowcaseService`는 GET/PUT `/profile/showcase`의 대표 성취 3개·다음 목표를 저장합니다. 가입 신청 POST의 선택 필드 `showcase`는 신청별 공개 선택을 같은 트랜잭션으로 저장하며 이전 신청의 공개 선택을 승계하지 않습니다. 운영자 GET `/clubs/{clubId}/admin/more/join-requests/{requestId}/showcase`는 같은 모임의 대기 신청만 허용하고 일반 회원·다른 모임·종료 신청을 차단합니다. 임의 계정 프로필 조회는 제공하지 않습니다.
+
+본인은 GET/PUT `/clubs/{clubId}/join-requests/me/showcase`에서 공개 내용을 확인·변경·철회합니다. 다른 모임 이름/ID·계정 식별자·활동 본문·증빙은 공유 응답에 없으며, 현재 달성한 선택 성취와 동의한 합계만 반환합니다. 모든 공개 응답은 `Cache-Control: no-store`입니다.
+
+DB는 `personal_showcase`, `club_join_request_showcase`의 2개 설정 테이블입니다. 기존 DB에는 `src/main/resources/db/ddl/semo_personal_showcase_apply.sql`만 적용합니다. 기존 신청/계정은 기본 비공개이고 seed·백필은 없습니다. 기준과 모바일 UI 계약은 프론트 `SEMO_MORE_FEATURE_GUIDE.md`를 따릅니다.
+
+회귀 검사: `./gradlew :semo-back-service:test --tests '*PersonalSpaceServiceTest' --tests '*PersonalShowcaseServiceTest' --tests '*ClubJoinRequestServiceTest'`. H2 검증과 실제 MySQL 반영/실행 결과는 구분합니다.
+
+2026-09-10 개발 연결 `kimd0.iptime.org:23306 / SEMO`에 위 2개 설정 테이블을 추가했습니다(121→123개). 2개 외래 키, 빈 기본 상태, 해당 생성문의 재실행, 새로운 집계 SQL 2개의 실제 MySQL 실행을 확인했습니다. 백업·실행 범위는 저장소 밖 `/Users/harry/Documents/Codex/2026-09-10/semo-trophies/db-verification.json`에 있습니다. 애플리케이션 재시작·배포는 별도입니다.

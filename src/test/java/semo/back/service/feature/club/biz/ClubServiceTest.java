@@ -25,6 +25,9 @@ import semo.back.service.feature.club.vo.UpdateClubSettingsRequest;
 import semo.back.service.feature.club.vo.UpdateClubProfileRequest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import semo.back.service.common.exception.SemoException;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -301,4 +304,34 @@ class ClubServiceTest {
         assertThat(response.regionLabel()).isEqualTo("부산광역시 해운대구");
         assertThat(clubRepository.findById(created.clubId()).orElseThrow().getRegionLabel()).isEqualTo("부산광역시 해운대구");
     }
+    @Test
+    void updateClubSettings_nameAndIntroduction_persistsWithoutResettingRegion() {
+        var created = clubService.createClub("settings-owner", "Owner", new CreateClubRequest(
+                "원래 이름", "원래 소개", "OTHER", "PUBLIC", "APPROVAL", "OFFLINE", "부산광역시", "해운대구", null));
+        clubService.updateClubSettings(created.clubId(), "settings-owner", new UpdateClubSettingsRequest(
+                null, null, null, null, null, null, null, null, "  새 이름  ", "새 소개"));
+        var saved = clubRepository.findById(created.clubId()).orElseThrow();
+        assertThat(java.util.List.of(saved.getName(), saved.getDescription(), saved.getSummary(), saved.getRegionLabel()))
+                .containsExactly("새 이름", "새 소개", "새 소개", "부산광역시 해운대구");
+    }
+
+    @Test
+    void updateClubSettings_blankName_rejectsWrite() {
+        var created = clubService.createClub("settings-owner", "Owner", new CreateClubRequest(
+                "원래 이름", null, "OTHER", "PUBLIC", "OPEN", null));
+        assertThatThrownBy(() -> clubService.updateClubSettings(created.clubId(), "settings-owner", new UpdateClubSettingsRequest(
+                null, null, null, null, null, null, null, null, "   ", null)))
+                .isInstanceOf(SemoException.ValidationException.class);
+    }
+
+    @Test
+    void updateClubSettings_emptyIntroduction_clearsDescriptionAndSummary() {
+        var created = clubService.createClub("settings-owner", "Owner", new CreateClubRequest(
+                "원래 이름", "지울 소개", "OTHER", "PUBLIC", "OPEN", null));
+        clubService.updateClubSettings(created.clubId(), "settings-owner", new UpdateClubSettingsRequest(
+                null, null, null, null, null, null, null, null, null, ""));
+        var saved = clubRepository.findById(created.clubId()).orElseThrow();
+        assertThat(java.util.Arrays.asList(saved.getDescription(), saved.getSummary())).containsExactly(null, null);
+    }
+
 }

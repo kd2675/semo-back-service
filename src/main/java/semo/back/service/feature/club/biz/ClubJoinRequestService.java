@@ -28,6 +28,7 @@ import semo.back.service.feature.club.biz.support.ClubProfileProvisioner;
 import semo.back.service.feature.club.biz.support.ClubClassificationSupport;
 import semo.back.service.feature.clubfeature.biz.ClubFeatureService;
 import semo.back.service.feature.club.vo.ClubDiscoverResponse;
+import semo.back.service.feature.club.vo.ClubJoinPreviewResponse;
 import semo.back.service.feature.club.vo.ClubDiscoverSummaryResponse;
 import semo.back.service.feature.club.vo.ClubJoinActionResponse;
 import semo.back.service.feature.club.vo.ClubJoinRequestInboxItemResponse;
@@ -37,6 +38,7 @@ import semo.back.service.feature.club.vo.SubmitClubJoinRequestRequest;
 import semo.back.service.feature.growth.biz.ClubGrowthCoreQueryService;
 import semo.back.service.feature.growth.vo.ClubGrowthCoreResponse;
 import semo.back.service.feature.notification.biz.ClubNotificationPublisher;
+import semo.back.service.feature.profile.biz.PersonalShowcaseService;
 import semo.back.service.feature.notification.biz.ClubNotificationPublisher.NotificationCommand;
 
 import java.time.LocalDate;
@@ -82,6 +84,7 @@ public class ClubJoinRequestService {
     private final ClubFeatureService clubFeatureService;
     private final ClubNotificationPublisher clubNotificationPublisher;
     private final ClubGrowthCoreQueryService clubGrowthCoreQueryService;
+    private final PersonalShowcaseService personalShowcaseService;
 
     public ClubDiscoverResponse getDiscoverClubs(String userKey, String query) {
         ProfileUser profileUser = requireProfileUser(userKey);
@@ -159,6 +162,24 @@ public class ClubJoinRequestService {
         );
     }
 
+    public ClubJoinPreviewResponse getJoinPreview(Long clubId, String userKey) {
+        ProfileUser profile = requireProfileUser(userKey);
+        Club club = clubRepository.findById(clubId)
+                .filter(Club::isActive)
+                .filter(candidate -> VISIBILITY_PUBLIC.equals(candidate.getVisibilityStatus()))
+                .orElseThrow(() -> new SemoException.ResourceNotFoundException("공개 모임", "clubId", clubId));
+        ClubGrowthCoreResponse growth = clubGrowthCoreQueryService.getByClubIds(List.of(clubId)).get(clubId);
+        List<String> tags = toActivityTagsByClubId(clubActivityTagRepository.findByClubIdIn(List.of(clubId)))
+                .getOrDefault(clubId, List.of());
+        ClubJoinRequest request = clubJoinRequestRepository.findByClubIdAndProfileId(clubId, profile.getProfileId()).orElse(null);
+        String theme = clubAppearanceRepository.findById(clubId).map(ClubAppearance::getThemeKey)
+                .orElse(ClubThemeCatalog.DEFAULT_THEME);
+        String membershipStatus = clubMemberRepository.findByClubIdAndProfileId(clubId, profile.getProfileId())
+                .map(ClubMember::getMembershipStatus).orElse(null);
+        return new ClubJoinPreviewResponse(
+                toDiscoverSummary(club, tags, growth.memberCount(), request, false, false, growth, theme), membershipStatus);
+    }
+
     @Transactional(transactionManager = "pubTransactionManager")
     public ClubJoinActionResponse submitJoinRequest(Long clubId, String userKey, SubmitClubJoinRequestRequest request) {
         ProfileUser profileUser = requireProfileUser(userKey);
@@ -200,6 +221,7 @@ public class ClubJoinRequestService {
             joinRequest = existingRequest;
         }
 
+        personalShowcaseService.attachToSubmission(joinRequest, request == null ? null : request.showcase());
         return new ClubJoinActionResponse(
                 club.getClubId(),
                 club.getName(),

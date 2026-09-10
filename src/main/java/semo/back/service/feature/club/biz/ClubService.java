@@ -230,6 +230,15 @@ public class ClubService {
     public MyClubSummaryResponse updateClubSettings(Long clubId, String userKey, UpdateClubSettingsRequest request) {
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireAdmin(clubId, userKey);
         Club current = access.club();
+        if (request != null && request.name() != null
+                && (!StringUtils.hasText(request.name()) || request.name().length() > 120)) {
+            throw new SemoException.ValidationException("모임 이름은 1~120자여야 합니다.");
+        }
+        if (request != null && request.description() != null && request.description().length() > 2000) {
+            throw new SemoException.ValidationException("모임 소개는 2000자 이하여야 합니다.");
+        }
+        boolean updatesRegion = request != null && (request.regionScope() != null || request.regionDepth1Code() != null
+                || request.regionDepth2Code() != null || request.regionDepth1Name() != null || request.regionDepth2Name() != null);
         List<String> currentActivityTags = toTagKeys(clubActivityTagRepository.findByClubId(clubId));
         ClubClassificationSupport.ResolvedClubClassification resolvedClassification = clubClassificationSupport.resolveForWrite(
                 request == null || request.activityCategory() == null ? current.getActivityCategory() : request.activityCategory(),
@@ -238,11 +247,11 @@ public class ClubService {
                 current.getCategoryKey()
         );
         ClubRegionCatalog.ResolvedClubRegion resolvedRegion = clubRegionCatalog.resolve(
-                request == null ? null : request.regionScope(),
-                request == null ? null : request.regionDepth1Code(),
-                request == null ? null : request.regionDepth2Code(),
-                request == null ? null : request.regionDepth1Name(),
-                request == null ? null : request.regionDepth2Name()
+                updatesRegion ? request.regionScope() : current.getRegionScope(),
+                updatesRegion ? request.regionDepth1Code() : current.getRegionDepth1Code(),
+                updatesRegion ? request.regionDepth2Code() : current.getRegionDepth2Code(),
+                updatesRegion ? request.regionDepth1Name() : current.getRegionDepth1Name(),
+                updatesRegion ? request.regionDepth2Name() : current.getRegionDepth2Name()
         );
 
         ClubActivityContextHolder.setDetails(
@@ -252,9 +261,9 @@ public class ClubService {
 
         clubRepository.save(Club.builder()
                 .clubId(current.getClubId())
-                .name(current.getName())
-                .summary(current.getSummary())
-                .description(current.getDescription())
+                .name(request == null || request.name() == null ? current.getName() : request.name().trim())
+                .summary(request == null || request.description() == null ? current.getSummary() : toSummary(request.description()))
+                .description(request == null || request.description() == null ? current.getDescription() : trimToNull(request.description()))
                 .categoryKey(resolvedClassification.legacyCategoryKey())
                 .activityCategory(resolvedClassification.activityCategory())
                 .affiliationType(resolvedClassification.affiliationType())

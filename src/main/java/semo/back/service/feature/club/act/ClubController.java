@@ -17,6 +17,7 @@ import semo.back.service.common.exception.SemoException;
 import semo.back.service.feature.club.biz.ClubJoinRequestService;
 import semo.back.service.feature.club.biz.ClubService;
 import semo.back.service.feature.club.vo.ClubDiscoverResponse;
+import semo.back.service.feature.club.vo.ClubJoinPreviewResponse;
 import semo.back.service.feature.club.vo.ClubCreateResponse;
 import semo.back.service.feature.club.vo.ClubBoardResponse;
 import semo.back.service.feature.club.vo.ClubProfileResponse;
@@ -66,6 +67,11 @@ public class ClubController {
                 clubJoinRequestService.getDiscoverClubs(requireUserKey(userContext), query),
                 "클럽 탐색 조회 성공"
         );
+    }
+
+    @GetMapping("/{clubId}/join-preview")
+    public ResponseDataDTO<ClubJoinPreviewResponse> getJoinPreview(@PathVariable Long clubId, UserContext userContext) {
+        return ResponseDataDTO.of(clubJoinRequestService.getJoinPreview(clubId, requireUserKey(userContext)), "가입 안내 조회 성공");
     }
 
     @GetMapping("/{clubId}")

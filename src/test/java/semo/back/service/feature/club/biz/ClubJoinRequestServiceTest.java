@@ -45,6 +45,47 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ClubJoinRequestServiceTest {
 
     @Autowired
+    private PublicClubDiscoveryService publicDiscovery;
+
+    @Test
+    void publicDiscovery_search_returnsOnlyPublicClubs() {
+        clubService.createClub("public-owner", "Owner", new CreateClubRequest("검색 공개", "독서 모임", "OTHER", "PUBLIC", "OPEN", null));
+        clubService.createClub("private-owner", "Owner", new CreateClubRequest("검색 비공개", "숨긴 모임", "OTHER", "PRIVATE", "APPROVAL", null));
+        assertThat(publicDiscovery.search("검색", 0).clubs()).extracting(item -> item.name()).containsExactly("검색 공개");
+    }
+
+    @Test
+    void publicDiscovery_privateDetail_returnsNotFound() {
+        Long id = clubService.createClub("private-owner", "Owner", new CreateClubRequest("비공개", null, "OTHER", "PRIVATE", "APPROVAL", null)).clubId();
+        assertThatThrownBy(() -> publicDiscovery.get(id)).isInstanceOf(SemoException.ResourceNotFoundException.class);
+    }
+
+    @Test
+    void publicDiscovery_secondPage_keepsTotalAndDoesNotRepeatFirstPage() {
+        for (int i = 0; i < 13; i++) clubService.createClub("page-owner", "Owner", new CreateClubRequest("검색 " + i, null, "OTHER", "PUBLIC", "OPEN", null));
+        var first = publicDiscovery.search("검색", 0);
+        var second = publicDiscovery.search("검색", 1);
+        assertThat(java.util.List.of(first.clubs().size(), first.hasNext(), second.clubs().size(), second.hasNext(), second.totalCount(), first.clubs().containsAll(second.clubs())))
+                .containsExactly(12, true, 1, false, 13L, false);
+    }
+
+    @Test
+    void publicDiscovery_invalidPage_isRejected() {
+        assertThatThrownBy(() -> publicDiscovery.search("", -1)).isInstanceOf(SemoException.ValidationException.class);
+    }
+
+    @Test
+    void publicDiscovery_longSearch_isRejected() {
+        assertThatThrownBy(() -> publicDiscovery.search("a".repeat(101), 0)).isInstanceOf(SemoException.ValidationException.class);
+    }
+
+    @Test
+    void publicDiscovery_summary_doesNotExposeMemberOrApplicationFields() {
+        assertThat(java.util.Arrays.stream(semo.back.service.feature.club.vo.PublicClubSummaryResponse.class.getRecordComponents()).map(java.lang.reflect.RecordComponent::getName))
+                .containsExactly("clubId", "name", "description", "activityCategory", "activityTags", "regionLabel", "membershipPolicy", "activeMemberCount");
+    }
+
+    @Autowired
     private ClubJoinRequestService clubJoinRequestService;
 
     @Autowired
@@ -97,6 +138,39 @@ class ClubJoinRequestServiceTest {
     @AfterEach
     void tearDown() {
         cleanup();
+    }
+
+    @Test
+    void getJoinPreview_publicClub_showsCurrentRequestWithoutJoining() {
+        Long clubId = clubService.createClub("preview-owner", "Owner",
+                new CreateClubRequest("공개 가입 모임", null, "OTHER", "PUBLIC", "APPROVAL", null)).clubId();
+        createProfileUser("preview-applicant", "신청자");
+        clubJoinRequestService.submitJoinRequest(clubId, "preview-applicant", new SubmitClubJoinRequestRequest("반갑습니다"));
+        var preview = clubJoinRequestService.getJoinPreview(clubId, "preview-applicant");
+        assertThat(java.util.Arrays.asList(preview.club().name(), preview.club().joinStatus(), preview.membershipStatus()))
+                .containsExactly("공개 가입 모임", "PENDING", null);
+    }
+
+    @Test
+    void getJoinPreview_existingMember_returnsOwnMembership() {
+        Long clubId = clubService.createClub("preview-owner", "Owner",
+                new CreateClubRequest("가입한 모임", null, "OTHER", "PUBLIC", "OPEN", null)).clubId();
+        assertThat(clubJoinRequestService.getJoinPreview(clubId, "preview-owner").membershipStatus()).isEqualTo("ACTIVE");
+    }
+
+    @Test
+    void getJoinPreview_privateClub_doesNotExposeDiscoveryData() {
+        Long clubId = clubService.createClub("preview-owner", "Owner",
+                new CreateClubRequest("비공개 모임", null, "OTHER", "PRIVATE", "OPEN", null)).clubId();
+        createProfileUser("preview-outsider", "외부 사용자");
+        assertThatThrownBy(() -> clubJoinRequestService.getJoinPreview(clubId, "preview-outsider"))
+                .isInstanceOf(SemoException.ResourceNotFoundException.class);
+    }
+
+    @Test
+    void getJoinPreview_missingProfile_rejectsUnknownIdentity() {
+        assertThatThrownBy(() -> clubJoinRequestService.getJoinPreview(1L, "unknown-preview-user"))
+                .isInstanceOf(SemoException.ResourceNotFoundException.class);
     }
 
     @Test

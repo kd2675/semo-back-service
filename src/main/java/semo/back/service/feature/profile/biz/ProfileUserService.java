@@ -9,6 +9,7 @@ import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.ProfileUser;
 import semo.back.service.database.pub.repository.ProfileUserRepository;
 import semo.back.service.feature.profile.vo.ProfileSummaryResponse;
+import semo.back.service.feature.profile.vo.PersonalSpaceContracts.UpdateProfile;
 
 @Service
 @RequiredArgsConstructor
@@ -47,6 +48,19 @@ public class ProfileUserService {
         return profileUserRepository.findByUserKey(userKey)
                 .map(ProfileUser::getProfileId)
                 .orElseThrow(() -> new SemoException.ResourceNotFoundException("ProfileUser", "userKey", userKey));
+    }
+
+    @Transactional(transactionManager = "pubTransactionManager")
+    public ProfileSummaryResponse updateProfile(String userKey, UpdateProfile body) {
+        if (body == null || !StringUtils.hasText(body.displayName()) || body.displayName().length() > 100
+                || (body.tagline() != null && body.tagline().length() > 255)) {
+            throw new SemoException.ValidationException("이름은 1~100자, 한 줄 소개는 255자까지 입력해주세요.");
+        }
+        ProfileUser profile = profileUserRepository.findForUpdateByUserKey(userKey)
+                .orElseThrow(() -> new SemoException.ResourceNotFoundException("ProfileUser", "userKey", userKey));
+        profile.setDisplayName(body.displayName().trim());
+        profile.setTagline(StringUtils.hasText(body.tagline()) ? body.tagline().trim() : null);
+        return toSummary(profile);
     }
 
     @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.MANDATORY)
