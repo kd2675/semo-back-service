@@ -20,6 +20,6 @@ public final class ShowcaseContracts {
     public record ActivitySummary(long attendanceCount, long activeMonths, long volunteerMinutes,
                                   long recognitionCount, long completedTodos) { }
     public record ApplicantShowcase(String displayName, String tagline, boolean shared, List<SharedTrophy> trophies,
-                                    ActivitySummary summary, LocalDateTime sharedAt) { }
+                                    ActivitySummary summary, LocalDateTime sharedAt, List<ProfileBadgeContracts.Badge> profileBadges) { }
     public record MyApplicationShowcase(ShareSelection selection, ApplicantShowcase preview) { }
 }

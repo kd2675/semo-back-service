@@ -35,6 +35,7 @@ public class PersonalShowcaseService {
     private final PersonalAchievementService achievements;
     private final ClubAccessResolver accessResolver;
     private final ClubFeatureService features;
+    private final PersonalProfileBadgeService profileBadges;
 
     public ShowcaseSettings getSettings(String userKey) {
         var profile = profile(userKey);
@@ -108,7 +109,7 @@ public class PersonalShowcaseService {
 
     private ApplicantShowcase build(ProfileUser profile, ClubJoinRequestShowcase row) {
         if (row == null || (split(row.getSharedChallengeIds()).isEmpty() && !row.isShareActivitySummary())) {
-            return new ApplicantShowcase(profile.getDisplayName(), profile.getTagline(), false, List.of(), null, null);
+            return new ApplicantShowcase(profile.getDisplayName(), profile.getTagline(), false, List.of(), null, null, profileBadges.forProfile(profile.getProfileId()));
         }
         var ids = split(row.getSharedChallengeIds());
         var owned = ids.isEmpty() ? List.<Challenge>of() : achievements.ownedChallenges(profile.getProfileId());
@@ -118,7 +119,7 @@ public class PersonalShowcaseService {
                 .map(c -> new SharedTrophy(c.id(), c.title(), c.description(), c.rewardType(), c.category(), c.target(), c.unit(), c.tier(), c.evidenceLabel(), c.earnedAt()))
                 .toList();
         var summary = row.isShareActivitySummary() ? achievements.activitySummary(profile.getProfileId()) : null;
-        return new ApplicantShowcase(profile.getDisplayName(), profile.getTagline(), true, trophies, summary, row.getUpdateDate());
+        return new ApplicantShowcase(profile.getDisplayName(), profile.getTagline(), true, trophies, summary, row.getUpdateDate(), profileBadges.forProfile(profile.getProfileId()));
     }
 
     private ProfileUser profile(String userKey) {

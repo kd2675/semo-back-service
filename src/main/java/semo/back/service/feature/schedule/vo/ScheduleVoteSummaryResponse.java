@@ -5,6 +5,7 @@ import java.util.List;
 public record ScheduleVoteSummaryResponse(
         Long voteId,
         String title,
+        Long authorClubProfileId,
         String authorDisplayName,
         String authorAvatarImageUrl,
         String authorAvatarThumbnailUrl,

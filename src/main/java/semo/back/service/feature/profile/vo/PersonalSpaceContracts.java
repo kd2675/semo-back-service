@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
 
 public final class PersonalSpaceContracts {
@@ -22,5 +23,6 @@ public final class PersonalSpaceContracts {
     public record Recognition(Long id, String title, String memberName, String status, LocalDateTime recognizedAt,
                               LocalDate validUntil, Long clubId, String clubName) { }
     public record RecordPage<T>(List<T> items, int page, long totalCount, boolean hasNext) { }
+    public record BadgeAcknowledgement(@NotEmpty @Size(max = 20) List<@NotBlank @Size(max = 60) String> badgeIds) { }
     public record UpdateProfile(@NotBlank @Size(max = 100) String displayName, @Size(max = 255) String tagline) { }
 }

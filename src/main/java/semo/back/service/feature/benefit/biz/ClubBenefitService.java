@@ -191,7 +191,7 @@ public class ClubBenefitService {
             if (mine || rights.manage()) actions.add("CANCEL_ISSUANCE");
         }
         if ("REDEEMED".equals(row.getStatusCode()) && rights.manage() && redemptionId != null) actions.add("REVERSE_REDEMPTION");
-        return new Issuance(row.getBenefitIssuanceId(), row.getMemberName(), mine, memberActive, row.getNote(), row.getStatusCode(), "REDEEMED".equals(row.getStatusCode()) ? redemptionId : null, time(row.getCreatedAt()), time(row.getUpdatedAt()), actions);
+        return new Issuance(row.getBenefitIssuanceId(), row.getClubProfileId(), row.getMemberName(), mine, memberActive, row.getNote(), row.getStatusCode(), "REDEEMED".equals(row.getStatusCode()) ? redemptionId : null, time(row.getCreatedAt()), time(row.getUpdatedAt()), actions);
     }
     private Event toEvent(BenefitEvent row, ClubAccess access, boolean all) {
         boolean reveal = all || id(access).equals(row.getBeneficiaryClubProfileId());

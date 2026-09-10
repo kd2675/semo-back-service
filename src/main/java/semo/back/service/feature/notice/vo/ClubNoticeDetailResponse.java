@@ -10,6 +10,7 @@ public record ClubNoticeDetailResponse(
         String fileName,
         String imageUrl,
         String thumbnailUrl,
+        Long authorClubProfileId,
         String authorDisplayName,
         String authorRoleCode,
         String publishedAtLabel,

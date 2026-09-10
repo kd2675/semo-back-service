@@ -231,7 +231,7 @@ public class ClubMentoringService {
         boolean mine = id(access).equals(row.getClubProfileId()), memberActive = active.contains(row.getClubProfileId()), enrolled = "ENROLLED".equals(row.getStatusCode()), open = "OPEN".equals(program.getStatusCode());
         List<String> actions = open && enrolled && live == 0 && (mine || rights.manage()) ? List.of("WITHDRAW") : List.of();
         long available = open && enrolled && memberActive ? Math.max(0, ("MENTOR".equals(row.getRoleCode()) ? program.getMentorCapacity() : 1) - live) : 0;
-        return new Enrollment(row.getMentoringEnrollmentId(), row.getMemberName(), row.getRoleCode(), row.getNote(), row.getStatusCode(), mine, memberActive, live, available, time(row.getCreatedAt()), time(row.getUpdatedAt()), actions);
+        return new Enrollment(row.getMentoringEnrollmentId(), row.getClubProfileId(), row.getMemberName(), row.getRoleCode(), row.getNote(), row.getStatusCode(), mine, memberActive, live, available, time(row.getCreatedAt()), time(row.getUpdatedAt()), actions);
     }
     private Match toMatch(MentoringMatch row, ClubAccess access, Access rights, Set<Long> active, LocalDate today) {
         boolean mentor = id(access).equals(row.getMentorClubProfileId()), mentee = id(access).equals(row.getMenteeClubProfileId()), mine = mentor || mentee; List<String> actions = new ArrayList<>();
@@ -243,7 +243,7 @@ public class ClubMentoringService {
             if (rights.manage()) { actions.add("CANCEL_MATCH"); if (today.isAfter(row.getResponseDueDate())) actions.add("EXPIRE_MATCH"); }
         }
         if ("ACTIVE".equals(row.getStatusCode()) && (mine || rights.manage())) actions.add("END_MATCH");
-        return new Match(row.getMentoringMatchId(), row.getMentorEnrollmentId(), row.getMenteeEnrollmentId(), row.getMentorName(), row.getMenteeName(), row.getNote(), row.getStatusCode(), row.isMentorAccepted(), row.isMenteeAccepted(), row.getResponseDueDate(), mine, mentor ? "MENTOR" : mentee ? "MENTEE" : null, time(row.getCreatedAt()), time(row.getUpdatedAt()), actions);
+        return new Match(row.getMentoringMatchId(), row.getMentorEnrollmentId(), row.getMenteeEnrollmentId(), row.getMentorClubProfileId(), row.getMenteeClubProfileId(), row.getMentorName(), row.getMenteeName(), row.getNote(), row.getStatusCode(), row.isMentorAccepted(), row.isMenteeAccepted(), row.getResponseDueDate(), mine, mentor ? "MENTOR" : mentee ? "MENTEE" : null, time(row.getCreatedAt()), time(row.getUpdatedAt()), actions);
     }
     private Event toEvent(MentoringEvent row, ClubAccess access, boolean all) {
         Long me = id(access); boolean reveal = all || me.equals(row.getEnrollmentClubProfileId()) || me.equals(row.getMentorClubProfileId()) || me.equals(row.getMenteeClubProfileId());

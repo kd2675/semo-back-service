@@ -95,6 +95,7 @@ public class ClubPollService {
                     return new ClubPollSummaryResponse(
                             vote.getVoteId(),
                             vote.getTitle(),
+                            vote.getAuthorClubProfileId(),
                             resolveAuthorDisplayName(authorProfileById.get(vote.getAuthorClubProfileId())),
                             resolveAuthorAvatarImageUrl(authorProfileById.get(vote.getAuthorClubProfileId())),
                             resolveAuthorAvatarThumbnailUrl(authorProfileById.get(vote.getAuthorClubProfileId())),

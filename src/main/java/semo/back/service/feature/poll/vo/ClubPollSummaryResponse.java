@@ -7,6 +7,7 @@ import java.util.List;
 public record ClubPollSummaryResponse(
         Long voteId,
         String title,
+        Long authorClubProfileId,
         String authorDisplayName,
         String authorAvatarImageUrl,
         String authorAvatarThumbnailUrl,

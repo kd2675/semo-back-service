@@ -119,6 +119,7 @@ public class ClubTournamentViewAssembler {
                 tournament.getDetailText(),
                 tournament.getApprovalStatus(),
                 clubTournamentStatusPolicy.resolveStatus(tournament),
+                tournament.getAuthorClubProfileId(),
                 clubTournamentSupport.resolveDisplayName(profileById.get(tournament.getAuthorClubProfileId())),
                 clubTournamentSupport.resolveAvatarImageUrl(profileById.get(tournament.getAuthorClubProfileId())),
                 clubTournamentSupport.resolveAvatarThumbnailUrl(profileById.get(tournament.getAuthorClubProfileId())),
@@ -239,6 +240,7 @@ public class ClubTournamentViewAssembler {
                             tournament.getSummaryText(),
                             tournament.getApprovalStatus(),
                             clubTournamentStatusPolicy.resolveStatus(tournament),
+                            tournament.getAuthorClubProfileId(),
                             clubTournamentSupport.resolveDisplayName(
                                     profileById.get(tournament.getAuthorClubProfileId())
                             ),

@@ -18,6 +18,7 @@ import semo.back.service.common.exception.SemoException;
 import semo.back.service.feature.profile.biz.ProfileUserService;
 import semo.back.service.feature.profile.biz.PersonalSpaceService;
 import semo.back.service.feature.profile.biz.PersonalShowcaseService;
+import semo.back.service.feature.profile.biz.PersonalBadgeReceiptService;
 import semo.back.service.feature.profile.vo.ShowcaseContracts.*;
 import semo.back.service.feature.profile.vo.PersonalSpaceContracts.*;
 import semo.back.service.feature.profile.vo.ProfileSummaryResponse;
@@ -31,6 +32,17 @@ public class ProfileController {
     private final ProfileUserService profileUserService;
     private final PersonalSpaceService personalSpace;
     private final PersonalShowcaseService showcase;
+    private final PersonalBadgeReceiptService badgeReceipts;
+
+    @GetMapping("/badges/unseen")
+    public ResponseDataDTO<RecordPage<Challenge>> getUnseenBadges(UserContext context) {
+        return ResponseDataDTO.of(badgeReceipts.unseen(requireUserKey(context)), "새 트로피 조회 성공");
+    }
+
+    @PutMapping("/badges/seen")
+    public ResponseDataDTO<RecordPage<Challenge>> acknowledgeBadges(UserContext context, @Valid @RequestBody BadgeAcknowledgement body) {
+        return ResponseDataDTO.of(badgeReceipts.acknowledge(requireUserKey(context), body), "트로피 확인 성공");
+    }
 
     @GetMapping("/showcase")
     public ResponseDataDTO<ShowcaseSettings> getShowcase(UserContext context) {

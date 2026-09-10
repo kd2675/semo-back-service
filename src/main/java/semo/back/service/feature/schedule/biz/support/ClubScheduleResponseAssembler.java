@@ -112,6 +112,7 @@ public class ClubScheduleResponseAssembler {
                     return new ScheduleVoteSummaryResponse(
                             vote.getVoteId(),
                             vote.getTitle(),
+                            vote.getAuthorClubProfileId(),
                             clubScheduleViewSupport.resolveAuthorDisplayName(authorProfileById.get(vote.getAuthorClubProfileId())),
                             clubScheduleViewSupport.resolveAuthorAvatarImageUrl(authorProfileById.get(vote.getAuthorClubProfileId())),
                             clubScheduleViewSupport.resolveAuthorAvatarThumbnailUrl(authorProfileById.get(vote.getAuthorClubProfileId())),
@@ -295,6 +296,7 @@ public class ClubScheduleResponseAssembler {
         return new ScheduleEventSummaryResponse(
                 event.getEventId(),
                 event.getTitle(),
+                event.getAuthorClubProfileId(),
                 clubScheduleViewSupport.resolveAuthorDisplayName(authorProfile),
                 clubScheduleViewSupport.resolveAuthorAvatarImageUrl(authorProfile),
                 clubScheduleViewSupport.resolveAuthorAvatarThumbnailUrl(authorProfile),

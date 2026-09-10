@@ -6,6 +6,7 @@ public record TournamentSummaryResponse(
         String summaryText,
         String approvalStatus,
         String tournamentStatus,
+        Long authorClubProfileId,
         String authorDisplayName,
         String authorAvatarImageUrl,
         String authorAvatarThumbnailUrl,

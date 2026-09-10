@@ -32,7 +32,7 @@ public class PersonalAchievementService {
     /** Display/selection of owned trophies never depends on re-reading their source ledgers. */
     public List<Challenge> ownedChallenges(Long profileId) {
         return awards.findByProfileIdOrderByEarnedAtAscPersonalAchievementIdAsc(profileId).stream()
-                .map(this::owned).toList();
+                .map(PersonalAchievementService::owned).toList();
     }
 
     /** Only the five fields covered by activity-summary consent are queried. */
@@ -59,8 +59,8 @@ public class PersonalAchievementService {
         return new Snapshot(stats, List.copyOf(challenges.values()));
     }
 
-    private Challenge owned(PersonalAchievement award) {
-        return new Challenge(award.getChallengeId(), award.getTitle(), award.getDescription(), award.getRewardType(),
+    static Challenge owned(PersonalAchievement award) {
+        return new Challenge(award.getChallengeId(), award.getTitle(), award.getDescription().replace("뱃지", "트로피"), award.getRewardType(),
                 award.getCategory(), award.getEarnedValue(), award.getTargetValue(), award.getUnit(), true,
                 award.getTier(), award.getEvidenceLabel(), award.getEarnedAt());
     }

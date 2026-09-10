@@ -7,6 +7,7 @@ public record ClubNoticeSummaryResponse(
         String fileName,
         String imageUrl,
         String thumbnailUrl,
+        Long authorClubProfileId,
         String authorDisplayName,
         String authorRoleCode,
         String authorAvatarImageUrl,

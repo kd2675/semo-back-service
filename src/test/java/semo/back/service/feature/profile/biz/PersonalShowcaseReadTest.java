@@ -26,7 +26,7 @@ class PersonalShowcaseReadTest {
         var awards = mock(PersonalAchievementRepository.class);
         var achievements = new PersonalAchievementService(records, issuance, awards, progress);
         var service = new PersonalShowcaseService(profiles, mock(PersonalShowcaseRepository.class), requests, shares,
-                achievements, mock(ClubAccessResolver.class), mock(ClubFeatureService.class));
+                achievements, mock(ClubAccessResolver.class), mock(ClubFeatureService.class), mock(PersonalProfileBadgeService.class));
         when(requests.findByClubJoinRequestIdAndClubId(2L, 3L)).thenReturn(Optional.of(ClubJoinRequest.builder()
                 .clubJoinRequestId(2L).clubId(3L).profileId(1L).requestStatus("PENDING").build()));
         when(profiles.findById(1L)).thenReturn(Optional.of(ProfileUser.builder().profileId(1L).displayName("신청자").build()));

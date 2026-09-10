@@ -23,7 +23,7 @@ public final class BenefitContracts {
     public record Benefit(Long id, String title, String description, String redemptionInstructions, LocalDate startsOn, LocalDate endsOn,
             int totalQuantity, int perMemberLimit, String statusCode, int version, long committedQuantity, long issuedCount, long redeemedCount,
             long expiredCount, long remainingQuantity, long myCommittedCount, long myRemainingCount, boolean mine, List<String> allowedActions) {}
-    public record Issuance(Long id, String memberName, boolean mine, boolean memberActive, String note, String statusCode, Long redemptionEventId,
+    public record Issuance(Long id, Long clubProfileId, String memberName, boolean mine, boolean memberActive, String note, String statusCode, Long redemptionEventId,
             LocalDateTime createdAt, LocalDateTime updatedAt, List<String> allowedActions) {}
     public record Event(Long id, Long benefitId, Long issuanceId, Long sourceEventId, String actionCode, String fromStatusCode, String toStatusCode,
             String note, String actorName, String memberName, int version, LocalDateTime createdAt) {}

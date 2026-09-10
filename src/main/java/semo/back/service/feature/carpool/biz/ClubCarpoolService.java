@@ -219,7 +219,7 @@ public class ClubCarpoolService {
             if (driver && !ride.getArrivesAt().isAfter(now)) actions.add("COMPLETE_RIDE");
         }
         return new Ride(ride.getCarpoolRideId(), ride.getTitle(), ride.getOriginArea(), ride.getDestinationArea(), ride.getInstructions(), ride.getDepartsAt(), ride.getArrivesAt(), ride.getPassengerSeats(), state.approved(),
-                Math.max(0, ride.getPassengerSeats() - state.approved()), ride.getStatusCode(), ride.getVersion(), ride.getDriverName(), driver, driver || state.ownHistory(),
+                Math.max(0, ride.getPassengerSeats() - state.approved()), ride.getStatusCode(), ride.getVersion(), ride.getDriverClubProfileId(), ride.getDriverName(), driver, driver || state.ownHistory(),
                 driver || ("OPEN".equals(ride.getStatusCode()) && state.ownApproved()), actions);
     }
     private Request toRequest(CarpoolRequest row, CarpoolRide ride, ClubAccess access, Access rights, LocalDateTime now) {
@@ -228,7 +228,7 @@ public class ClubCarpoolService {
             if (mine || driver || rights.manage()) actions.add("CANCEL_REQUEST");
             if ("REQUESTED".equals(row.getStatusCode())) { if (driver) actions.add("APPROVE"); if (driver || rights.manage()) actions.add("REJECT"); }
         }
-        return new Request(row.getCarpoolRequestId(), row.getRiderName(), row.getNote(), row.getStatusCode(), mine, time(row.getCreatedAt()), time(row.getUpdatedAt()), actions);
+        return new Request(row.getCarpoolRequestId(), row.getRiderClubProfileId(), row.getRiderName(), row.getNote(), row.getStatusCode(), mine, time(row.getCreatedAt()), time(row.getUpdatedAt()), actions);
     }
     private Event toEvent(CarpoolEvent row, ClubAccess access, boolean all) {
         boolean reveal = all || id(access).equals(row.getActorClubProfileId()) || id(access).equals(row.getSubjectClubProfileId());

@@ -2878,3 +2878,24 @@ CREATE TABLE IF NOT EXISTS personal_achievement (
     CONSTRAINT fk_personal_achievement_profile FOREIGN KEY (profile_id) REFERENCES profile_user(profile_id),
     CONSTRAINT ck_personal_achievement_threshold CHECK (target_value > 0 AND earned_value >= target_value)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Presentation receipts are separate from immutable badge ownership.
+CREATE TABLE IF NOT EXISTS personal_badge_receipt (
+    personal_achievement_id BIGINT NOT NULL PRIMARY KEY,
+    viewed_at DATETIME(6) NOT NULL,
+    CONSTRAINT fk_personal_badge_receipt_award FOREIGN KEY (personal_achievement_id)
+        REFERENCES personal_achievement(personal_achievement_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Explicit public profile badge selection. Safe to repeat; no existing trophies or consent are copied.
+CREATE TABLE IF NOT EXISTS personal_profile_badge (
+    personal_profile_badge_id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    profile_id BIGINT NOT NULL,
+    display_order INT NOT NULL,
+    challenge_id VARCHAR(60) NOT NULL,
+    CONSTRAINT uk_profile_badge_slot UNIQUE (profile_id, display_order),
+    CONSTRAINT uk_profile_badge_challenge UNIQUE (profile_id, challenge_id),
+    CONSTRAINT ck_profile_badge_slot CHECK (display_order BETWEEN 0 AND 2),
+    CONSTRAINT fk_profile_badge_achievement FOREIGN KEY (profile_id, challenge_id)
+        REFERENCES personal_achievement(profile_id, challenge_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

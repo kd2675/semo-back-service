@@ -19,9 +19,9 @@ public final class CarpoolContracts {
             @NotNull @Min(0) @JsonDeserialize(using=WholeNumberDeserializer.class) Integer expectedVersion,
             @Min(1) @JsonDeserialize(using=WholeIdentifierDeserializer.class) Long requestId, @NotBlank @Size(max=1000) String note) {}
     public record Ride(Long id, String title, String originArea, String destinationArea, String instructions, LocalDateTime departsAt, LocalDateTime arrivesAt,
-            int passengerSeats, long approvedCount, long availableSeats, String statusCode, int version, String driverName, boolean isDriver,
+            int passengerSeats, long approvedCount, long availableSeats, String statusCode, int version, Long driverClubProfileId, String driverName, boolean isDriver,
             boolean mine, boolean canSeeMeetingDetails, List<String> allowedActions) {}
-    public record Request(Long id, String riderName, String note, String statusCode, boolean mine, LocalDateTime createdAt, LocalDateTime updatedAt, List<String> allowedActions) {}
+    public record Request(Long id, Long riderClubProfileId, String riderName, String note, String statusCode, boolean mine, LocalDateTime createdAt, LocalDateTime updatedAt, List<String> allowedActions) {}
     public record Event(Long id, Long rideId, Long requestId, String actionCode, String fromStatusCode, String toStatusCode, String note,
             String actorName, String subjectName, int version, LocalDateTime createdAt) {}
     public record Meeting(Long rideId, String meetingDetails) {

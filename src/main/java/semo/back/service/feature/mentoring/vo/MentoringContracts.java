@@ -23,9 +23,9 @@ public final class MentoringContracts {
             @NotBlank @Size(max=1000) String note) {}
     public record Program(Long id, String title, String description, int pairCapacity, int mentorCapacity, long occupiedPairs, long availablePairs,
             String statusCode, int version, boolean mine, List<String> allowedActions) {}
-    public record Enrollment(Long id, String memberName, String roleCode, String note, String statusCode, boolean mine, boolean memberActive,
+    public record Enrollment(Long id, Long clubProfileId, String memberName, String roleCode, String note, String statusCode, boolean mine, boolean memberActive,
             long liveMatchCount, long availableSlots, LocalDateTime createdAt, LocalDateTime updatedAt, List<String> allowedActions) {}
-    public record Match(Long id, Long mentorEnrollmentId, Long menteeEnrollmentId, String mentorName, String menteeName, String note,
+    public record Match(Long id, Long mentorEnrollmentId, Long menteeEnrollmentId, Long mentorClubProfileId, Long menteeClubProfileId, String mentorName, String menteeName, String note,
             String statusCode, boolean mentorAccepted, boolean menteeAccepted, LocalDate responseDueDate, boolean mine, String myRoleCode,
             LocalDateTime createdAt, LocalDateTime updatedAt, List<String> allowedActions) {}
     public record Event(Long id, Long programId, Long enrollmentId, Long matchId, String actionCode, String fromStatusCode, String toStatusCode,
