@@ -2,6 +2,7 @@ package semo.back.service.feature.schedule.biz;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
@@ -10,8 +11,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Isolation;
@@ -24,6 +27,8 @@ import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.ClubEventParticipant;
 import semo.back.service.database.pub.entity.ClubScheduleEvent;
 import semo.back.service.database.pub.repository.ClubEventParticipantRepository;
+import semo.back.service.database.pub.repository.ClubMemberDisplayRow;
+import semo.back.service.database.pub.repository.ClubProfileRepository;
 import semo.back.service.database.pub.repository.ClubScheduleEventRepository;
 import semo.back.service.feature.activity.biz.ClubActivityContextHolder;
 import semo.back.service.feature.activity.biz.RecordClubActivity;
@@ -62,6 +67,7 @@ public class ClubScheduleAttendanceService {
 
     private final ClubScheduleEventRepository clubScheduleEventRepository;
     private final ClubEventParticipantRepository clubEventParticipantRepository;
+    private final ClubProfileRepository clubProfileRepository;
     private final ClubAccessResolver clubAccessResolver;
     private final ClubFeatureService clubFeatureService;
     private final ClubSchedulePermissionService clubSchedulePermissionService;
@@ -70,16 +76,16 @@ public class ClubScheduleAttendanceService {
     public ClubScheduleAttendanceSummaryResponse getAttendanceSummary(Long clubId, String userKey) {
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
         requireAttendanceFeatures(clubId);
-        List<ClubScheduleEvent> attendanceEvents = clubScheduleEventRepository.findAllActiveEvents(clubId).stream()
-                .filter(ClubScheduleEvent::isParticipationEnabled)
-                .toList();
+        LocalDateTime todayStart = LocalDate.now(ZoneId.of("Asia/Seoul")).atStartOfDay();
+        List<ClubScheduleEvent> nextEvents = clubScheduleEventRepository
+                .findNextAttendanceEvents(clubId, todayStart, PageRequest.of(0, 1));
+        List<ClubScheduleEvent> pastEvents = clubScheduleEventRepository
+                .findRecentAttendanceEvents(clubId, todayStart, PageRequest.of(0, 3));
+        List<ClubScheduleEvent> attendanceEvents = Stream.concat(nextEvents.stream(), pastEvents.stream()).toList();
         Map<Long, List<ClubEventParticipant>> participantsByEventId = loadParticipantsByEventId(attendanceEvents);
-        LocalDate today = LocalDate.now();
 
-        ScheduleAttendanceEventSummaryResponse nextEvent = attendanceEvents.stream()
-                .filter(event -> !resolveEndDate(event).isBefore(today))
-                .min(Comparator.comparing(ClubScheduleEvent::getStartAt)
-                        .thenComparing(ClubScheduleEvent::getEventId))
+        ScheduleAttendanceEventSummaryResponse nextEvent = nextEvents.stream()
+                .findFirst()
                 .map(event -> toEventSummary(
                         event,
                         participantsByEventId.getOrDefault(event.getEventId(), List.of()),
@@ -87,12 +93,7 @@ public class ClubScheduleAttendanceService {
                 ))
                 .orElse(null);
 
-        List<ScheduleAttendanceEventSummaryResponse> recentEvents = attendanceEvents.stream()
-                .filter(event -> resolveEndDate(event).isBefore(today))
-                .sorted(Comparator.comparing(ClubScheduleEvent::getStartAt)
-                        .thenComparing(ClubScheduleEvent::getEventId)
-                        .reversed())
-                .limit(3)
+        List<ScheduleAttendanceEventSummaryResponse> recentEvents = pastEvents.stream()
                 .map(event -> toEventSummary(
                         event,
                         participantsByEventId.getOrDefault(event.getEventId(), List.of()),
@@ -233,12 +234,11 @@ public class ClubScheduleAttendanceService {
         Map<Long, ClubEventParticipant> participantByProfileId = clubEventParticipantRepository
                 .findByEventIdIn(List.of(event.getEventId())).stream()
                 .collect(Collectors.toMap(ClubEventParticipant::getClubProfileId, Function.identity()));
-        List<ScheduleEventAttendanceMemberResponse> members = clubAccessResolver.getActiveMemberSnapshots(
-                        access.club().getClubId()
-                ).stream()
+        List<ScheduleEventAttendanceMemberResponse> members = clubProfileRepository
+                .findAttendanceMembers(access.club().getClubId(), event.getEventId()).stream()
                 .map(snapshot -> toAttendanceMemberResponse(
                         snapshot,
-                        participantByProfileId.get(snapshot.clubProfile().getClubProfileId())
+                        participantByProfileId.get(snapshot.clubProfileId())
                 ))
                 .sorted(Comparator
                         .comparingInt((ScheduleEventAttendanceMemberResponse member) -> participationSortOrder(
@@ -267,17 +267,19 @@ public class ClubScheduleAttendanceService {
     }
 
     private ScheduleEventAttendanceMemberResponse toAttendanceMemberResponse(
-            ClubAccessResolver.ClubMemberSnapshot snapshot,
+            ClubMemberDisplayRow snapshot,
             ClubEventParticipant participant
     ) {
         return new ScheduleEventAttendanceMemberResponse(
-                snapshot.clubProfile().getClubProfileId(),
-                snapshot.clubProfile().getDisplayName(),
-                snapshot.membership().getRoleCode(),
+                snapshot.clubProfileId(),
+                snapshot.displayName(),
+                snapshot.roleCode(),
                 participant == null ? null : participant.getParticipationStatus(),
                 participant == null ? null : participant.getAttendanceStatus(),
                 formatCheckedInAt(participant == null ? null : participant.getCheckedInAt()),
-                participant == null ? null : participant.getAttendanceNote()
+                participant == null ? null : participant.getAttendanceNote(),
+                snapshot.membershipStatus(),
+                snapshot.active()
         );
     }
 
@@ -401,12 +403,6 @@ public class ClubScheduleAttendanceService {
         if (!clubSchedulePermissionService.canManageAttendance(access)) {
             throw new SemoException.ForbiddenException("일정 출석 관리 권한이 필요합니다.");
         }
-    }
-
-    private LocalDate resolveEndDate(ClubScheduleEvent event) {
-        return event.getEndAt() == null
-                ? event.getStartAt().toLocalDate()
-                : event.getEndAt().toLocalDate();
     }
 
     private int participationSortOrder(String participationStatus) {

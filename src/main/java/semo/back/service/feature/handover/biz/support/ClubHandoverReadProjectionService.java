@@ -4,8 +4,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
 import semo.back.service.database.pub.entity.ClubFeedback;
 import semo.back.service.database.pub.entity.ClubOperatingTerm;
+import semo.back.service.database.pub.entity.ClubTermMetricsSnapshot;
 import semo.back.service.database.pub.entity.ClubScheduleEvent;
 import semo.back.service.database.pub.entity.FinanceRequest;
 import semo.back.service.database.pub.entity.TodoItem;
@@ -14,6 +16,7 @@ import semo.back.service.database.pub.repository.ClubHandoverNoteRepository;
 import semo.back.service.database.pub.repository.ClubJoinRequestRepository;
 import semo.back.service.database.pub.repository.ClubScheduleEventRepository;
 import semo.back.service.database.pub.repository.ClubTermCarryoverItemRepository;
+import semo.back.service.database.pub.repository.ClubTermMetricsSnapshotRepository;
 import semo.back.service.database.pub.repository.FinanceExpenseRepository;
 import semo.back.service.database.pub.repository.FinanceObligationRepository;
 import semo.back.service.database.pub.repository.FinancePaymentRepository;
@@ -53,6 +56,7 @@ public class ClubHandoverReadProjectionService {
     private final TournamentRecordRepository tournamentRecordRepository;
     private final ClubHandoverNoteRepository clubHandoverNoteRepository;
     private final ClubTermCarryoverItemRepository clubTermCarryoverItemRepository;
+    private final ClubTermMetricsSnapshotRepository clubTermMetricsSnapshotRepository;
 
     public QueueSnapshot loadQueue(Long clubId) {
         LocalDateTime now = LocalDateTime.now();
@@ -236,6 +240,35 @@ public class ClubHandoverReadProjectionService {
     }
 
     public ClubTermMetricsResponse loadTermMetrics(Long clubId, ClubOperatingTerm term) {
+        if ("CLOSED".equals(term.getStatusCode())) {
+            return clubTermMetricsSnapshotRepository.findById(term.getClubOperatingTermId())
+                    .map(this::toSnapshotResponse).orElseGet(ClubTermMetricsResponse::missing);
+        }
+        return calculateTermMetrics(clubId, term);
+    }
+
+    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.MANDATORY)
+    public void captureTermMetrics(Long clubId, ClubOperatingTerm term, LocalDateTime recordedAt) {
+        if (clubTermMetricsSnapshotRepository.findById(term.getClubOperatingTermId()).isPresent()) {
+            return;
+        }
+        ClubTermMetricsResponse metrics = calculateTermMetrics(clubId, term);
+        clubTermMetricsSnapshotRepository.save(ClubTermMetricsSnapshot.builder()
+                .clubOperatingTermId(term.getClubOperatingTermId())
+                .todoCount(metrics.todoCount()).scheduleCount(metrics.scheduleCount())
+                .tournamentCount(metrics.tournamentCount()).financeObligationCount(metrics.financeObligationCount())
+                .financeRequestCount(metrics.financeRequestCount()).financeExpenseAmount(metrics.financeExpenseAmount())
+                .currencyCode(metrics.currencyCode()).snapshotSource("TERM_CLOSE")
+                .recordedAt(recordedAt).criteriaVersion(1).build());
+    }
+
+    private ClubTermMetricsResponse toSnapshotResponse(ClubTermMetricsSnapshot snapshot) {
+        return new ClubTermMetricsResponse(snapshot.getTodoCount(), snapshot.getScheduleCount(), snapshot.getTournamentCount(),
+                snapshot.getFinanceObligationCount(), snapshot.getFinanceRequestCount(), snapshot.getFinanceExpenseAmount(),
+                snapshot.getCurrencyCode(), snapshot.getSnapshotSource(), snapshot.getRecordedAt(), snapshot.getCriteriaVersion());
+    }
+
+    private ClubTermMetricsResponse calculateTermMetrics(Long clubId, ClubOperatingTerm term) {
         LocalDateTime from = term.getStartDate().atStartOfDay();
         LocalDateTime toExclusive = term.getEndDate().plusDays(1).atStartOfDay();
         int todoCount = safeCount(todoItemRepository.countWithinTerm(clubId, from, toExclusive));
@@ -261,7 +294,10 @@ public class ClubHandoverReadProjectionService {
                 obligationCount,
                 financeRequestCount,
                 expenseAmount,
-                "KRW"
+                "KRW",
+                "LIVE",
+                null,
+                1
         );
     }
 

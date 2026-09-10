@@ -41,6 +41,8 @@ class PersonalShowcaseServiceTest {
         membership(receiving, owner, "OWNER");
         previousProfile = membership(club("공개하지 않은 이전 모임"), applicant, "MEMBER");
         request = save(ClubJoinRequest.builder().clubId(receiving.getClubId()).profileId(applicant.getProfileId()).requestStatus("PENDING").build());
+        // Direct fixture writes bypass activity hooks; award before presentation reads.
+        achievements.calculate(applicant.getProfileId());
     }
 
     @Test
@@ -233,6 +235,7 @@ class PersonalShowcaseServiceTest {
                 .startsAt(end.minusHours(1)).endsAt(end).capacity(1).statusCode("COMPLETED").build());
         save(DutyAssignment.builder().clubId(clubId).dutyShiftId(shift.getDutyShiftId()).clubProfileId(previousProfile.getClubProfileId())
                 .displayName("신청자").statusCode("COMPLETED").build());
+        achievements.calculate(applicant.getProfileId());
         return shift;
     }
     private void share(List<String> ids, boolean summary) { service.updateMyApplication(receiving.getClubId(), applicant.getUserKey(), new ShareSelection(ids, summary)); }
@@ -247,6 +250,7 @@ class PersonalShowcaseServiceTest {
         var clubId = em.find(ClubMember.class, previousProfile.getClubMemberId()).getClubId();
         var event = save(ClubScheduleEvent.builder().clubId(clubId).authorClubProfileId(previousProfile.getClubProfileId()).title("비공개 일정").categoryKey("OTHER").startAt(start).eventStatus("ACTIVE").visibilityStatus("PRIVATE").build());
         save(ClubEventParticipant.builder().eventId(event.getEventId()).clubProfileId(previousProfile.getClubProfileId()).participationStatus("GOING").attendanceStatus("PRESENT").verifiedByClubProfileId(previousProfile.getClubProfileId()).build());
+        achievements.calculate(applicant.getProfileId());
         return event;
     }
     private <T> T save(T row) { em.persist(row); em.flush(); return row; }

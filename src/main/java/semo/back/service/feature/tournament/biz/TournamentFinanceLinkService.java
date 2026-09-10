@@ -3,9 +3,13 @@ package semo.back.service.feature.tournament.biz;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.FinanceAccount;
 import semo.back.service.database.pub.entity.FinanceObligation;
 import semo.back.service.database.pub.entity.FinancePayment;
@@ -15,7 +19,7 @@ import semo.back.service.database.pub.entity.TournamentRecord;
 import semo.back.service.database.pub.repository.FinanceAccountRepository;
 import semo.back.service.database.pub.repository.FinanceObligationRepository;
 import semo.back.service.database.pub.repository.FinancePaymentRepository;
-import semo.back.service.database.pub.repository.FinancePeriodRepository;
+import semo.back.service.feature.finance.biz.ClubFinanceOperationsService;
 import semo.back.service.feature.finance.biz.policy.ClubFinancePermissionService;
 import semo.back.service.feature.notification.biz.ClubNotificationPublisher;
 import semo.back.service.feature.notification.biz.ClubNotificationPublisher.NotificationCommand;
@@ -27,9 +31,11 @@ public class TournamentFinanceLinkService {
     private final ClubFinancePermissionService clubFinancePermissionService;
     private final FinanceObligationRepository financeObligationRepository;
     private final FinancePaymentRepository financePaymentRepository;
-    private final FinancePeriodRepository financePeriodRepository;
+    private final ClubFinanceOperationsService clubFinanceOperationsService;
     private final FinanceAccountRepository financeAccountRepository;
     private final ClubNotificationPublisher clubNotificationPublisher;
+    @PersistenceContext(unitName = "pubEntityManager")
+    private EntityManager entityManager;
 
     public boolean isFinanceIntegrationEnabled(Long clubId) {
         return clubFinancePermissionService.isFinanceEnabled(clubId);
@@ -48,7 +54,8 @@ public class TournamentFinanceLinkService {
             return null;
         }
         if (application.getFinancePaymentId() != null) {
-            FinancePayment linkedPayment = financePaymentRepository.findById(application.getFinancePaymentId()).orElse(null);
+            FinancePayment linkedPayment = financePaymentRepository
+                    .findForUpdate(application.getFinancePaymentId(), tournament.getClubId()).orElse(null);
             if (linkedPayment != null) {
                 reopenWaivedPayment(linkedPayment);
                 return linkedPayment.getFinancePaymentId();
@@ -74,11 +81,8 @@ public class TournamentFinanceLinkService {
         LocalDateTime dueAt = tournament.getApplicationEndAt().isAfter(LocalDateTime.now())
                 ? tournament.getApplicationEndAt()
                 : tournament.getStartDate().atTime(23, 59);
-        FinancePeriod period = financePeriodRepository.findContainingDate(tournament.getClubId(), dueAt.toLocalDate())
-                .stream()
-                .filter(candidate -> "OPEN".equals(candidate.getStatusCode()))
-                .findFirst()
-                .orElse(null);
+        FinancePeriod period = clubFinanceOperationsService.resolveWritablePeriod(
+                tournament.getClubId(), null, dueAt.toLocalDate());
         FinanceAccount account = financeAccountRepository.findByClubIdAndActiveTrue(tournament.getClubId())
                 .stream()
                 .filter(candidate -> candidate.isDefaultCollection())
@@ -140,15 +144,15 @@ public class TournamentFinanceLinkService {
             return;
         }
         FinancePayment payment = financePaymentRepository.findById(application.getFinancePaymentId()).orElse(null);
+        if (payment != null) entityManager.refresh(payment, LockModeType.PESSIMISTIC_WRITE);
         if (payment == null || !"PENDING".equals(payment.getPaymentStatusCode())) {
             return;
         }
+        FinanceObligation obligation = requireWritableObligation(payment);
         payment.updateStatus("WAIVED", null, null, null, "대회 참가 취소 또는 반려");
         financePaymentRepository.save(payment);
-        financeObligationRepository.findById(payment.getFinanceObligationId()).ifPresent(obligation -> {
-            obligation.updateStatus("CLOSED");
-            financeObligationRepository.save(obligation);
-        });
+        obligation.updateStatus("CLOSED");
+        financeObligationRepository.save(obligation);
     }
 
     public FinancePayment findPayment(Long financePaymentId) {
@@ -156,14 +160,27 @@ public class TournamentFinanceLinkService {
     }
 
     private void reopenWaivedPayment(FinancePayment payment) {
+        // Existing-link recovery may have loaded the entity before a competing finance edit committed.
+        entityManager.refresh(payment, LockModeType.PESSIMISTIC_WRITE);
         if (!"WAIVED".equals(payment.getPaymentStatusCode())) {
             return;
         }
+        FinanceObligation obligation = requireWritableObligation(payment);
         payment.updateStatus("PENDING", null, payment.getFinanceAccountId(), null, "대회 참가 재승인");
         financePaymentRepository.save(payment);
-        financeObligationRepository.findById(payment.getFinanceObligationId()).ifPresent(obligation -> {
-            obligation.updateStatus("OPEN");
-            financeObligationRepository.save(obligation);
-        });
+        obligation.updateStatus("OPEN");
+        financeObligationRepository.save(obligation);
+    }
+
+    private FinanceObligation requireWritableObligation(FinancePayment payment) {
+        FinanceObligation obligation = financeObligationRepository
+                .findForUpdate(payment.getFinanceObligationId(), payment.getClubId())
+                .orElseThrow(() -> new SemoException.ResourceNotFoundException(
+                        "FinanceObligation", "financeObligationId", payment.getFinanceObligationId()));
+        if (obligation.getFinancePeriodId() != null) {
+            clubFinanceOperationsService.resolveWritablePeriod(payment.getClubId(), obligation.getFinancePeriodId(),
+                    obligation.getDueAt() == null ? LocalDateTime.now().toLocalDate() : obligation.getDueAt().toLocalDate());
+        }
+        return obligation;
     }
 }

@@ -40,7 +40,7 @@ public class PersonalShowcaseService {
         var profile = profile(userKey);
         var row = settings.findById(profile.getProfileId()).orElse(null);
         if (row == null) return new ShowcaseSettings(List.of(), null);
-        var challenges = achievements.calculate(profile.getProfileId()).challenges();
+        var challenges = achievements.ownedChallenges(profile.getProfileId());
         return new ShowcaseSettings(earnedIds(split(row.getFeaturedChallengeIds()), challenges), validGoal(row.getGoalChallengeId(), challenges));
     }
 
@@ -48,9 +48,9 @@ public class PersonalShowcaseService {
     public ShowcaseSettings updateSettings(String userKey, UpdateShowcase body) {
         var profile = profiles.findForUpdateByUserKey(userKey)
                 .orElseThrow(() -> new SemoException.UnauthorizedException("프로필을 찾을 수 없습니다."));
-        var challenges = achievements.calculate(profile.getProfileId()).challenges();
+        var challenges = achievements.ownedChallenges(profile.getProfileId());
         validateIds(body.featuredIds(), challenges);
-        if (body.goalId() != null && challenges.stream().noneMatch(c -> c.id().equals(body.goalId()))) {
+        if (body.goalId() != null && !knownGoal(body.goalId()) && challenges.stream().noneMatch(c -> c.id().equals(body.goalId()))) {
             throw new SemoException.ValidationException("선택한 도전과제를 찾을 수 없습니다.");
         }
         String goal = validGoal(body.goalId(), challenges);
@@ -98,7 +98,7 @@ public class PersonalShowcaseService {
     private void saveSelection(ClubJoinRequest request, ShareSelection selection) {
         // Empty selection must stay available even if a source ledger cannot be read: revocation always works.
         if (selection == null || selection.trophyIds() == null) throw new SemoException.ValidationException("공개할 트로피를 확인해주세요.");
-        if (!selection.trophyIds().isEmpty()) validateIds(selection.trophyIds(), achievements.calculate(request.getProfileId()).challenges());
+        if (!selection.trophyIds().isEmpty()) validateIds(selection.trophyIds(), achievements.ownedChallenges(request.getProfileId()));
         var row = shares.findById(request.getClubJoinRequestId()).orElse(null);
         if (row == null && selection.trophyIds().isEmpty() && !selection.shareActivitySummary()) return;
         if (row == null) row = ClubJoinRequestShowcase.builder().clubJoinRequestId(request.getClubJoinRequestId()).build();
@@ -110,14 +110,14 @@ public class PersonalShowcaseService {
         if (row == null || (split(row.getSharedChallengeIds()).isEmpty() && !row.isShareActivitySummary())) {
             return new ApplicantShowcase(profile.getDisplayName(), profile.getTagline(), false, List.of(), null, null);
         }
-        var snapshot = achievements.calculate(profile.getProfileId());
-        var trophies = split(row.getSharedChallengeIds()).stream()
-                .map(id -> snapshot.challenges().stream().filter(c -> c.id().equals(id) && c.achieved()).findFirst().orElse(null))
+        var ids = split(row.getSharedChallengeIds());
+        var owned = ids.isEmpty() ? List.<Challenge>of() : achievements.ownedChallenges(profile.getProfileId());
+        var trophies = ids.stream()
+                .map(id -> owned.stream().filter(c -> c.id().equals(id)).findFirst().orElse(null))
                 .filter(Objects::nonNull)
                 .map(c -> new SharedTrophy(c.id(), c.title(), c.description(), c.rewardType(), c.category(), c.target(), c.unit(), c.tier(), c.evidenceLabel(), c.earnedAt()))
                 .toList();
-        var s = snapshot.stats();
-        var summary = row.isShareActivitySummary() ? new ActivitySummary(s.attendanceCount(), s.activeMonths(), s.volunteerMinutes(), s.recognitionCount(), s.completedTodos()) : null;
+        var summary = row.isShareActivitySummary() ? achievements.activitySummary(profile.getProfileId()) : null;
         return new ApplicantShowcase(profile.getDisplayName(), profile.getTagline(), true, trophies, summary, row.getUpdateDate());
     }
 
@@ -152,7 +152,11 @@ public class PersonalShowcaseService {
     }
 
     private String validGoal(String id, List<Challenge> challenges) {
-        return challenges.stream().filter(c -> c.id().equals(id) && !c.achieved()).map(Challenge::id).findFirst().orElse(null);
+        return knownGoal(id) && challenges.stream().noneMatch(c -> c.id().equals(id)) ? id : null;
+    }
+
+    private boolean knownGoal(String id) {
+        return PersonalAchievementCatalog.DEFINITIONS.stream().anyMatch(definition -> definition.id().equals(id));
     }
 
     private List<String> split(String value) { return value == null || value.isBlank() ? List.of() : Arrays.asList(value.split(",")); }

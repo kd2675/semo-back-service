@@ -2,6 +2,9 @@ package semo.back.service.feature.profile.biz;
 
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.EnumSet;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -14,6 +17,7 @@ import semo.back.service.database.pub.repository.PersonalRecordRepository;
 import semo.back.service.feature.profile.biz.PersonalAchievementCatalog.Metric;
 import semo.back.service.feature.profile.vo.PersonalSpaceContracts.Challenge;
 import semo.back.service.feature.profile.vo.PersonalSpaceContracts.Stats;
+import semo.back.service.feature.profile.vo.ShowcaseContracts.ActivitySummary;
 
 /** Current statistics stay live; earned trophies always come from their immutable acquisition snapshots. */
 @Service
@@ -23,6 +27,23 @@ public class PersonalAchievementService {
     private final PersonalRecordRepository records;
     private final PersonalAchievementAwardService issuance;
     private final PersonalAchievementRepository awards;
+    private final PersonalAchievementProgressService progressService;
+
+    /** Display/selection of owned trophies never depends on re-reading their source ledgers. */
+    public List<Challenge> ownedChallenges(Long profileId) {
+        return awards.findByProfileIdOrderByEarnedAtAscPersonalAchievementIdAsc(profileId).stream()
+                .map(this::owned).toList();
+    }
+
+    /** Only the five fields covered by activity-summary consent are queried. */
+    public ActivitySummary activitySummary(Long profileId) {
+        var values = progressService.load(List.of(profileId), EnumSet.of(Metric.ATTENDANCE, Metric.ACTIVE_MONTHS,
+                Metric.VOLUNTEER_MINUTES, Metric.RECOGNITIONS, Metric.COMPLETED_TODOS),
+                LocalDateTime.now(ZoneId.of("Asia/Seoul"))).get(profileId);
+        return new ActivitySummary(values.getOrDefault(Metric.ATTENDANCE, 0L), values.getOrDefault(Metric.ACTIVE_MONTHS, 0L),
+                values.getOrDefault(Metric.VOLUNTEER_MINUTES, 0L), values.getOrDefault(Metric.RECOGNITIONS, 0L),
+                values.getOrDefault(Metric.COMPLETED_TODOS, 0L));
+    }
 
     public Snapshot calculate(Long profileId) {
         var progress = issuance.synchronize(List.of(profileId)).get(profileId);

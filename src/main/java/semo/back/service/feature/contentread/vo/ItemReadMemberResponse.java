@@ -6,6 +6,7 @@ public record ItemReadMemberResponse(
         String avatarImageUrl,
         String avatarThumbnailUrl,
         String roleCode,
-        String lastReadAtLabel
+        String lastReadAtLabel,
+        String membershipStatus
 ) {
 }

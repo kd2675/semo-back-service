@@ -7,10 +7,11 @@ import semo.back.service.common.exception.SemoException;
 import semo.back.service.common.util.ImageFileUrlResolver;
 import semo.back.service.database.pub.entity.ClubBoardItem;
 import semo.back.service.database.pub.entity.ClubBoardItemRead;
-import semo.back.service.database.pub.entity.ClubProfile;
 import semo.back.service.database.pub.repository.BoardItemReadCountRow;
 import semo.back.service.database.pub.repository.ClubBoardItemReadRepository;
 import semo.back.service.database.pub.repository.ClubBoardItemRepository;
+import semo.back.service.database.pub.repository.ClubMemberDisplayRow;
+import semo.back.service.database.pub.repository.ClubProfileRepository;
 import semo.back.service.feature.club.biz.policy.ClubAccessResolver;
 import semo.back.service.feature.contentread.vo.BoardItemReadResponse;
 import semo.back.service.feature.contentread.vo.BoardItemReadStatusResponse;
@@ -22,7 +23,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -36,6 +36,7 @@ public class ClubContentReadService {
     private final ClubAccessResolver clubAccessResolver;
     private final ClubBoardItemRepository clubBoardItemRepository;
     private final ClubBoardItemReadRepository clubBoardItemReadRepository;
+    private final ClubProfileRepository clubProfileRepository;
     private final ImageFileUrlResolver imageFileUrlResolver;
 
     @Transactional(transactionManager = "pubTransactionManager")
@@ -76,21 +77,24 @@ public class ClubContentReadService {
         clubAccessResolver.requireActiveMember(clubId, userKey);
         ClubBoardItem boardItem = requireBoardItem(clubId, boardItemId);
         List<ClubAccessResolver.ClubMemberSnapshot> activeMembers = clubAccessResolver.getActiveMemberSnapshots(clubId);
-        Map<Long, ClubAccessResolver.ClubMemberSnapshot> snapshotByClubProfileId = activeMembers.stream()
-                .collect(Collectors.toMap(snapshot -> snapshot.clubProfile().getClubProfileId(), Function.identity()));
-        List<ItemReadMemberResponse> readers = clubBoardItemReadRepository
-                .findAllByBoardItemIdOrderByLastReadAtDescClubBoardItemReadIdDesc(boardItem.getBoardItemId())
-                .stream()
-                .map(read -> toMemberResponse(read.getClubProfileId(), read.getLastReadAt(), snapshotByClubProfileId.get(read.getClubProfileId())))
-                .filter(Objects::nonNull)
+        List<ClubBoardItemRead> reads = clubBoardItemReadRepository
+                .findAllByBoardItemIdOrderByLastReadAtDescClubBoardItemReadIdDesc(boardItem.getBoardItemId());
+        Map<Long, ClubMemberDisplayRow> membersByProfileId = reads.isEmpty() ? Map.of() : clubProfileRepository
+                .findMemberDisplays(clubId, reads.stream().map(ClubBoardItemRead::getClubProfileId).toList()).stream()
+                .collect(Collectors.toMap(ClubMemberDisplayRow::clubProfileId, Function.identity()));
+        List<ItemReadMemberResponse> readers = reads.stream()
+                .map(read -> toMemberResponse(read.getClubProfileId(), read.getLastReadAt(), membersByProfileId.get(read.getClubProfileId())))
                 .toList();
         int readCount = readers.size();
         int activeMemberCount = activeMembers.size();
+        var readProfileIds = reads.stream().map(ClubBoardItemRead::getClubProfileId).collect(Collectors.toSet());
+        long activeReadCount = activeMembers.stream()
+                .filter(member -> readProfileIds.contains(member.clubProfile().getClubProfileId())).count();
         return new BoardItemReadStatusResponse(
                 boardItem.getBoardItemId(),
                 readCount,
                 activeMemberCount,
-                Math.max(activeMemberCount - readCount, 0),
+                Math.max(activeMemberCount - Math.toIntExact(activeReadCount), 0),
                 readers
         );
     }
@@ -104,19 +108,16 @@ public class ClubContentReadService {
     private ItemReadMemberResponse toMemberResponse(
             Long clubProfileId,
             LocalDateTime lastReadAt,
-            ClubAccessResolver.ClubMemberSnapshot snapshot
+            ClubMemberDisplayRow snapshot
     ) {
-        if (snapshot == null) {
-            return null;
-        }
-        ClubProfile clubProfile = snapshot.clubProfile();
         return new ItemReadMemberResponse(
                 clubProfileId,
-                clubProfile.getDisplayName(),
-                imageFileUrlResolver.resolveImageUrl(clubProfile.getAvatarFileName()),
-                imageFileUrlResolver.resolveThumbnailUrl(clubProfile.getAvatarFileName()),
-                snapshot.membership().getRoleCode(),
-                lastReadAt.format(DATE_TIME_LABEL_FORMATTER)
+                snapshot == null ? "보존된 회원" : snapshot.displayName(),
+                imageFileUrlResolver.resolveImageUrl(snapshot == null ? null : snapshot.avatarFileName()),
+                imageFileUrlResolver.resolveThumbnailUrl(snapshot == null ? null : snapshot.avatarFileName()),
+                snapshot == null ? "MEMBER" : snapshot.roleCode(),
+                lastReadAt.format(DATE_TIME_LABEL_FORMATTER),
+                snapshot == null ? "UNKNOWN" : snapshot.membershipStatus()
         );
     }
 }

@@ -288,17 +288,18 @@ public class ClubFinanceOperationsService {
         return toPeriodResponse(period);
     }
 
+    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.MANDATORY)
     public FinancePeriod resolveWritablePeriod(Long clubId, Long financePeriodId, LocalDate effectiveDate) {
         FinancePeriod period;
         if (financePeriodId != null) {
-            period = financePeriodRepository.findByFinancePeriodIdAndClubId(financePeriodId, clubId)
+            period = financePeriodRepository.findForUpdate(financePeriodId, clubId)
                     .orElseThrow(() -> new SemoException.ResourceNotFoundException(
                             "FinancePeriod",
                             "financePeriodId",
                             financePeriodId
                     ));
         } else {
-            period = financePeriodRepository.findContainingDate(clubId, effectiveDate).stream().findFirst().orElse(null);
+            period = financePeriodRepository.findContainingDateForUpdate(clubId, effectiveDate).stream().findFirst().orElse(null);
         }
         if (period == null) {
             return null;

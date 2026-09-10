@@ -7,6 +7,8 @@ public record ScheduleEventAttendanceMemberResponse(
         String participationStatus,
         String attendanceStatus,
         String checkedInAtLabel,
-        String attendanceNote
+        String attendanceNote,
+        String membershipStatus,
+        boolean canUpdateAttendance
 ) {
 }

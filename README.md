@@ -521,3 +521,6 @@
 회귀 검사: `./gradlew :semo-back-service:test --tests '*PersonalSpaceServiceTest' --tests '*PersonalShowcaseServiceTest' --tests '*ClubJoinRequestServiceTest'`. H2 검증과 실제 MySQL 반영/실행 결과는 구분합니다.
 
 2026-09-10 개발 연결 `kimd0.iptime.org:23306 / SEMO`에 위 2개 설정 테이블을 추가했습니다(121→123개). 2개 외래 키, 빈 기본 상태, 해당 생성문의 재실행, 새로운 집계 SQL 2개의 실제 MySQL 실행을 확인했습니다. 백업·실행 범위는 저장소 밖 `/Users/harry/Documents/Codex/2026-09-10/semo-trophies/db-verification.json`에 있습니다. 애플리케이션 재시작·배포는 별도입니다.
+
+
+종료 임기 지표 보존: 기존 DB에 `src/main/resources/db/ddl/semo_term_metrics_snapshot_apply.sql`을 먼저 적용합니다. 새 종료는 종료 시점에 보존하고, 이전 종료 임기는 남아 있는 기록으로 한 번 이관해 출처를 구분합니다. 세부 조회·마감·트로피 전시 계약은 `../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md`를 따릅니다.

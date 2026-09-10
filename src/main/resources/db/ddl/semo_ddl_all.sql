@@ -1272,6 +1272,23 @@ CREATE TABLE IF NOT EXISTS club_operating_term (
 CREATE INDEX idx_club_operating_term_status
     ON club_operating_term (club_id, status_code, start_date, club_operating_term_id);
 
+CREATE TABLE IF NOT EXISTS club_term_metrics_snapshot (
+    club_operating_term_id BIGINT PRIMARY KEY,
+    todo_count INT NOT NULL,
+    schedule_count INT NOT NULL,
+    tournament_count INT NOT NULL,
+    finance_obligation_count INT NOT NULL,
+    finance_request_count INT NOT NULL,
+    finance_expense_amount DECIMAL(20,2) NOT NULL,
+    currency_code VARCHAR(3) NOT NULL,
+    snapshot_source VARCHAR(20) NOT NULL,
+    recorded_at DATETIME NOT NULL,
+    criteria_version INT NOT NULL,
+    CONSTRAINT fk_club_term_metrics_term FOREIGN KEY (club_operating_term_id)
+        REFERENCES club_operating_term(club_operating_term_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
 ALTER TABLE finance_period
     ADD CONSTRAINT fk_finance_period_operating_term
         FOREIGN KEY (club_operating_term_id) REFERENCES club_operating_term(club_operating_term_id);

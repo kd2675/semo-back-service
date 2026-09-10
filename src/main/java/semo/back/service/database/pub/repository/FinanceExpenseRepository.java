@@ -61,6 +61,7 @@ public interface FinanceExpenseRepository extends JpaRepository<FinanceExpense, 
             where expense.clubId = :clubId
               and expense.spentAt >= :from
               and expense.spentAt < :toExclusive
+              and expense.statusCode = 'POSTED'
             """)
     BigDecimal sumAmountWithinTerm(Long clubId, LocalDateTime from, LocalDateTime toExclusive);
 }

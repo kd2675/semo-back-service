@@ -300,6 +300,7 @@ public class ClubHandoverService {
                     .orElse(null);
         }
         if (currentTerm != null) {
+            clubHandoverReadProjectionService.captureTermMetrics(clubId, currentTerm, now);
             currentTerm.close(access.clubProfile().getClubProfileId(), now);
         }
         if (sourceTerm != null) {
@@ -330,7 +331,9 @@ public class ClubHandoverService {
         if (!"ACTIVE".equals(term.getStatusCode())) {
             throw new SemoException.ConflictException("진행 중인 운영 임기만 종료할 수 있습니다.");
         }
-        term.close(access.clubProfile().getClubProfileId(), LocalDateTime.now());
+        LocalDateTime closedAt = LocalDateTime.now();
+        clubHandoverReadProjectionService.captureTermMetrics(clubId, term, closedAt);
+        term.close(access.clubProfile().getClubProfileId(), closedAt);
         ClubActivityContextHolder.setDetails(
                 "운영 임기 '" + term.getTermName() + "'을 종료했습니다.",
                 "운영 임기를 종료하지 못했습니다."

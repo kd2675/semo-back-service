@@ -40,6 +40,22 @@ public interface ClubScheduleEventRepository extends JpaRepository<ClubScheduleE
     List<ClubScheduleEvent> findAllActiveEvents(Long clubId);
 
     @Query("""
+            select e from ClubScheduleEvent e
+            where e.clubId = :clubId and e.eventStatus <> 'CANCELLED' and e.participationEnabled = true
+              and coalesce(e.endAt, e.startAt) >= :todayStart
+            order by e.startAt asc, e.eventId asc
+            """)
+    List<ClubScheduleEvent> findNextAttendanceEvents(Long clubId, LocalDateTime todayStart, Pageable pageable);
+
+    @Query("""
+            select e from ClubScheduleEvent e
+            where e.clubId = :clubId and e.eventStatus <> 'CANCELLED' and e.participationEnabled = true
+              and coalesce(e.endAt, e.startAt) < :todayStart
+            order by e.startAt desc, e.eventId desc
+            """)
+    List<ClubScheduleEvent> findRecentAttendanceEvents(Long clubId, LocalDateTime todayStart, Pageable pageable);
+
+    @Query("""
             select e
             from ClubScheduleEvent e
             where e.clubId = :clubId

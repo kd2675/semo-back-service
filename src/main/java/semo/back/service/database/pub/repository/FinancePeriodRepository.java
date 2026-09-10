@@ -38,6 +38,14 @@ public interface FinancePeriodRepository extends JpaRepository<FinancePeriod, Lo
             """)
     List<FinancePeriod> findContainingDate(Long clubId, LocalDate date);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select period from FinancePeriod period
+            where period.clubId = :clubId and period.startDate <= :date and period.endDate >= :date
+            order by period.financePeriodId
+            """)
+    List<FinancePeriod> findContainingDateForUpdate(Long clubId, LocalDate date);
+
     @Query("""
             select count(period)
             from FinancePeriod period

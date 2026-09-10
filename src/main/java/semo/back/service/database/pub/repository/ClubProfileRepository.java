@@ -15,6 +15,26 @@ public interface ClubProfileRepository extends JpaRepository<ClubProfile, Long> 
 
     List<ClubProfile> findByClubMemberIdIn(Collection<Long> clubMemberIds);
 
+    @Query("""
+            select new semo.back.service.database.pub.repository.ClubMemberDisplayRow(
+                profile.clubProfileId, profile.displayName, profile.avatarFileName, member.roleCode, member.membershipStatus)
+            from ClubProfile profile, ClubMember member
+            where profile.clubMemberId = member.clubMemberId and member.clubId = :clubId
+              and profile.clubProfileId in :clubProfileIds
+            """)
+    List<ClubMemberDisplayRow> findMemberDisplays(Long clubId, Collection<Long> clubProfileIds);
+
+    @Query("""
+            select new semo.back.service.database.pub.repository.ClubMemberDisplayRow(
+                profile.clubProfileId, profile.displayName, profile.avatarFileName, member.roleCode, member.membershipStatus)
+            from ClubProfile profile, ClubMember member
+            where profile.clubMemberId = member.clubMemberId and member.clubId = :clubId
+              and (member.membershipStatus = 'ACTIVE' or exists (
+                  select participant.clubEventParticipantId from ClubEventParticipant participant
+                  where participant.eventId = :eventId and participant.clubProfileId = profile.clubProfileId))
+            """)
+    List<ClubMemberDisplayRow> findAttendanceMembers(Long clubId, Long eventId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select profile from ClubProfile profile where profile.clubProfileId = :clubProfileId")
     Optional<ClubProfile> findForUpdateByClubProfileId(Long clubProfileId);
