@@ -41,12 +41,14 @@ public class ClubEquipmentService {
         if (admin && !canView) throw new SemoException.ForbiddenException("물품 대여 운영 내역을 조회할 권한이 없습니다.");
         var catalog = items.findCatalog(clubId, admin, paging(itemPage));
         var feed = loans.findFeed(clubId, admin ? null : access.clubProfile().getClubProfileId(), activeOnly, paging(page));
-        var unavailable = catalog.isEmpty() ? Set.<Long>of() : new HashSet<>(loans.findUnavailableItemIds(catalog.stream().map(EquipmentItem::getEquipmentItemId).toList()));
+        var itemIds = catalog.stream().map(EquipmentItem::getEquipmentItemId).toList();
+        var unavailable = itemIds.isEmpty() ? Set.<Long>of() : new HashSet<>(loans.findUnavailableItemIds(itemIds));
+        var ownActive = itemIds.isEmpty() ? Set.<Long>of() : new HashSet<>(loans.findOwnActiveItemIds(itemIds, access.clubProfile().getClubProfileId()));
         var itemById = items.findAllById(feed.stream().map(EquipmentLoan::getEquipmentItemId).distinct().toList()).stream().collect(Collectors.toMap(EquipmentItem::getEquipmentItemId, Function.identity()));
         var profileById = profiles.findAllById(feed.stream().map(EquipmentLoan::getRequesterClubProfileId).distinct().toList()).stream().collect(Collectors.toMap(ClubProfile::getClubProfileId, Function.identity()));
         Long scope = admin ? null : access.clubProfile().getClubProfileId();
         return new Home(clubId, canView, canManage,
-                catalog.stream().map(item -> toItem(item, !unavailable.contains(item.getEquipmentItemId()))).toList(), catalog.hasNext(),
+                catalog.stream().map(item -> toItem(item, !unavailable.contains(item.getEquipmentItemId()), ownActive.contains(item.getEquipmentItemId()))).toList(), catalog.hasNext(),
                 feed.stream().map(loan -> toLoan(loan, itemById.get(loan.getEquipmentItemId()), profileById.get(loan.getRequesterClubProfileId()), access)).toList(), feed.hasNext(),
                 loans.countPending(clubId, scope), loans.countOverdue(clubId, scope, LocalDateTime.now()));
     }
@@ -54,7 +56,8 @@ public class ClubEquipmentService {
     @Transactional(transactionManager = "pubTransactionManager")
     @RecordClubActivity(subject = "물품대여")
     public Item saveItem(Long clubId, Long itemId, String userKey, CatalogRequest request) {
-        requireManage(requireAccess(clubId, userKey));
+        var access = requireAccess(clubId, userKey);
+        requireManage(access);
         String name = text(request.name(), 120, true);
         EquipmentItem item = itemId == null ? EquipmentItem.builder().clubId(clubId).build() : lockItem(clubId, itemId);
         boolean held = itemId != null && !loans.findHeldForUpdate(itemId).isEmpty();
@@ -62,7 +65,8 @@ public class ClubEquipmentService {
         item.update(name, text(request.description(), 1000, false), text(request.location(), 200, false), request.active());
         items.save(item);
         activity(name, "물품 정보를 저장했습니다.");
-        return toItem(item, !held);
+        boolean ownActive = loans.existsByEquipmentItemIdAndRequesterClubProfileIdAndStatusCodeIn(item.getEquipmentItemId(), access.clubProfile().getClubProfileId(), List.of("REQUESTED", "APPROVED", "BORROWED"));
+        return toItem(item, !held, ownActive);
     }
 
     @Transactional(transactionManager = "pubTransactionManager")
@@ -132,7 +136,7 @@ public class ClubEquipmentService {
         if (page < 0 || page > 10000) throw new SemoException.ValidationException("페이지 범위를 확인해주세요.");
         return PageRequest.of(page, 30);
     }
-    private Item toItem(EquipmentItem item, boolean available) { return new Item(item.getEquipmentItemId(), item.getName(), item.getDescription(), item.getLocation(), item.isActive(), item.isActive() && available); }
+    private Item toItem(EquipmentItem item, boolean available, boolean hasActiveRequest) { return new Item(item.getEquipmentItemId(), item.getName(), item.getDescription(), item.getLocation(), item.isActive(), item.isActive() && available, hasActiveRequest); }
     private Loan toLoan(EquipmentLoan loan, EquipmentItem item, ClubProfile profile, ClubAccessResolver.ClubAccess access) {
         return new Loan(loan.getEquipmentLoanId(), loan.getEquipmentItemId(), item == null ? "보존된 물품" : item.getName(), profile == null ? "알 수 없는 회원" : profile.getDisplayName(), loan.getStatusCode(), loan.getDueAt(), loan.getPurpose(), loan.getReviewNote(), loan.getCreatedAt(), loan.getProcessedAt(), loan.getRequesterClubProfileId().equals(access.clubProfile().getClubProfileId()), "BORROWED".equals(loan.getStatusCode()) && loan.getDueAt().isBefore(LocalDateTime.now()));
     }

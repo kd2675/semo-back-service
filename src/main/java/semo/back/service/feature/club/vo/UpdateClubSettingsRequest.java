@@ -26,6 +26,18 @@ public record UpdateClubSettingsRequest(
         String regionDepth1Name,
 
         @Size(max = 60, message = "시군구명은 60자 이하여야 합니다.")
-        String regionDepth2Name
+        String regionDepth2Name,
+
+        @Size(min = 1, max = 120, message = "모임 이름은 1~120자여야 합니다.")
+        String name,
+
+        @Size(max = 2000, message = "모임 소개는 2000자 이하여야 합니다.")
+        String description
 ) {
+    public UpdateClubSettingsRequest(String activityCategory, List<String> activityTags, String affiliationType,
+                                     String regionScope, String regionDepth1Code, String regionDepth2Code,
+                                     String regionDepth1Name, String regionDepth2Name) {
+        this(activityCategory, activityTags, affiliationType, regionScope, regionDepth1Code, regionDepth2Code,
+                regionDepth1Name, regionDepth2Name, null, null);
+    }
 }

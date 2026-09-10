@@ -112,6 +112,37 @@ class EquipmentReservationIntegrationTest {
     }
 
     @Test
+    void equipment_pendingRequestOnAnotherFeedPage_marksOwnCatalogItem() {
+        requestItem(createItem(), member);
+        assertThat(equipment.getHome(clubId, member, false, 0, 1, false).items())
+                .singleElement().extracting(EquipmentContracts.Item::hasActiveRequest).isEqualTo(true);
+    }
+
+    @Test
+    void equipment_anotherMembersPendingRequest_keepsOwnCatalogRequestAvailable() {
+        requestItem(createItem(), member);
+        assertThat(equipment.getHome(clubId, otherMember, false, 0, 0, true).items())
+                .singleElement().extracting(EquipmentContracts.Item::hasActiveRequest).isEqualTo(false);
+    }
+
+    @Test
+    void equipment_cancelledRequest_clearsOwnActiveCatalogState() {
+        Long id = requestItem(createItem(), member);
+        equipment.changeStatus(clubId, id, member, new EquipmentContracts.StatusRequest("CANCELLED", null), true);
+        assertThat(equipment.getHome(clubId, member, false, 0, 0, false).items())
+                .singleElement().extracting(EquipmentContracts.Item::hasActiveRequest).isEqualTo(false);
+    }
+
+    @Test
+    void equipment_borrowedRequest_keepsOwnActiveCatalogState() {
+        Long id = requestItem(createItem(), member);
+        equipmentStatus(id, "APPROVED");
+        equipmentStatus(id, "BORROWED");
+        assertThat(equipment.getHome(clubId, member, false, 0, 0, true).items())
+                .singleElement().extracting(EquipmentContracts.Item::hasActiveRequest).isEqualTo(true);
+    }
+
+    @Test
     void equipment_concurrentApprovals_holdOnlyOnePhysicalItem() throws Exception {
         Long itemId = createItem();
         Long first = requestItem(itemId, member);

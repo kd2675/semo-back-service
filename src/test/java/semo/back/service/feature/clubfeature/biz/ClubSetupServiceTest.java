@@ -55,6 +55,13 @@ class ClubSetupServiceTest {
                 .containsExactly("FEATURES", "MEMBERS");
     }
 
+    @Test
+    void getSetup_memberStep_opensRecruitmentInMemberManagement() {
+        assertThat(setupService.getSetup(clubId, OWNER).steps().stream()
+                .filter(step -> step.key().equals("MEMBERS")).findFirst().orElseThrow().href())
+                .isEqualTo("/clubs/" + clubId + "/admin/members");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"BASIC", "REGULAR", "OPERATIONS"})
     void applyStarter_eachSupportedStarter_enablesAllPromisedFeatures(String key) {

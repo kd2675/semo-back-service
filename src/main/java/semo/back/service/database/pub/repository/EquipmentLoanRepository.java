@@ -31,6 +31,8 @@ public interface EquipmentLoanRepository extends JpaRepository<EquipmentLoan, Lo
     boolean existsByEquipmentItemIdAndRequesterClubProfileIdAndStatusCodeIn(Long itemId, Long profileId, Collection<String> statuses);
     @Query("select distinct loan.equipmentItemId from EquipmentLoan loan where loan.equipmentItemId in :itemIds and loan.statusCode in ('APPROVED','BORROWED')")
     List<Long> findUnavailableItemIds(Collection<Long> itemIds);
+    @Query("select distinct loan.equipmentItemId from EquipmentLoan loan where loan.equipmentItemId in :itemIds and loan.requesterClubProfileId = :profileId and loan.statusCode in ('REQUESTED','APPROVED','BORROWED')")
+    List<Long> findOwnActiveItemIds(Collection<Long> itemIds, Long profileId);
     @Query("select count(loan) from EquipmentLoan loan where loan.clubId = :clubId and loan.requesterClubProfileId = :profileId and (loan.statusCode = 'APPROVED' or (loan.statusCode = 'BORROWED' and loan.dueAt >= :now))")
     long countMemberActionable(Long clubId, Long profileId, LocalDateTime now);
     @Query("select count(loan) from EquipmentLoan loan where loan.clubId = :clubId and loan.statusCode = 'APPROVED'")
