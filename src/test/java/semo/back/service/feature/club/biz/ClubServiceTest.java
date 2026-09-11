@@ -531,6 +531,24 @@ class ClubServiceTest {
     }
 
     @Test
+    void updateClubSettings_retiredRegion_preservesLocationWhenEditingIntroduction() {
+        var created = createPhotoSettingsClub(null);
+        var existing = clubRepository.findById(created.clubId()).orElseThrow();
+        // Model a club saved before the administrative reorganization.
+        org.springframework.test.util.ReflectionTestUtils.setField(existing, "regionScope", "OFFLINE");
+        org.springframework.test.util.ReflectionTestUtils.setField(existing, "regionDepth1Code", "28");
+        org.springframework.test.util.ReflectionTestUtils.setField(existing, "regionDepth2Code", "28110");
+        org.springframework.test.util.ReflectionTestUtils.setField(existing, "regionDepth1Name", "인천광역시");
+        org.springframework.test.util.ReflectionTestUtils.setField(existing, "regionDepth2Name", "중구");
+        clubRepository.saveAndFlush(existing);
+
+        clubService.updateClubSettings(created.clubId(), "photo-owner", informationSettings("새 소개", null, null, null));
+        var saved = clubService.getMyClub(created.clubId(), "photo-owner");
+        assertThat(java.util.List.of(saved.summary(), saved.regionDepth2Code(), saved.regionLabel()))
+                .containsExactly("새 소개", "28110", "인천광역시 중구");
+    }
+
+    @Test
     void updateClubSettings_introductionOnly_preservesExistingTagRow() {
         var created = clubService.createClub("tag-owner", "Owner", new CreateClubRequest("달리기", "소개", "RUNNING", "PUBLIC", "OPEN", null));
         var tagId = clubActivityTagRepository.findByClubId(created.clubId()).getFirst().getClubActivityTagId();

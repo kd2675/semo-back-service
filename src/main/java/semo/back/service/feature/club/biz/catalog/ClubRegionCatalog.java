@@ -32,6 +32,21 @@ public class ClubRegionCatalog {
             String regionDepth1Name,
             String regionDepth2Name
     ) {
+        return resolve(regionScopeValue, regionDepth1Code, regionDepth2Code, regionDepth1Name, regionDepth2Name, false);
+    }
+
+    /** Saved clubs retain their region after administrative codes are retired. */
+    public ResolvedClubRegion resolveStored(
+            String regionScopeValue, String regionDepth1Code, String regionDepth2Code,
+            String regionDepth1Name, String regionDepth2Name
+    ) {
+        return resolve(regionScopeValue, regionDepth1Code, regionDepth2Code, regionDepth1Name, regionDepth2Name, true);
+    }
+
+    private ResolvedClubRegion resolve(
+            String regionScopeValue, String regionDepth1Code, String regionDepth2Code,
+            String regionDepth1Name, String regionDepth2Name, boolean allowRetired
+    ) {
         ensureCatalogLoaded();
         ClubRegionScope regionScope = resolveScope(regionScopeValue);
         if (regionScope == ClubRegionScope.NATIONWIDE) {
@@ -43,6 +58,9 @@ public class ClubRegionCatalog {
 
         RegionEntry depth1 = resolveDepth1(regionDepth1Code, regionDepth1Name);
         Depth2Entry depth2 = resolveDepth2(depth1, regionDepth2Code, regionDepth2Name);
+        if (!allowRetired && (depth1.deprecated() || (depth2 != null && depth2.deprecated()))) {
+            throw new SemoException.ValidationException("변경된 지역입니다. 현재 시·도와 시·군·구를 다시 선택해주세요.");
+        }
 
         return new ResolvedClubRegion(
                 regionScope.name(),
@@ -50,7 +68,8 @@ public class ClubRegionCatalog {
                 depth2 == null ? null : depth2.depth2Code(),
                 depth1.depth1Name(),
                 depth2 == null ? null : depth2.depth2Name(),
-                depth2 == null ? depth1.depth1Name() : depth1.depth1Name() + " " + depth2.depth2Name()
+                depth2 == null || depth1.depth1Name().equals(depth2.depth2Name())
+                        ? depth1.depth1Name() : depth1.depth1Name() + " " + depth2.depth2Name()
         );
     }
 
@@ -66,7 +85,7 @@ public class ClubRegionCatalog {
 
         String normalizedDepth1Name = trimToNull(regionDepth1Name);
         if (normalizedDepth1Name == null) {
-            throw new SemoException.ValidationException("오프라인 모임은 시도 코드를 선택해야 합니다.");
+            throw new SemoException.ValidationException("지역 모임은 주로 모이는 시·도를 선택해야 합니다.");
         }
 
         RegionEntry byName = regionByDepth1Name.get(normalizedDepth1Name);
@@ -110,7 +129,7 @@ public class ClubRegionCatalog {
         }
     }
 
-    private void ensureCatalogLoaded() {
+    private synchronized void ensureCatalogLoaded() {
         if (regionByDepth1Code != null) {
             return;
         }
@@ -122,6 +141,7 @@ public class ClubRegionCatalog {
                             entry.depth1Code(),
                             entry.depth1Name(),
                             entry.depth2List(),
+                            entry.deprecated(),
                             entry.depth2List().stream().collect(Collectors.toUnmodifiableMap(Depth2Entry::depth2Code, Function.identity())),
                             entry.depth2List().stream().collect(Collectors.toUnmodifiableMap(Depth2Entry::depth2Name, Function.identity()))
                     ))
@@ -145,7 +165,8 @@ public class ClubRegionCatalog {
     private record RegionEntryJson(
             String depth1Code,
             String depth1Name,
-            List<Depth2Entry> depth2List
+            List<Depth2Entry> depth2List,
+            boolean deprecated
     ) {
     }
 
@@ -153,6 +174,7 @@ public class ClubRegionCatalog {
             String depth1Code,
             String depth1Name,
             List<Depth2Entry> depth2List,
+            boolean deprecated,
             Map<String, Depth2Entry> depth2ByCode,
             Map<String, Depth2Entry> depth2ByName
     ) {
@@ -160,7 +182,8 @@ public class ClubRegionCatalog {
 
     private record Depth2Entry(
             String depth2Code,
-            String depth2Name
+            String depth2Name,
+            boolean deprecated
     ) {
     }
 

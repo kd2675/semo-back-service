@@ -286,13 +286,10 @@ public class ClubService {
                 request == null || request.affiliationType() == null ? current.getAffiliationType() : request.affiliationType(),
                 current.getCategoryKey()
         );
-        ClubRegionCatalog.ResolvedClubRegion resolvedRegion = clubRegionCatalog.resolve(
-                updatesRegion ? request.regionScope() : current.getRegionScope(),
-                updatesRegion ? request.regionDepth1Code() : current.getRegionDepth1Code(),
-                updatesRegion ? request.regionDepth2Code() : current.getRegionDepth2Code(),
-                updatesRegion ? request.regionDepth1Name() : current.getRegionDepth1Name(),
-                updatesRegion ? request.regionDepth2Name() : current.getRegionDepth2Name()
-        );
+        ClubRegionCatalog.ResolvedClubRegion resolvedRegion = updatesRegion
+                ? clubRegionCatalog.resolve(request.regionScope(), request.regionDepth1Code(), request.regionDepth2Code(),
+                        request.regionDepth1Name(), request.regionDepth2Name())
+                : resolveStoredRegion(current);
         String imageFileName = resolveClubImageFileName(current.getImageFileName(), request);
 
         ClubActivityContextHolder.setDetails(
@@ -663,7 +660,7 @@ public class ClubService {
     }
 
     private ClubRegionCatalog.ResolvedClubRegion resolveStoredRegion(Club club) {
-        return clubRegionCatalog.resolve(
+        return clubRegionCatalog.resolveStored(
                 club.getRegionScope() == null ? ClubRegionScope.NATIONWIDE.name() : club.getRegionScope(),
                 club.getRegionDepth1Code(),
                 club.getRegionDepth2Code(),
