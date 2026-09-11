@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import semo.back.service.feature.club.biz.PublicClubDiscoveryService;
 import semo.back.service.feature.club.vo.PublicClubPageResponse;
+import semo.back.service.feature.club.vo.ClubDiscoveryFilter;
 import semo.back.service.feature.club.vo.PublicClubSummaryResponse;
 import web.common.core.response.base.dto.ResponseDataDTO;
 
@@ -23,8 +24,13 @@ public class PublicClubDiscoveryController {
 
     @GetMapping
     public ResponseDataDTO<PublicClubPageResponse> search(@RequestParam(defaultValue = "") String query,
-                                                        @RequestParam(defaultValue = "0") int page) {
-        return ResponseDataDTO.of(discovery.search(query, page), "공개 모임 검색 성공");
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(required = false) String category, @RequestParam(required = false) String tag,
+            @RequestParam(required = false) String regionScope, @RequestParam(required = false) String province,
+            @RequestParam(required = false) String district, @RequestParam(required = false) String membership,
+            @RequestParam(required = false) String affiliation, @RequestParam(required = false) String sort) {
+        return ResponseDataDTO.of(discovery.search(query, page,
+                new ClubDiscoveryFilter(category, tag, regionScope, province, district, membership, affiliation, sort)), "공개 모임 검색 성공");
     }
 
     @GetMapping("/{clubId}")
