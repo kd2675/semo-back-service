@@ -2,6 +2,8 @@ package semo.back.service.database.pub;
 
 import com.zaxxer.hikari.HikariDataSource;
 import semo.back.service.common.datasource.RoutingDataSource;
+import semo.back.service.common.datasource.SchemaGenerationGuard;
+import org.springframework.core.env.Environment;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -73,8 +75,12 @@ public class PubDataConfig {
     public LocalContainerEntityManagerFactoryBean pubEntityManagerFactory(
             EntityManagerFactoryBuilder builder,
             @Qualifier("pubMasterDatasource") DataSource masterDataSource,
-            @Qualifier("pubSlave1Datasource") DataSource slave1DataSource
+            @Qualifier("pubSlave1Datasource") DataSource slave1DataSource,
+            Environment environment
     ) {
+        SchemaGenerationGuard.validate(ddlAuto,
+                environment.getProperty("database.datasource.pub.master.url", ""),
+                environment.getProperty("database.datasource.pub.slave1.url", ""));
         RoutingDataSource routingDataSource = new RoutingDataSource();
         Map<Object, Object> datasourceMap = new HashMap<Object, Object>() {
             {

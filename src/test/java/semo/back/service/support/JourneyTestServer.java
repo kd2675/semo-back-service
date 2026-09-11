@@ -29,14 +29,26 @@ import semo.back.service.database.pub.repository.FeatureCatalogRepository;
 public final class JourneyTestServer {
     public static void main(String[] args) {
         SpringApplication application = new SpringApplication(SemoBackServiceApplication.class, JourneyConfiguration.class, ProfileBadgeJourneyFixture.class, StatisticsJourneyFixture.class);
-        application.setAdditionalProfiles("test");
+        application.addInitializers(context -> validateDatabase(context.getEnvironment()));
         application.addListeners((ApplicationListener<ApplicationReadyEvent>) event -> {
             var context = event.getApplicationContext();
             TestCatalogSeeder.seedFeatureCatalogs(context.getBean(FeatureCatalogRepository.class));
             TestCatalogSeeder.seedDashboardWidgetCatalogs(context.getBean(DashboardWidgetCatalogRepository.class));
             TestCatalogSeeder.seedPositionPermissions(context.getBean(semo.back.service.database.pub.repository.FeaturePermissionCatalogRepository.class));
         });
-        application.run(args);
+        String[] safeArgs = java.util.stream.Stream.concat(java.util.Arrays.stream(args),
+                java.util.stream.Stream.of("--spring.profiles.active=test")).toArray(String[]::new);
+        application.run(safeArgs);
+    }
+
+    static void validateDatabase(org.springframework.core.env.Environment environment) {
+        for (String source : java.util.List.of("master", "slave1")) {
+            String url = environment.getProperty("database.datasource.pub." + source + ".url", "");
+            String driver = environment.getProperty("database.datasource.pub." + source + ".driver-class-name", "");
+            if (!url.startsWith("jdbc:h2:mem:") || !"org.h2.Driver".equals(driver)) {
+                throw new IllegalStateException("Journey server requires an isolated H2 memory database: " + source);
+            }
+        }
     }
 
     @TestConfiguration(proxyBeanMethods = false)
