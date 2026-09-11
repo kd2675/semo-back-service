@@ -1,5 +1,7 @@
 # semo-back-service
 
+활동 지역은 행정안전부 무료 공공데이터로 생성한 `src/main/resources/club/korea-regions.json`을 사용합니다. 새 선택은 현행 코드만 허용하고 기존 모임의 폐지 코드는 조회·지역 외 정보 수정에 보존합니다. 갱신 명령, API 인증키 설정과 백엔드 우선 배포 순서는 [지역 데이터 가이드](../semo-front-service/SEMO_REGION_GUIDE.md)를 따릅니다.
+
 ## 로컬 환경 파일
 
 이 프로젝트의 `.env.example`/`.env`로 `SEMO_DB_*`, `SEMO_AUTH_BASE_URL`, `IMAGE_BACK_BASE_URL`, `ATTACHMENT_INTERNAL_TOKEN`을 설정합니다. 첨부파일 토큰은 image 서버와 맞춥니다.
@@ -559,3 +561,26 @@
 비공개 전환 후에도 기존 신청자는 본인 PENDING 가입 신청을 취소할 수 있습니다. 취소와 심사는 같은 신청 행 잠금을 사용해 승인이 취소 상태로 덮이지 않으며, 취소 후 신청별 트로피·활동 소개 조회는 차단됩니다. 시작 화면 대기 목록의 취소와 관련 캐시 갱신 계약은 프론트 기능 가이드를 따릅니다.
 
 검증은 루트의 `./gradlew :semo-back-service:test --tests 'semo.back.service.feature.club.*' --tests 'semo.back.service.feature.clubfeature.*'`와, 폐기 가능한 `journeyServer` 실행 후 이 디렉터리의 `node scripts/verify-club-information.mjs`를 사용합니다. HTTP 스크립트는 127.0.0.1:30280의 H2 표식을 확인한 뒤 테스트 데이터를 작성하며 실제 사용자 데이터와 운영 OAuth를 대신하지 않습니다.
+
+
+### Account and membership settings (2026-09-11)
+
+- `GET/PUT /api/semo/v1/profile/notification-settings?clubId=...`: omit clubId for the account setting. Per-club writes require active membership. The publisher applies account and club preferences before inserting notifications; existing inbox entries remain.
+- `GET/POST /api/semo/v1/clubs/{clubId}/membership/withdrawal`: inspect departure options and withdraw with explicit confirmation. Owners must choose an active successor or close a club with no other current members. Closing also cancels pending join requests.
+- `GET/POST /api/semo/v1/profile/withdrawal`: inspect owned clubs and disconnect the SEMO profile. The shared authentication account is retained. Shared records and immutable awards keep their foreign keys; personal identity/settings and public badge selection are cleared. Re-entry creates a new service profile. No shared-auth deletion endpoint is called.
+- `PUT /api/semo/v1/clubs/{clubId}/profile` accepts optional `tagline` (255 characters); omission preserves it and an empty string clears it.
+- DDL: `semo_ddl_all.sql` includes `profile_notification_preference`; existing schemas use `semo_notification_preferences_apply.sql`. Applied to development SEMO on 2026-09-11.
+- Validation: `AccountSettingsIntegrationTest` and `node scripts/verify-account-settings.mjs` against `journeyServer` cover scope/authorization, persistence, departure, rejoin, ownership transfer and anonymization.
+- Destructive Hibernate DDL is now refused for persistent databases by `SchemaGenerationGuard`. `JourneyTestServer` explicitly selects test and rejects non-memory URLs/drivers before creating database beans. Safety tests cover MySQL, a persistent replica, a file database and a wrong driver.
+
+### 공개 모임 검색 조건
+
+`GET /api/semo/v1/discovery/clubs`는 `query`, `page`와 선택 필터 `category`, `tag`, `regionScope`, `province`, `district`, `membership`, `affiliation`, `sort=LATEST|NAME`을 받습니다. 12개 단위 DB 페이징과 전체 개수, 한국어 분류·활동 표시명/복수 단어 검색을 지원합니다. 로그인 필수·공개 및 활성 모임 한정 정책을 유지합니다. 기존 컬럼을 사용하며 DDL 변경은 없습니다. 프론트보다 먼저 백엔드를 재시작/배포합니다.
+
+회귀 검증: `./gradlew :semo-back-service:test --tests '*PublicClubDiscoverySearchTest' --tests '*ClubJoinRequestServiceTest' --tests '*ClubRegion*'`. HTTP 검증은 별도 `journeyServer`에서 `node semo-back-service/scripts/verify-club-discovery.mjs`를 실행합니다. UI 및 운영 검증 경계는 `../semo-front-service/SEMO_DISCOVERY_REVIEW.md`를 따릅니다.
+
+### 기본 프로필 활동지역
+
+`profile_user.activity_region_scope`, `activity_region_depth1_code`, `activity_region_depth2_code`는 nullable이며 자동 생성 프로필에는 모두 null입니다. `PUT /api/semo/v1/profile/activity-region`으로 본인 지역을 저장/해제하고 기존 summary/initialize/space 응답에서 조회합니다. 공통 지역 카탈로그로 검증하며 이름 수정/재로그인은 지역을 보존합니다. 기존 DB에는 `src/main/resources/db/ddl/semo_profile_activity_region_apply.sql`의 누락 컬럼만 먼저 적용해야 합니다. 2026-09-11 개발 DB(`kimd0.iptime.org:23306/SEMO`)에 세 nullable 컬럼을 `ALGORITHM=INSTANT`로 적용했습니다. 프로필 테이블 백업과 별도 로컬 MySQL 복원/변경 검증 후 실행했고, 기존 19건의 모든 원본 컬럼 해시가 적용 전후 일치하며 활동지역은 모두 미설정(NULL)입니다. 백업·검증 기록은 `/Users/harry/.codex/backups/semo-profile-region-20260911-171551/verification.json`에 보관합니다. 다른 환경은 현재 컬럼 상태를 먼저 확인하며 이미 적용된 DB에는 SQL을 재실행하지 않습니다. 이 적용 작업에서 기존 백엔드 프로세스는 재시작하지 않았습니다.
+
+검증: 루트에서 `./gradlew :semo-back-service:test --tests '*ProfileActivityRegionTest' --tests '*ProfileUserServiceTest' --tests '*ProfileControllerTest' --tests '*PersonalSpaceServiceTest' --tests '*PublicClubDiscoverySearchTest'`. `journeyServer`를 실행한 뒤 `node semo-back-service/scripts/verify-profile-region.mjs`로 격리 HTTP 검증을 실행합니다.
