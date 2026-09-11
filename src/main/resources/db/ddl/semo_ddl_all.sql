@@ -16,6 +16,9 @@ CREATE TABLE IF NOT EXISTS profile_user (
     display_name VARCHAR(100) NOT NULL,
     tagline VARCHAR(255) NULL,
     profile_color VARCHAR(20) NULL,
+    activity_region_scope VARCHAR(20) NULL,
+    activity_region_depth1_code VARCHAR(10) NULL,
+    activity_region_depth2_code VARCHAR(10) NULL,
     create_date DATETIME NOT NULL,
     update_date DATETIME NOT NULL,
     CONSTRAINT uk_profile_user_user_key UNIQUE (user_key)

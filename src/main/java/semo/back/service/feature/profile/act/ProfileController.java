@@ -22,6 +22,7 @@ import semo.back.service.feature.profile.biz.PersonalBadgeReceiptService;
 import semo.back.service.feature.profile.vo.ShowcaseContracts.*;
 import semo.back.service.feature.profile.vo.PersonalSpaceContracts.*;
 import semo.back.service.feature.profile.vo.ProfileSummaryResponse;
+import semo.back.service.feature.profile.vo.ActivityRegion;
 import web.common.core.response.base.dto.ResponseDataDTO;
 
 @RequirePrincipalRole
@@ -77,6 +78,11 @@ public class ProfileController {
     @GetMapping("/recognitions")
     public ResponseDataDTO<RecordPage<Recognition>> getRecognitions(UserContext userContext, @RequestParam(defaultValue = "0") int page) {
         return ResponseDataDTO.of(personalSpace.getRecognitions(requireUserKey(userContext), page), "내 자격·수료 기록 조회 성공");
+    }
+
+    @PutMapping("/activity-region")
+    public ResponseDataDTO<ProfileSummaryResponse> updateActivityRegion(UserContext context, @Valid @RequestBody ActivityRegion body) {
+        return ResponseDataDTO.of(profileUserService.updateActivityRegion(requireUserKey(context), body), "활동지역 저장 성공");
     }
 
     @PutMapping

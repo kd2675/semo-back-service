@@ -5,6 +5,8 @@ public record ProfileSummaryResponse(
         String userKey,
         String displayName,
         String tagline,
-        String profileColor
+        String profileColor,
+        ActivityRegion activityRegion,
+        String activityRegionLabel
 ) {
 }

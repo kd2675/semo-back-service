@@ -9,6 +9,8 @@ import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.ProfileUser;
 import semo.back.service.database.pub.repository.ProfileUserRepository;
 import semo.back.service.feature.profile.vo.ProfileSummaryResponse;
+import semo.back.service.feature.profile.vo.ActivityRegion;
+import semo.back.service.feature.club.biz.catalog.ClubRegionCatalog;
 import semo.back.service.feature.profile.vo.PersonalSpaceContracts.UpdateProfile;
 
 @Service
@@ -26,6 +28,7 @@ public class ProfileUserService {
     };
 
     private final ProfileUserRepository profileUserRepository;
+    private final ClubRegionCatalog regions;
 
     public ProfileSummaryResponse getProfileSummary(String userKey) {
         ProfileUser profile = profileUserRepository.findByUserKey(userKey)
@@ -63,6 +66,30 @@ public class ProfileUserService {
         return toSummary(profile);
     }
 
+    @Transactional(transactionManager = "pubTransactionManager")
+    public ProfileSummaryResponse updateActivityRegion(String userKey, ActivityRegion body) {
+        if (body == null) throw new SemoException.ValidationException("활동지역을 선택해주세요.");
+        boolean hasScope = StringUtils.hasText(body.regionScope());
+        boolean hasCodes = StringUtils.hasText(body.regionDepth1Code()) || StringUtils.hasText(body.regionDepth2Code());
+        if ((!hasScope || !"OFFLINE".equalsIgnoreCase(body.regionScope().trim())) && hasCodes) {
+            throw new SemoException.ValidationException("지역 코드는 지역 활동을 선택한 경우에만 지정할 수 있습니다.");
+        }
+        var region = hasScope ? regions.resolve(body.regionScope(), body.regionDepth1Code(), body.regionDepth2Code(), null, null) : null;
+        ProfileUser profile = profileUserRepository.findForUpdateByUserKey(userKey)
+                .orElseThrow(() -> new SemoException.ResourceNotFoundException("ProfileUser", "userKey", userKey));
+        profile.setActivityRegionScope(region == null ? null : region.regionScope());
+        profile.setActivityRegionDepth1Code(region == null ? null : region.regionDepth1Code());
+        profile.setActivityRegionDepth2Code(region == null ? null : region.regionDepth2Code());
+        return toSummary(profile);
+    }
+
+    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.MANDATORY)
+    public void lockActiveProfile(String userKey, Long expectedId) {
+        ProfileUser profile = profileUserRepository.findForUpdateByUserKey(userKey)
+                .orElseThrow(() -> new SemoException.UnauthorizedException("프로필을 다시 확인해주세요."));
+        if (!profile.getProfileId().equals(expectedId)) throw new SemoException.ConflictException("프로필이 변경되었습니다. 다시 시도해주세요.");
+    }
+
     @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.MANDATORY)
     protected ProfileUser getOrCreateProfile(String userKey, String userName) {
         return profileUserRepository.findByUserKey(userKey)
@@ -75,12 +102,16 @@ public class ProfileUserService {
     }
 
     private ProfileSummaryResponse toSummary(ProfileUser profile) {
+        var region = profile.getActivityRegionScope() == null ? null : regions.resolveStored(
+                profile.getActivityRegionScope(), profile.getActivityRegionDepth1Code(), profile.getActivityRegionDepth2Code(), null, null);
         return new ProfileSummaryResponse(
                 profile.getProfileId(),
                 profile.getUserKey(),
                 profile.getDisplayName(),
                 profile.getTagline(),
-                profile.getProfileColor()
+                profile.getProfileColor(),
+                region == null ? null : new ActivityRegion(region.regionScope(), region.regionDepth1Code(), region.regionDepth2Code()),
+                region == null ? null : region.regionLabel()
         );
     }
 

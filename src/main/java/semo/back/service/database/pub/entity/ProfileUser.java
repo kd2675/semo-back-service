@@ -36,6 +36,15 @@ public class ProfileUser extends CommonDateEntity {
     @Column(name = "tagline", length = 255)
     private String tagline;
 
+    @Column(name = "activity_region_scope", length = 20)
+    private String activityRegionScope;
+
+    @Column(name = "activity_region_depth1_code", length = 10)
+    private String activityRegionDepth1Code;
+
+    @Column(name = "activity_region_depth2_code", length = 10)
+    private String activityRegionDepth2Code;
+
     @Column(name = "profile_color", length = 20)
     private String profileColor;
 }
