@@ -81,4 +81,6 @@ public class Club extends CommonDateEntity {
 
     @Column(name = "active", nullable = false)
     private boolean active;
+
+    public void close() { this.active = false; }
 }

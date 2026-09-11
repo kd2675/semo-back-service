@@ -31,6 +31,14 @@ class ClubNotificationPublisherTest {
     @Mock
     private ClubMemberRepository clubMemberRepository;
 
+    @Mock
+    private NotificationPreferenceService notificationPreferences;
+
+    @org.junit.jupiter.api.BeforeEach
+    void allowNotifications() {
+        org.mockito.Mockito.lenient().when(notificationPreferences.allows(org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.any())).thenReturn(true);
+    }
+
     @InjectMocks
     private ClubNotificationPublisher clubNotificationPublisher;
 

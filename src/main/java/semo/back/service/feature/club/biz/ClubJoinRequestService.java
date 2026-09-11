@@ -95,6 +95,7 @@ public class ClubJoinRequestService {
         ProfileUser profileUser = requireProfileUser(userKey);
         List<ClubMember> memberships = clubMemberRepository.findByProfileId(profileUser.getProfileId());
         Set<Long> memberClubIds = memberships.stream()
+                .filter(member -> !"WITHDRAWN".equals(member.getMembershipStatus()))
                 .map(ClubMember::getClubId)
                 .collect(Collectors.toSet());
 
@@ -190,6 +191,8 @@ public class ClubJoinRequestService {
     public ClubJoinActionResponse submitJoinRequest(Long clubId, String userKey, SubmitClubJoinRequestRequest request) {
         ProfileUser profileUser = requireProfileUser(userKey);
         Club club = requireJoinableClub(clubId);
+        profileUser = profileUserRepository.findForUpdateByUserKey(userKey)
+                .orElseThrow(() -> new SemoException.UnauthorizedException("프로필을 다시 확인해주세요."));
         validateNoExistingMembership(club, profileUser.getProfileId());
 
         ClubJoinRequest existingRequest = clubJoinRequestRepository.findByClubIdAndProfileId(clubId, profileUser.getProfileId())
@@ -274,6 +277,7 @@ public class ClubJoinRequestService {
             String userKey,
             ReviewClubJoinRequestRequest request
     ) {
+        clubRepository.findForUpdate(clubId).orElseThrow(() -> new SemoException.ResourceNotFoundException("Club", "clubId", clubId));
         clubFeatureService.requireFeatureEnabled(clubId, "JOIN_REQUEST", "가입 신청");
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireAdmin(clubId, userKey);
         ClubJoinRequest joinRequest = clubJoinRequestRepository.findForUpdate(clubJoinRequestId, clubId)
@@ -569,12 +573,23 @@ public class ClubJoinRequestService {
 
     private void validateNoExistingMembership(Club club, Long profileId) {
         clubMemberRepository.findByClubIdAndProfileId(club.getClubId(), profileId).ifPresent(member -> {
-            throw new SemoException.ConflictException("이미 모임에 등록된 사용자입니다.");
+            if (!"WITHDRAWN".equals(member.getMembershipStatus())) {
+                throw new SemoException.ConflictException("이미 모임에 등록된 사용자입니다.");
+            }
         });
     }
 
     private ClubMember createMember(Club club, ProfileUser profileUser) {
+        if (profileUser.getUserKey().startsWith("withdrawn:")) throw new SemoException.ValidationException("탈퇴한 사용자는 승인할 수 없습니다.");
         LocalDateTime now = LocalDateTime.now();
+        ClubMember previous = clubMemberRepository.findByClubIdAndProfileId(club.getClubId(), profileUser.getProfileId()).orElse(null);
+        if (previous != null) {
+            if (!"WITHDRAWN".equals(previous.getMembershipStatus())) throw new SemoException.ConflictException("이미 가입한 모임입니다.");
+            previous.updateRoleCode(ROLE_MEMBER);
+            previous.markApproved(now);
+            clubProfileProvisioner.ensureProfile(previous, profileUser);
+            return previous;
+        }
         ClubMember membership = clubMemberRepository.save(ClubMember.builder()
                 .clubId(club.getClubId())
                 .profileId(profileUser.getProfileId())

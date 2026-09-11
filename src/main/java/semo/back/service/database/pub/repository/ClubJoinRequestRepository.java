@@ -32,5 +32,7 @@ public interface ClubJoinRequestRepository extends JpaRepository<ClubJoinRequest
 
     List<ClubJoinRequest> findByProfileIdAndClubIdIn(Long profileId, Collection<Long> clubIds);
 
+    List<ClubJoinRequest> findByProfileId(Long profileId);
+
     long countByClubIdAndRequestStatus(Long clubId, String requestStatus);
 }

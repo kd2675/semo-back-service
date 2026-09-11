@@ -37,6 +37,6 @@ public interface ProfileUserRepository extends JpaRepository<ProfileUser, Long> 
     @Query("select m.profileId from ClubMember m where m.clubMemberId = :memberId and m.clubId = :clubId")
     Optional<Long> findAchievementOwnerByMembership(Long clubId, Long memberId);
 
-    @Query("select p.profileId from ProfileUser p where p.profileId > :after order by p.profileId")
+    @Query("select p.profileId from ProfileUser p where p.profileId > :after and p.userKey not like 'withdrawn:%' order by p.profileId")
     List<Long> findAchievementOwnerBatch(Long after, org.springframework.data.domain.Pageable pageable);
 }

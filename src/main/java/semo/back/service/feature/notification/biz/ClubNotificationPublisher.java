@@ -19,6 +19,7 @@ public class ClubNotificationPublisher {
     private final ClubNotificationRepository clubNotificationRepository;
     private final ClubProfileRepository clubProfileRepository;
     private final ClubMemberRepository clubMemberRepository;
+    private final NotificationPreferenceService notificationPreferences;
 
     public void notifyClubProfile(Long recipientClubProfileId, NotificationCommand command) {
         ClubProfile clubProfile = clubProfileRepository.findById(recipientClubProfileId)
@@ -33,6 +34,7 @@ public class ClubNotificationPublisher {
                         "clubMemberId",
                         clubProfile.getClubMemberId()
                 ));
+        if (!"ACTIVE".equals(clubMember.getMembershipStatus())) return;
         notifyProfile(clubMember.getProfileId(), command);
     }
 
@@ -43,6 +45,7 @@ public class ClubNotificationPublisher {
         if (command == null) {
             throw new SemoException.ValidationException("알림 명령이 누락되었습니다.");
         }
+        if (!notificationPreferences.allows(recipientProfileId, command.clubId())) return;
         String eventKey = normalizeEventKey(recipientProfileId, command.eventKey());
         if (clubNotificationRepository.existsByEventKey(eventKey)) {
             return;

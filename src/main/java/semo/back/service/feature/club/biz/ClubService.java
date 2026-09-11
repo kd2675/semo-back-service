@@ -113,6 +113,7 @@ public class ClubService {
         }
 
         Long profileId = profileUserService.resolveProfileId(userKey, userName);
+        profileUserService.lockActiveProfile(userKey, profileId);
         LocalDateTime now = LocalDateTime.now();
         ClubClassificationSupport.ResolvedClubClassification resolvedClassification = clubClassificationSupport.resolveForWrite(
                 request.activityCategory(),
@@ -436,7 +437,7 @@ public class ClubService {
                 .clubProfileId(current.getClubProfileId())
                 .clubMemberId(current.getClubMemberId())
                 .displayName(displayName)
-                .tagline(current.getTagline())
+                .tagline(request.tagline() == null ? current.getTagline() : informationText(request.tagline(), 255, "모임 한 줄 소개"))
                 .introText(current.getIntroText())
                 .avatarFileName(avatarFileName)
                 .build());

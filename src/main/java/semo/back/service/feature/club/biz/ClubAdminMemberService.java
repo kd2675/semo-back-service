@@ -263,7 +263,7 @@ public class ClubAdminMemberService {
         boolean self = access.membership().getClubMemberId().equals(member.getClubMemberId());
         boolean ownerActor = ROLE_OWNER.equals(access.membership().getRoleCode());
         boolean targetOwner = ROLE_OWNER.equals(member.getRoleCode());
-        boolean canManage = !self && !targetOwner;
+        boolean canManage = !self && !targetOwner && !"WITHDRAWN".equals(member.getMembershipStatus());
         boolean canAssignPositions = STATUS_ACTIVE.equals(member.getMembershipStatus())
                 && (self || ownerActor || !targetOwner);
         boolean canApprove = canManage && STATUS_PENDING.equals(member.getMembershipStatus());
@@ -312,12 +312,18 @@ public class ClubAdminMemberService {
     }
 
     private void validateRoleMutation(ClubMember target) {
+        if ("WITHDRAWN".equals(target.getMembershipStatus())) {
+            throw new SemoException.ValidationException("탈퇴한 회원의 역할은 변경할 수 없습니다.");
+        }
         if (ROLE_OWNER.equals(target.getRoleCode())) {
             throw new SemoException.ForbiddenException("OWNER 역할은 이 화면에서 변경할 수 없습니다.");
         }
     }
 
     private void validateStatusMutation(ClubMember target, String normalizedStatus) {
+        if ("WITHDRAWN".equals(target.getMembershipStatus())) {
+            throw new SemoException.ValidationException("탈퇴한 회원은 직접 다시 가입해야 합니다.");
+        }
         if (STATUS_PENDING.equals(target.getMembershipStatus())) {
             throw new SemoException.ValidationException("가입 대기 멤버는 승인 버튼으로 처리해야 합니다.");
         }
