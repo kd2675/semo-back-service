@@ -11,6 +11,7 @@ public record ClubPresetResponse(
         List<String> featureDisplayNames,
         List<String> recommendedWidgetKeys,
         List<String> delegatedPositionNames,
+        // Exact enabled-menu content and order; widgets/positions are separate settings.
         boolean includedInCurrentConfiguration
 ) {
 }

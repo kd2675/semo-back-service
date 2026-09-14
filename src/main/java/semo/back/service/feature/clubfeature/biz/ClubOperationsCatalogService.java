@@ -216,10 +216,10 @@ public class ClubOperationsCatalogService {
                 .collect(Collectors.toSet());
         Map<String, String> displayNameByFeatureKey = features.stream()
                 .collect(Collectors.toMap(ClubFeatureResponse::featureKey, ClubFeatureResponse::displayName));
-        Set<String> enabledFeatureKeys = features.stream()
+        List<String> enabledFeatureKeys = features.stream()
                 .filter(ClubFeatureResponse::enabled)
                 .map(ClubFeatureResponse::featureKey)
-                .collect(Collectors.toSet());
+                .toList();
 
         return new ClubOperationsCatalogResponse(
                 clubId,
@@ -348,7 +348,7 @@ public class ClubOperationsCatalogService {
             PresetDefinition preset,
             Set<String> availableFeatureKeys,
             Map<String, String> displayNameByFeatureKey,
-            Set<String> enabledFeatureKeys
+            List<String> enabledFeatureKeys
     ) {
         List<String> featureKeys = preset.featureKeys().stream().filter(availableFeatureKeys::contains).toList();
         return new ClubPresetResponse(
@@ -360,7 +360,7 @@ public class ClubOperationsCatalogService {
                 featureKeys.stream().map(displayNameByFeatureKey::get).toList(),
                 preset.recommendedWidgetKeys(),
                 preset.positions().stream().map(PositionDefinition::displayName).toList(),
-                enabledFeatureKeys.containsAll(featureKeys)
+                !featureKeys.isEmpty() && enabledFeatureKeys.equals(featureKeys)
         );
     }
 

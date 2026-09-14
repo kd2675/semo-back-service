@@ -289,10 +289,47 @@ class ClubOperationsCatalogServiceIntegrationTest {
         assertThat(merged.appliedFeatureKeys()).contains("ROLE_MANAGEMENT", "VOLUNTEER_HOURS").doesNotContain("JOIN_REQUEST");
         assertThat(merged.appliedFeatureKeys()).containsExactlyElementsOf(merged.features().stream().filter(ClubFeatureResponse::enabled).map(ClubFeatureResponse::featureKey).toList());
         var preset = clubOperationsCatalogService.getCatalog(clubId, owner).presets().stream().filter(row -> row.presetKey().equals("STUDY")).findFirst().orElseThrow();
-        assertThat(preset.featureKeys()).doesNotContain("JOIN_REQUEST"); assertThat(preset.includedInCurrentConfiguration()).isTrue();
+        assertThat(preset.featureKeys()).doesNotContain("JOIN_REQUEST"); assertThat(preset.includedInCurrentConfiguration()).isFalse();
         var replaced = clubOperationsCatalogService.applyPreset(clubId, "STUDY", owner, new ApplyClubPresetRequest("REPLACE"));
         assertThat(replaced.appliedFeatureKeys()).contains("ROLE_MANAGEMENT").doesNotContain("JOIN_REQUEST", "VOLUNTEER_HOURS");
         assertThat(replaced.appliedFeatureKeys()).containsExactlyElementsOf(replaced.features().stream().filter(ClubFeatureResponse::enabled).map(ClubFeatureResponse::featureKey).toList());
+    }
+
+    @Test
+    void catalog_extraFeature_reportsCustomConfiguration() {
+        String owner = "preset-extra-feature";
+        Long clubId = createClub(owner, "운영자", "맞춤 구성");
+        var applied = clubOperationsCatalogService.applyPreset(clubId, "STUDY", owner, new ApplyClubPresetRequest("REPLACE"));
+        var keys = new java.util.ArrayList<>(applied.appliedFeatureKeys());
+        keys.add("VOLUNTEER_HOURS");
+        clubFeatureService.updateClubFeatures(clubId, owner, new UpdateClubFeaturesRequest(keys));
+        assertThat(clubOperationsCatalogService.getCatalog(clubId, owner).presets())
+                .filteredOn(preset -> preset.presetKey().equals("STUDY")).singleElement()
+                .returns(false, preset -> preset.includedInCurrentConfiguration());
+    }
+
+    @Test
+    void catalog_changedOrder_reportsCustomConfiguration() {
+        String owner = "preset-order-change";
+        Long clubId = createClub(owner, "운영자", "순서 변경");
+        var applied = clubOperationsCatalogService.applyPreset(clubId, "STUDY", owner, new ApplyClubPresetRequest("REPLACE"));
+        var keys = new java.util.ArrayList<>(applied.appliedFeatureKeys());
+        java.util.Collections.swap(keys, keys.indexOf("TODO"), keys.indexOf("NOTICE"));
+        clubFeatureService.updateClubFeatures(clubId, owner, new UpdateClubFeaturesRequest(keys));
+        assertThat(clubOperationsCatalogService.getCatalog(clubId, owner).presets())
+                .filteredOn(preset -> preset.presetKey().equals("STUDY")).singleElement()
+                .returns(false, preset -> preset.includedInCurrentConfiguration());
+    }
+
+    @Test
+    void catalog_restorePreset_matchesAfterReload() {
+        String owner = "preset-restore";
+        Long clubId = createClub(owner, "운영자", "원래 구성");
+        clubFeatureService.updateClubFeatures(clubId, owner, new UpdateClubFeaturesRequest(List.of("VOLUNTEER_HOURS")));
+        clubOperationsCatalogService.applyPreset(clubId, "STUDY", owner, new ApplyClubPresetRequest("REPLACE"));
+        assertThat(clubOperationsCatalogService.getCatalog(clubId, owner).presets())
+                .filteredOn(preset -> preset.presetKey().equals("STUDY")).singleElement()
+                .returns(true, preset -> preset.includedInCurrentConfiguration());
     }
 
     private void pauseFirstLock(Long clubId, CountDownLatch enteringLock, CountDownLatch continuePreset) {
