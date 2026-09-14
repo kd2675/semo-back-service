@@ -69,7 +69,7 @@ public class ClubSetupService {
         }
         long members = clubMemberRepository.countMembersByClubIdInAndMembershipStatus(List.of(clubId), "ACTIVE")
                 .stream().mapToLong(row -> row.getMemberCount()).sum();
-        steps.add(new Step("MEMBERS", "멤버와 함께 시작하기", "멤버 관리에서 가입 링크를 공유하고 새 멤버를 맞이하세요.",
+        steps.add(new Step("MEMBERS", "멤버와 함께 시작하기", "멤버 관리에서 모임 고유 번호를 공유하고 새 멤버를 맞이하세요.",
                 path + "/admin/members", members > 1));
         return new ClubSetupResponse(clubId, access.club().getName(),
                 (int) steps.stream().filter(Step::completed).count(), steps.size(), List.copyOf(steps), STARTERS, features);
