@@ -23,7 +23,7 @@ public final class CarpoolContracts {
             boolean mine, boolean canSeeMeetingDetails, List<String> allowedActions) {}
     public record Request(Long id, Long riderClubProfileId, String riderName, String note, String statusCode, boolean mine, LocalDateTime createdAt, LocalDateTime updatedAt, List<String> allowedActions) {}
     public record Event(Long id, Long rideId, Long requestId, String actionCode, String fromStatusCode, String toStatusCode, String note,
-            String actorName, String subjectName, int version, LocalDateTime createdAt) {}
+            String actorName, String actorMode, String subjectName, int version, LocalDateTime createdAt) {}
     public record Meeting(Long rideId, String meetingDetails) {
         @Override public String toString() { return "Meeting[rideId=" + rideId + ", private content omitted]"; }
     }

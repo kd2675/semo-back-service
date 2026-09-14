@@ -3,6 +3,7 @@ package semo.back.service.feature.schedule.vo;
 public record ScheduleEventSummaryResponse(
         Long eventId,
         String title,
+        String creatorMode,
         Long authorClubProfileId,
         String authorDisplayName,
         String authorAvatarImageUrl,

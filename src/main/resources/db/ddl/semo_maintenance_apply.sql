@@ -48,6 +48,7 @@ CREATE TABLE IF NOT EXISTS maintenance_ticket (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS maintenance_inspection (
+    actor_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
     maintenance_inspection_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     club_id BIGINT NOT NULL,
     maintenance_facility_id BIGINT NOT NULL,
@@ -72,6 +73,7 @@ CREATE TABLE IF NOT EXISTS maintenance_inspection (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS maintenance_event (
+    actor_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
     maintenance_event_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     club_id BIGINT NOT NULL,
     maintenance_ticket_id BIGINT NOT NULL,

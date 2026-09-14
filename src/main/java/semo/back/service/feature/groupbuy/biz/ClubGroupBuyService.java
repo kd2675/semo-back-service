@@ -67,7 +67,7 @@ public class ClubGroupBuyService {
         requirePage(page);
         List<GroupBuyCampaign> rows = campaigns.findPage(clubId, admin, PageRequest.of(page, PAGE_SIZE));
         boolean hasMore = !campaigns.findPage(clubId, admin, PageRequest.of(page + 1, PAGE_SIZE)).isEmpty();
-        return new GroupBuyHomeResponse(clubId, access.club().getName(), canManage(access), rows.stream().map(this::campaignResponse).toList(), page, hasMore);
+        return new GroupBuyHomeResponse(clubId, access.club().getName(), admin && canManage(access), rows.stream().map(this::campaignResponse).toList(), page, hasMore);
     }
 
     public GroupBuyDetailResponse getDetail(Long clubId, Long campaignId, String userKey, boolean admin, int page) {
@@ -272,7 +272,7 @@ public class ClubGroupBuyService {
         List<GroupBuyOrder> roster = admin ? orders.findByCampaignIdOrderByOrderIdDesc(campaignId, PageRequest.of(page, ORDER_PAGE_SIZE)) : List.of();
         Map<Long, ClubProfile> names = profiles.findAllById(roster.stream().map(GroupBuyOrder::getClubProfileId).distinct().toList()).stream().collect(Collectors.toMap(ClubProfile::getClubProfileId, Function.identity()));
         boolean hasMore = admin && !orders.findByCampaignIdOrderByOrderIdDesc(campaignId, PageRequest.of(page + 1, ORDER_PAGE_SIZE)).isEmpty();
-        return new GroupBuyDetailResponse(campaign.getClubId(), access.club().getName(), canManage(access), campaignResponse(campaign), optionRows,
+        return new GroupBuyDetailResponse(campaign.getClubId(), access.club().getName(), admin && canManage(access), campaignResponse(campaign), optionRows,
                 mine == null ? null : orderResponse(mine, access.clubProfile().getDisplayName()),
                 roster.stream().map(order -> orderResponse(order, names.containsKey(order.getClubProfileId()) ? names.get(order.getClubProfileId()).getDisplayName() : "탈퇴한 멤버")).toList(), page, hasMore,
                 admin ? orders.countByCampaignIdAndStatusCode(campaignId, "APPLIED") : mine != null && "APPLIED".equals(mine.getStatusCode()) ? 1 : 0);

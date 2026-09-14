@@ -85,6 +85,20 @@ class ClubCarpoolServiceIntegrationTest {
     void clearRecords() { reset(operations); operations.deleteAll(); events.deleteAll(); requests.deleteAll(); rides.deleteAll(); }
 
     @Test
+    void history_usageModeIsPersistedAndDoesNotFollowLaterRequestMode() {
+        var request = new org.springframework.mock.web.MockHttpServletRequest();
+        request.setAttribute(semo.back.service.feature.activity.biz.ClubUsageContext.ATTRIBUTE, "ADMIN");
+        org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(new org.springframework.web.context.request.ServletRequestAttributes(request));
+        try {
+            Long ride = ride(driver, 2);
+            request.setAttribute(semo.back.service.feature.activity.biz.ClubUsageContext.ATTRIBUTE, "USER");
+            assertThat(detail(ride, driver, false).events()).extracting(Event::actorMode).containsExactly("ADMIN");
+        } finally {
+            org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+        }
+    }
+
+    @Test
     void memberDriverCreatesOwnRide_andOwnerCannotEditApproveOrCompleteOnTheirBehalf() {
         Long ride = ride(driver, 2); Long request = apply(ride, rider);
         assertThat(rides.findById(ride).orElseThrow().getDriverClubProfileId()).isEqualTo(driverId);

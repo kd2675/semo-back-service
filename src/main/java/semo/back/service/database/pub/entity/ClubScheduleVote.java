@@ -24,6 +24,9 @@ import java.time.LocalTime;
 @AllArgsConstructor
 @Builder
 public class ClubScheduleVote extends CommonDateEntity {
+    @Column(name = "creator_mode", length = 10, updatable = false)
+    private String creatorMode;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "vote_id")

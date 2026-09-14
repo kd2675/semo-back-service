@@ -48,7 +48,7 @@ public class ClubReservationService {
         var spaceIds = Stream.concat(feed.stream(), schedule.stream()).map(SpaceReservation::getReservationSpaceId).distinct().toList();
         var spaceById = spaces.findAllById(spaceIds).stream().collect(Collectors.toMap(ReservationSpace::getReservationSpaceId, Function.identity()));
         var profileById = profiles.findAllById(feed.stream().map(SpaceReservation::getRequesterClubProfileId).distinct().toList()).stream().collect(Collectors.toMap(ClubProfile::getClubProfileId, Function.identity()));
-        return new Home(clubId, canView, canManage,
+        return new Home(clubId, canView, admin && canManage,
                 catalog.stream().map(this::toSpace).toList(), catalog.hasNext(),
                 feed.stream().map(booking -> toBooking(booking, spaceById.get(booking.getReservationSpaceId()), profileById.get(booking.getRequesterClubProfileId()), access)).toList(), feed.hasNext(),
                 schedule.stream().map(booking -> new Slot(booking.getSpaceReservationId(), booking.getReservationSpaceId(), spaceById.get(booking.getReservationSpaceId()).getName(), booking.getStartAt(), booking.getEndAt())).toList(), schedule.hasNext(),

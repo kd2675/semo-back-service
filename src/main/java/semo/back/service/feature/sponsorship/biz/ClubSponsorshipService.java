@@ -59,7 +59,7 @@ public class ClubSponsorshipService {
     @PersistenceContext(unitName = "pubEntityManager") private EntityManager entityManager;
 
     public Home getHome(Long clubId, String userKey, boolean admin, int page, String query, String status, boolean myOnly, Long agreementId) {
-        ClubAccess access = access(clubId, userKey); Access rights = rights(access); if (admin) requireView(rights);
+        ClubAccess access = access(clubId, userKey); Access rights = scopedRights(access, admin);
         PageRequest paging = page(page); String search = text(query, 100, false).toLowerCase(Locale.ROOT), filter = text(status, 20, true).toUpperCase(Locale.ROOT);
         if (!Set.of("ALL", "DRAFT", "ACTIVE", "CLOSED", "CANCELLED", "TERMINATED").contains(filter)) throw validation("협약 상태 필터를 확인해주세요.");
         List<SponsorshipAgreement> rows; boolean hasMore;
@@ -73,7 +73,7 @@ public class ClubSponsorshipService {
     }
 
     public Detail getDetail(Long clubId, Long agreementId, String userKey, boolean admin, int obligationPage, int eventPage, Long obligationId) {
-        ClubAccess access = access(clubId, userKey); Access rights = rights(access); if (admin) requireView(rights); SponsorshipAgreement agreement = agreement(clubId, agreementId); visible(agreement, rights);
+        ClubAccess access = access(clubId, userKey); Access rights = scopedRights(access, admin); SponsorshipAgreement agreement = agreement(clubId, agreementId); visible(agreement, rights);
         page(obligationPage); Long scope = rights.view() ? null : id(access); List<SponsorshipObligation> rows; boolean hasMore;
         if (obligationId == null) { var feed = obligations.findVisible(agreementId, scope, page(obligationPage)); rows = feed.getContent(); hasMore = feed.hasNext(); }
         else { SponsorshipObligation row = obligation(clubId, agreementId, obligationId); visible(row, access, rights); rows = List.of(row); hasMore = false; }
@@ -238,7 +238,7 @@ public class ClubSponsorshipService {
         return new Obligation(row.getSponsorshipObligationId(), row.getPartyCode(), row.getTitle(), row.getDescription(), row.getDueOn(), row.getStatusCode(), row.getAssigneeProfileId(), row.getAssigneeName(), mine, active.contains(row.getAssigneeProfileId()), within(agreement, row.getDueOn()), proof, resolutionId, time(row.getCreatedAt()), time(row.getUpdatedAt()), actions);
     }
     private static boolean canActivate(AgreementState state) { return state.total() <= 100 && state.club() > 0 && state.partner() > 0 && state.invalid() == 0 && state.open() == state.total(); }
-    private Event toEvent(SponsorshipEvent row, boolean reveal) { return new Event(row.getSponsorshipEventId(), row.getSponsorshipAgreementId(), row.getSponsorshipObligationId(), row.getSourceEventId(), row.getActionCode(), row.getFromStatusCode(), row.getToStatusCode(), reveal ? row.getNote() : "", reveal ? row.getEvidenceText() : null, reveal ? row.getEvidenceUrl() : null, reveal ? row.getActorName() : "", reveal ? row.getAssigneeName() : "", row.getVersion(), time(row.getCreatedAt())); }
+    private Event toEvent(SponsorshipEvent row, boolean reveal) { return new Event(row.getSponsorshipEventId(), row.getSponsorshipAgreementId(), row.getSponsorshipObligationId(), row.getSourceEventId(), row.getActionCode(), row.getFromStatusCode(), row.getToStatusCode(), reveal ? row.getNote() : "", reveal ? row.getEvidenceText() : null, reveal ? row.getEvidenceUrl() : null, reveal ? row.getActorName() : "", reveal ? row.getActorMode() : null, reveal ? row.getAssigneeName() : "", row.getVersion(), time(row.getCreatedAt())); }
     private void notifyActivation(SponsorshipEvent event) {
         obligations.findCurrentAssignees(event.getSponsorshipAgreementId()).forEach(person -> notifications.notifyClubProfile(person,
                 new NotificationCommand(event.getClubId(), "SPONSORSHIP_STATUS", "후원·협력 담당 알림", "협약이 활성화되었습니다. 담당 제공 항목과 기한을 확인해주세요.", "SPONSORSHIP_AGREEMENT", event.getSponsorshipAgreementId(),
@@ -251,6 +251,12 @@ public class ClubSponsorshipService {
     }
     private ClubProfile activeAssignee(Long clubId, Long profileId) { positive(profileId); ClubProfile person = profiles.findById(profileId).orElseThrow(() -> notFound("ClubProfile", profileId)); ClubMember member = members.findById(person.getClubMemberId()).filter(row -> clubId.equals(row.getClubId())).orElseThrow(() -> notFound("ClubProfile", profileId)); if (!"ACTIVE".equals(member.getMembershipStatus())) throw conflict("현재 활동 중인 담당자를 선택해주세요."); return person; }
     private record Access(boolean view, boolean manage) {}
+    private Access scopedRights(ClubAccess access, boolean admin) {
+        Access rights = rights(access);
+        if (admin) { requireView(rights); return rights; }
+        return new Access(false, false);
+    }
+
     private Access rights(ClubAccess access) { boolean manage = permissions.hasPermission(access, ClubCapability.SPONSORSHIP_MANAGE); return new Access(manage || permissions.hasPermission(access, ClubCapability.SPONSORSHIP_VIEW), manage); }
     private ClubAccess writeAccess(Long clubId, String userKey) { clubs.findForUpdate(clubId).filter(Club::isActive).orElseThrow(() -> notFound("Club", clubId)); return access(clubId, userKey); }
     private ClubAccess access(Long clubId, String userKey) { ClubAccess access = accessResolver.requireActiveMember(clubId, userKey); features.requireFeatureEnabled(clubId, "SPONSORSHIP", "후원·협력"); return access; }

@@ -214,7 +214,8 @@ class ClubVolunteerHoursServiceIntegrationTest {
         Home filtered = service.getHome(clubId, member, false, 8, "일치하지 않는 검색", "DRAFT", null);
         assertThat(filtered.claims()).isEmpty(); assertThat(filtered.approvedMinutes()).isEqualTo(50); assertThat(filtered.pendingCount()).isEqualTo(1);
         assertThatThrownBy(() -> service.getHome(clubId, owner, false, 0, "", "ALL", first)).isInstanceOf(SemoException.ResourceNotFoundException.class);
-        assertThat(detail(first, owner, false).claim().id()).isEqualTo(first);
+        assertThatThrownBy(() -> detail(first, owner, false)).isInstanceOf(SemoException.ResourceNotFoundException.class);
+        assertThat(detail(first, owner, true).claim().id()).isEqualTo(first);
         assertThatThrownBy(() -> detail(first, other, false)).isInstanceOf(SemoException.ResourceNotFoundException.class);
     }
 
@@ -234,7 +235,7 @@ class ClubVolunteerHoursServiceIntegrationTest {
         assertThatThrownBy(() -> run(claim, other, approve)).isInstanceOf(SemoException.ResourceNotFoundException.class);
         assertThatThrownBy(() -> service.command(clubId, claim, other, approve, true)).isInstanceOf(SemoException.ForbiddenException.class);
         assertThat(home(other, false).claims()).isEmpty();
-        grant(otherId, ClubCapability.VOLUNTEER_VIEW); assertThat(detail(claim, other, false).claim().id()).isEqualTo(claim);
+        grant(otherId, ClubCapability.VOLUNTEER_VIEW); assertThat(detail(claim, other, true).claim().id()).isEqualTo(claim);
         assertThatThrownBy(() -> run(claim, other, approve)).isInstanceOf(SemoException.ForbiddenException.class);
     }
 

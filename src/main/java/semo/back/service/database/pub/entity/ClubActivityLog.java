@@ -20,6 +20,9 @@ import semo.back.service.common.jpa.CommonDateEntity;
 @AllArgsConstructor
 @Builder
 public class ClubActivityLog extends CommonDateEntity {
+    @Column(name = "actor_mode", length = 10)
+    private String actorMode;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "club_activity_log_id")

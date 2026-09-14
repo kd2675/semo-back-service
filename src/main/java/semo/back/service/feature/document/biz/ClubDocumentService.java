@@ -40,7 +40,7 @@ public class ClubDocumentService {
         return new DocumentDtos.Page(result.map(document -> new DocumentDtos.Summary(document.getDocumentId(),
                 operator ? document.getDraftTitle() : document.getPublishedTitle(), document.getStatusCode(),
                 document.getPublishedVersion(), operator && document.isDraftPending(), document.getUpdatedAt())).toList(),
-                page, result.hasNext(), canManage(access), canOperate(access));
+                page, result.hasNext(), operator && canManage(access), canOperate(access));
     }
 
     public DocumentDtos.Detail detail(Long clubId, String userKey, Long documentId, boolean operator) {
@@ -75,6 +75,7 @@ public class ClubDocumentService {
         DocumentRecord document = documents.saveAndFlush(DocumentRecord.builder().clubId(clubId).statusCode("DRAFT")
                 .draftTitle(draft.title()).draftContent(draft.content()).draftReferenceUrl(draft.referenceUrl())
                 .draftPending(true).createdByClubProfileId(actor).updatedByClubProfileId(actor).build());
+        ClubActivityContextHolder.setSource("DOCUMENT", document.getDocumentId(), null);
         return detail(document, access, true);
     }
 
@@ -88,6 +89,7 @@ public class ClubDocumentService {
         requireEditable(document);
         document.editDraft(draft.title(), draft.content(), draft.referenceUrl(), access.clubProfile().getClubProfileId());
         documents.flush();
+        ClubActivityContextHolder.setSource("DOCUMENT", document.getDocumentId(), null);
         return detail(document, access, true);
     }
 
@@ -107,6 +109,7 @@ public class ClubDocumentService {
         document.publish(actor);
         documents.flush();
         ClubActivityContextHolder.setDetails("문서 #" + documentId + "의 " + document.getPublishedVersion() + "번째 버전을 발행했습니다.", "문서를 발행하지 못했습니다.");
+        ClubActivityContextHolder.setSource("DOCUMENT", document.getDocumentId(), document.getPublishedVersion());
         return detail(document, access, true);
     }
 
@@ -119,6 +122,7 @@ public class ClubDocumentService {
         requireEditable(document);
         document.archive(access.clubProfile().getClubProfileId());
         documents.flush();
+        ClubActivityContextHolder.setSource("DOCUMENT", document.getDocumentId(), null);
         return detail(document, access, true);
     }
 
@@ -159,7 +163,7 @@ public class ClubDocumentService {
         return new DocumentDtos.Detail(document.getDocumentId(), operator ? document.getDraftTitle() : published.getTitle(),
                 operator ? document.getDraftContent() : published.getContent(), operator ? document.getDraftReferenceUrl() : published.getReferenceUrl(),
                 document.getStatusCode(), document.getPublishedVersion(), operator && document.isDraftPending(),
-                operator ? document.getRevision() : null, canManage(access), canOperate(access));
+                operator ? document.getRevision() : null, operator && canManage(access), canOperate(access));
     }
     private DocumentDtos.DraftRequest validate(DocumentDtos.DraftRequest request) {
         if (request == null) throw new SemoException.ValidationException("문서 내용을 입력해주세요.");

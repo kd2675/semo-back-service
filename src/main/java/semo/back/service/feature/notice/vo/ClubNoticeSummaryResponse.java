@@ -3,6 +3,7 @@ package semo.back.service.feature.notice.vo;
 public record ClubNoticeSummaryResponse(
         Long noticeId,
         String title,
+        String creatorMode,
         String summary,
         String fileName,
         String imageUrl,

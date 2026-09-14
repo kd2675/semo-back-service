@@ -20,6 +20,7 @@ class ClubActivityAspectTest {
     @AfterEach
     void clearTransaction() {
         TransactionSynchronizationManager.clear();
+        org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
     }
 
     @Test
@@ -31,17 +32,21 @@ class ClubActivityAspectTest {
 
     @Test
     void recordActivity_rollbackCompleted_recordsFailureInSeparateTransaction() throws Throwable {
+        var request = new org.springframework.mock.web.MockHttpServletRequest();
+        request.setAttribute(ClubUsageContext.ATTRIBUTE, "ADMIN");
+        org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(new org.springframework.web.context.request.ServletRequestAttributes(request));
         beginTransaction();
         failActivity();
+        org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
         TransactionSynchronizationManager.getSynchronizations()
                 .forEach(sync -> sync.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
-        verify(recorder).recordFailureSafely(1L, "actor", "직책관리", "직책관리 작업에 실패했습니다.", "stale preview");
+        verify(recorder).recordFailureSafely(1L, "actor", "직책관리", "직책관리 작업에 실패했습니다.", "stale preview", "ADMIN");
     }
 
     @Test
     void recordActivity_failureWithoutTransaction_recordsImmediately() throws Throwable {
         failActivity();
-        verify(recorder).recordFailureSafely(1L, "actor", "직책관리", "직책관리 작업에 실패했습니다.", "stale preview");
+        verify(recorder).recordFailureSafely(1L, "actor", "직책관리", "직책관리 작업에 실패했습니다.", "stale preview", null);
     }
 
     private void beginTransaction() {

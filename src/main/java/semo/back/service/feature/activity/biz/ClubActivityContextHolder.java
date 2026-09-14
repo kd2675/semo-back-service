@@ -20,7 +20,7 @@ public final class ClubActivityContextHolder {
         if (draft == null) {
             return new Snapshot(null, null);
         }
-        return new Snapshot(draft.successDetail, draft.failureDetail);
+        return new Snapshot(draft.successDetail, draft.failureDetail, draft.source);
     }
 
     public static void pop() {
@@ -60,10 +60,19 @@ public final class ClubActivityContextHolder {
         return stack.peek();
     }
 
-    public record Snapshot(String successDetail, String failureDetail) {
+    public record Source(String type, Long id, Integer version) {}
+
+    public static void setSource(String type, Long id, Integer version) {
+        ActivityDraft draft = currentDraft();
+        if (draft != null && id != null) draft.source = new Source(type, id, version);
+    }
+
+    public record Snapshot(String successDetail, String failureDetail, Source source) {
+        public Snapshot(String successDetail, String failureDetail) { this(successDetail, failureDetail, null); }
     }
 
     private static final class ActivityDraft {
+        private Source source;
         private String successDetail;
         private String failureDetail;
     }

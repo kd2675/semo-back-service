@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS benefit_issuance (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS benefit_event (
+    actor_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
     benefit_event_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     club_id BIGINT NOT NULL,
     membership_benefit_id BIGINT NOT NULL,

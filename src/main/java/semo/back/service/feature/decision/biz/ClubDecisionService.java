@@ -144,6 +144,7 @@ public class ClubDecisionService {
                 "의사결정 초안 %s을 작성했습니다.".formatted(saved.getTitle()),
                 "의사결정 초안을 작성하지 못했습니다."
         );
+        ClubActivityContextHolder.setSource("DECISION", saved.getDecisionRecordId(), null);
         return loadResponse(clubId, saved.getDecisionRecordId());
     }
 
@@ -178,6 +179,7 @@ public class ClubDecisionService {
                 "의사결정 초안 %s을 수정했습니다.".formatted(record.getTitle()),
                 "의사결정 초안을 수정하지 못했습니다."
         );
+        ClubActivityContextHolder.setSource("DECISION", record.getDecisionRecordId(), null);
         return loadResponse(clubId, record.getDecisionRecordId());
     }
 
@@ -206,6 +208,7 @@ public class ClubDecisionService {
                 "의사결정 %s을 확정했습니다.".formatted(record.getTitle()),
                 "의사결정을 확정하지 못했습니다."
         );
+        ClubActivityContextHolder.setSource("DECISION", record.getDecisionRecordId(), null);
         return loadResponse(clubId, record.getDecisionRecordId());
     }
 
@@ -223,6 +226,7 @@ public class ClubDecisionService {
                 "회의록·결정 기록 %s을 보관했습니다.".formatted(record.getTitle()),
                 "회의록·결정 기록을 보관하지 못했습니다."
         );
+        ClubActivityContextHolder.setSource("DECISION", record.getDecisionRecordId(), null);
         return loadResponse(clubId, record.getDecisionRecordId());
     }
 

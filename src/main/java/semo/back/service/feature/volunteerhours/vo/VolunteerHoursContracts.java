@@ -25,7 +25,7 @@ public final class VolunteerHoursContracts {
             Long latestSubmissionEventId, Long latestApprovalEventId, String latestReviewNote, LocalDateTime submittedAt,
             LocalDateTime createdAt, LocalDateTime updatedAt, List<String> allowedActions) {}
     public record Event(Long id, Long claimId, Long sourceEventId, String actionCode, String fromStatusCode, String toStatusCode,
-            String note, String actorName, String memberName, String activityTitle, String description, LocalDateTime startsAt,
+            String note, String actorName, String actorMode, String memberName, String activityTitle, String description, LocalDateTime startsAt,
             LocalDateTime endsAt, int breakMinutes, int recordedMinutes, String evidenceText, String evidenceUrl,
             int creditDeltaMinutes, int creditedMinutesAfter, int version, LocalDateTime createdAt) {}
     public record Home(Long clubId, String clubName, boolean canViewAdmin, boolean canManage, LocalDateTime serverNow,

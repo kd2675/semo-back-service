@@ -59,7 +59,7 @@ public class ClubQualificationService {
     @PersistenceContext(unitName = "pubEntityManager") private EntityManager entityManager;
 
     public Home getHome(Long clubId, String userKey, boolean admin, int page, String query, String status, Long claimId) {
-        ClubAccess access = access(clubId, userKey); Access rights = rights(access); if (admin) requireView(rights); page(page);
+        ClubAccess access = access(clubId, userKey); Access rights = scopedRights(access, admin); page(page);
         String filter = filter(status, admin ? "SUBMITTED" : "ALL", STATES), search = text(query, 100, false).toLowerCase(Locale.ROOT);
         List<QualificationClaim> rows; boolean more;
         if (claimId != null) { QualificationClaim row = claim(clubId, claimId); if (!admin && !own(row, access)) throw notFound("QualificationClaim", claimId); rows = List.of(row); more = false; }
@@ -70,19 +70,19 @@ public class ClubQualificationService {
                 admin ? claims.countReviewOverdue(clubId, id(access), now.minusDays(7)) : claims.countOwnOverdue(clubId, id(access), now.toLocalDate()));
     }
     public RecognitionPage getRecognitions(Long clubId, String userKey, boolean admin, int page, String query, String effect) {
-        ClubAccess access = access(clubId, userKey); Access rights = rights(access); if (admin) requireView(rights); LocalDate today = now().toLocalDate();
+        ClubAccess access = access(clubId, userKey); Access rights = scopedRights(access, admin); LocalDate today = now().toLocalDate();
         var feed = claims.findRecognitionFeed(clubId, admin ? null : id(access), filter(effect, "ALL", Set.of("VALID", "EXPIRING", "EXPIRED")), text(query, 100, false).toLowerCase(Locale.ROOT), today, today.plusDays(30), page(page));
         Projection projection = projection(clubId, feed.getContent());
         return new RecognitionPage(feed.stream().map(row -> toRecognition(row, access, projection, today)).toList(), feed.hasNext(), rights.view(), rights.manage(), today);
     }
     public TypePage getTypes(Long clubId, String userKey, boolean admin, int page, String query, String status) {
-        ClubAccess access = access(clubId, userKey); Access rights = rights(access); if (admin) requireView(rights);
+        ClubAccess access = access(clubId, userKey); Access rights = scopedRights(access, admin);
         var feed = types.findFeed(clubId, filter(status, "ACTIVE", Set.of("ACTIVE", "PAUSED")), text(query, 100, false).toLowerCase(Locale.ROOT), page(page));
         Map<Long, QualificationCriterion> current = currentCriteria(feed.getContent());
         return new TypePage(feed.stream().map(row -> toType(row, current.get(row.getQualificationTypeId()), rights)).toList(), feed.hasNext(), rights.view(), rights.manage(), now().toLocalDate());
     }
     public TypeDetail getTypeDetail(Long clubId, Long typeId, String userKey, boolean admin, int revisionPage) {
-        ClubAccess access = access(clubId, userKey); Access rights = rights(access); if (admin) requireView(rights); QualificationType type = type(clubId, typeId); QualificationCriterion current = current(type);
+        ClubAccess access = access(clubId, userKey); Access rights = scopedRights(access, admin); QualificationType type = type(clubId, typeId); QualificationCriterion current = current(type);
         QualificationClaim head = claims.findHead(clubId, typeId, id(access)).orElse(null), ongoing = claims.findOngoing(clubId, typeId, id(access)).orElse(null);
         List<QualificationClaim> rows = new ArrayList<>(); if (head != null) rows.add(head); if (ongoing != null) rows.add(ongoing); Projection projection = projection(clubId, rows); LocalDate today = now().toLocalDate();
         ApplicationOption option = applicationOption(type, head, ongoing, today); var revisions = criteria.findByQualificationTypeIdOrderByRevisionNumberDesc(typeId, page(revisionPage));
@@ -91,7 +91,7 @@ public class ClubQualificationService {
                 ongoing == null ? null : toClaim(ongoing, access, rights, projection, today), option.allowed(), option.kind(), option.previousId(), option.reason(), rights.view(), rights.manage(), today);
     }
     public Detail getDetail(Long clubId, Long claimId, String userKey, boolean admin, int eventPage) {
-        ClubAccess access = access(clubId, userKey); Access rights = rights(access); if (admin) requireView(rights); QualificationClaim row = claim(clubId, claimId); visible(row, access, rights);
+        ClubAccess access = access(clubId, userKey); Access rights = scopedRights(access, admin); QualificationClaim row = claim(clubId, claimId); visible(row, access, rights);
         List<QualificationClaim> rows = new ArrayList<>(List.of(row)); QualificationClaim previous = row.getPreviousClaimId() == null ? null : claim(clubId, row.getPreviousClaimId()); if (previous != null) rows.add(previous);
         Projection projection = projection(clubId, rows); QualificationType type = projection.types().get(row.getQualificationTypeId()); QualificationCriterion current = projection.current().get(type.getQualificationTypeId());
         QualificationClaim head = projection.heads().get(pair(row)); var history = events.findByQualificationClaimIdOrderByQualificationEventIdDesc(claimId, page(eventPage)); LocalDateTime now = now();
@@ -265,9 +265,15 @@ public class ClubQualificationService {
     }
     private Type toType(QualificationType row, QualificationCriterion current, Access rights) { return new Type(row.getQualificationTypeId(), row.getTitle(), row.getDescription(), row.isAcceptingApplications(), row.getVersion(), current.getQualificationCriterionId(), current.getRevisionNumber(), current.getCriteriaText(), current.getValidityDays(), rights.manage() ? List.of("UPDATE") : List.of()); }
     private Criterion toCriterion(QualificationCriterion row) { return new Criterion(row.getQualificationCriterionId(), row.getQualificationTypeId(), row.getRevisionNumber(), row.getTitle(), row.getDescription(), row.getCriteriaText(), row.getValidityDays(), row.getActorName(), time(row.getCreatedAt())); }
-    private Event toEvent(QualificationEvent row) { return new Event(row.getQualificationEventId(), row.getQualificationClaimId(), row.getQualificationTypeId(), row.getSourceEventId(), row.getActionCode(), row.getFromStatusCode(), row.getToStatusCode(), row.getNote(), row.getActorName(), row.getMemberName(), row.getQualificationCriterionId(), row.getCriterionRevisionNumber(), row.getTitle(), row.getDescription(), row.getCriteriaText(), row.getValidityDays(), row.getPreviousClaimId(), row.getApplicationKind(), row.getCompletedOn(), row.getEvidenceText(), row.getEvidenceUrl(), row.getRecognizedAt(), row.getValidFrom(), row.getValidUntil(), row.getVersion(), time(row.getCreatedAt())); }
+    private Event toEvent(QualificationEvent row) { return new Event(row.getQualificationEventId(), row.getQualificationClaimId(), row.getQualificationTypeId(), row.getSourceEventId(), row.getActionCode(), row.getFromStatusCode(), row.getToStatusCode(), row.getNote(), row.getActorName(), row.getActorMode(), row.getMemberName(), row.getQualificationCriterionId(), row.getCriterionRevisionNumber(), row.getTitle(), row.getDescription(), row.getCriteriaText(), row.getValidityDays(), row.getPreviousClaimId(), row.getApplicationKind(), row.getCompletedOn(), row.getEvidenceText(), row.getEvidenceUrl(), row.getRecognizedAt(), row.getValidFrom(), row.getValidUntil(), row.getVersion(), time(row.getCreatedAt())); }
     private static String effect(QualificationClaim row, LocalDate today) { return !"APPROVED".equals(row.getStatusCode()) ? "NONE" : row.getValidUntil() != null && row.getValidUntil().isBefore(today) ? "EXPIRED" : "VALID"; }
     private record Access(boolean view, boolean manage) {}
+    private Access scopedRights(ClubAccess access, boolean admin) {
+        Access rights = rights(access);
+        if (admin) { requireView(rights); return rights; }
+        return new Access(false, false);
+    }
+
     private Access rights(ClubAccess access) { boolean manage = permissions.hasPermission(access, ClubCapability.QUALIFICATION_MANAGE); return new Access(manage || permissions.hasPermission(access, ClubCapability.QUALIFICATION_VIEW), manage); }
     private ClubAccess access(Long clubId, String key) { positive(clubId); ClubAccess access = accessResolver.requireActiveMember(clubId, key); features.requireFeatureEnabled(clubId, "ACTIVITY_QUALIFICATION", "활동 자격·수료"); return access; }
     private ClubAccess writeAccess(Long clubId, String key) { positive(clubId); clubs.findForUpdate(clubId).filter(Club::isActive).orElseThrow(() -> notFound("Club", clubId)); return access(clubId, key); }

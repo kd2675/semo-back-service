@@ -70,6 +70,7 @@ public class ClubMemberActivityService {
         return new ClubMemberActivityEntryResponse(
                 activityLog.getClubActivityLogId(),
                 activityLog.getActorDisplayName(),
+                activityLog.getActorMode(),
                 toAvatarLabel(activityLog.getActorDisplayName()),
                 activityLog.getSubject(),
                 activityLog.getDetailText(),

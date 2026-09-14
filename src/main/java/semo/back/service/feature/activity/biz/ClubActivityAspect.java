@@ -26,6 +26,7 @@ public class ClubActivityAspect {
         Long clubId = resolveClubId(joinPoint.getArgs());
         String userKey = resolveUserKey(joinPoint.getArgs());
         var roleContext = positionActivityRecorder.capture(clubId, userKey, recordClubActivity.subject());
+        String actorMode = ClubUsageContext.currentMode();
         ClubActivityContextHolder.push();
         try {
             Object result = joinPoint.proceed();
@@ -37,7 +38,7 @@ public class ClubActivityAspect {
             );
             positionActivityRecorder.record(roleContext, recordClubActivity.subject(), joinPoint.getSignature().getName(), detail, resolveTodoId(joinPoint, result));
             Runnable recordTask = () -> {
-                clubActivityRecorder.recordSuccessSafely(clubId, userKey, recordClubActivity.subject(), detail);
+                clubActivityRecorder.recordSuccessSafely(clubId, userKey, recordClubActivity.subject(), detail, actorMode);
                 clubGrowthCoreRefreshCoordinator.refreshSafely(clubId);
             };
             if (TransactionSynchronizationManager.isActualTransactionActive()
@@ -61,7 +62,7 @@ public class ClubActivityAspect {
             );
             String errorMessage = resolveErrorMessage(throwable);
             Runnable recordFailure = () -> clubActivityRecorder.recordFailureSafely(
-                    clubId, userKey, recordClubActivity.subject(), detail, errorMessage);
+                    clubId, userKey, recordClubActivity.subject(), detail, errorMessage, actorMode);
             if (TransactionSynchronizationManager.isActualTransactionActive()
                     && TransactionSynchronizationManager.isSynchronizationActive()) {
                 // The REQUIRES_NEW log insert checks the club FK. Release the original row lock first.

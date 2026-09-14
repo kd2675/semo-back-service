@@ -31,7 +31,7 @@ public final class LockerContracts {
             Long latestRenewalRequestEventId, Long latestReturnRequestEventId, String latestReviewNote, boolean offerExpired,
             boolean assignmentOverdue, LocalDateTime createdAt, LocalDateTime updatedAt, List<String> allowedActions) {}
     public record Event(Long id, Long allocationId, Long resourceId, Long sourceEventId, String actionCode, String fromStatusCode,
-            String toStatusCode, String note, String actorName, String memberName, String resourceLabel, String location,
+            String toStatusCode, String note, String actorName, String actorMode, String memberName, String resourceLabel, String location,
             String description, String pickupInstructions, Boolean resourceActive, Integer resourceVersion, LocalDateTime queuedAt,
             LocalDateTime offerDueAt, LocalDate proposedEndsOn, LocalDateTime assignedAt, LocalDate beforeEndsOn, LocalDate afterEndsOn,
             LocalDate beforeRequestedEndsOn, LocalDate afterRequestedEndsOn, int version, LocalDateTime createdAt) {}

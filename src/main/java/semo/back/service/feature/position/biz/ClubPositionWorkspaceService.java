@@ -35,23 +35,41 @@ public class ClubPositionWorkspaceService {
     private final ClubFeatureService features;
     private final ClubTodoPermissionService todoPermissions;
     private final ClubTodoService todoService;
+    private final PositionActivitySourceResolver sources;
+    private final semo.back.service.feature.todo.biz.policy.ClubTodoAssignmentPolicy todoAssignments;
     public record Position(Long id, String name, String description, boolean mine, boolean active) {}
     public record Period(Long id, Long memberProfileId, String name, boolean namePreserved, LocalDateTime startedAt, LocalDateTime endedAt) {}
-    public record Activity(Long id, Long actorId, String actorName, String positionName, String subject, String action, String detail, LocalDateTime occurredAt, String targetPath) {}
+    public record Activity(Long id, Long actorId, String actorName, String actorMode, String positionName, String subject, String action, String detail, LocalDateTime occurredAt, String targetPath, String sourceLabel) {}
     public record Work(Long id, String title, String description, String status, LocalDateTime dueAt, String targetPath) {}
     public record Workspace(List<Position> positions, Long selectedPositionId, List<Period> periods, List<Activity> activities,
-            Long nextCursor, List<Work> work, boolean hasMoreWork, boolean canManageWork, boolean admin) {}
+            Long nextCursor, List<Work> work, boolean hasMoreWork, boolean canManageWork, boolean admin, boolean workEnabled) {}
+    public record Example(Long id, String title, String description, LocalDateTime completedAt, String targetPath) {}
+    public record WorkPage(List<Example> items, Long nextCursor) {}
+    public record WorkDetail(Long id, String title, String description, String status, LocalDateTime dueAt,
+            LocalDateTime completedAt, boolean canComplete, boolean admin, List<PositionActivitySourceResolver.Source> references) {}
     public record WorkRequest(@NotBlank @Size(max = 150) String title, @Size(max = 2000) String description, String dueAt) {}
 
     public Workspace get(Long clubId, String userKey, Long positionId, Long beforeId, Long actorId, String query) {
+        return buildWorkspace(clubId, userKey, positionId, beforeId, actorId, query, false);
+    }
+
+    public Workspace getAdmin(Long clubId, String userKey, Long positionId, Long beforeId, Long actorId, String query) {
+        accessResolver.requireAdmin(clubId, userKey);
+        return buildWorkspace(clubId, userKey, positionId, beforeId, actorId, query, true);
+    }
+
+    private Workspace buildWorkspace(Long clubId, String userKey, Long positionId, Long beforeId, Long actorId, String query, boolean adminMode) {
         var access = accessResolver.requireActiveMember(clubId, userKey);
         var mine = assignments.findByClubMemberId(access.membership().getClubMemberId()).stream().map(a -> a.getClubPositionId()).toList();
         var visible = positions.findByClubIdOrderByDisplayNameAscClubPositionIdAsc(clubId).stream()
-                .filter(p -> access.isAdmin() || (p.isActive() && mine.contains(p.getClubPositionId()))).toList();
+                .filter(p -> adminMode || (p.isActive() && mine.contains(p.getClubPositionId()))).toList();
         var options = visible.stream().map(p -> new Position(p.getClubPositionId(), p.getDisplayName(), p.getDescription(), mine.contains(p.getClubPositionId()), p.isActive())).toList();
         Long selected = positionId != null ? positionId : visible.stream().filter(p -> mine.contains(p.getClubPositionId())).findFirst().or(() -> visible.stream().findFirst()).map(ClubPosition::getClubPositionId).orElse(null);
-        if (selected == null) return new Workspace(options, null, List.of(), List.of(), null, List.of(), false, false, access.isAdmin());
+        if (selected == null) return new Workspace(options, null, List.of(), List.of(), null, List.of(), false, false, adminMode, features.isFeatureEnabled(clubId, "TODO"));
         var position = requirePosition(access, selected);
+        if (!adminMode && (!position.isActive() || !mine.contains(selected))) {
+            throw new SemoException.ForbiddenException("사용자 화면에서는 현재 맡은 직책만 볼 수 있습니다.");
+        }
         if (beforeId != null && beforeId <= 0) throw new SemoException.ValidationException("올바른 기록 위치를 선택해주세요.");
         String search = query == null ? "" : query.trim();
         if (search.length() > 100) throw new SemoException.ValidationException("검색어는 100자 이내로 입력해주세요.");
@@ -63,15 +81,50 @@ public class ClubPositionWorkspaceService {
         }
         // Only the position's current operational scope is readable, including historical events.
         var slice = activities.feed(clubId, selected, allowedFeatures, beforeId, actorId, search, PageRequest.of(0, 20));
-        var events = slice.getContent().stream().map(a -> new Activity(a.getClubPositionActivityId(), a.getActorClubProfileId(), a.getActorName(), a.getPositionName(),
-                a.getSubject(), a.getActionCode(), a.getDetailText(), a.getOccurredAt(), null)).toList();
+        var events = slice.getContent().stream().map(a -> {
+            var source = sources.resolve(access, selected, a, adminMode);
+            return new Activity(a.getClubPositionActivityId(), a.getActorClubProfileId(), a.getActorName(), a.getActorMode(), a.getPositionName(),
+                    a.getSubject(), a.getActionCode(), a.getDetailText(), a.getOccurredAt(), source == null ? null : source.targetPath(), source == null ? null : source.label());
+        }).toList();
         var periods = histories.findPositionPeriods(clubId, selected, PageRequest.of(0, 30)).stream().map(h -> new Period(h.getClubMemberPositionHistoryId(), h.getClubProfileId(),
                 h.getMemberNameSnapshot() == null ? "당시 이름 미보존" : h.getMemberNameSnapshot(), h.getMemberNameSnapshot() != null, h.getStartedAt(), h.getEndedAt())).toList();
-        var work = features.isFeatureEnabled(clubId, "TODO") ? todos.findPositionWork(clubId, selected, PageRequest.of(0, 31)) : List.<TodoItem>of();
+        var work = features.isFeatureEnabled(clubId, "TODO") ? todos.findPositionPending(clubId, selected, PageRequest.of(0, 31)) : List.<TodoItem>of();
         return new Workspace(options, selected, periods, events, slice.hasNext() ? events.getLast().id() : null,
                 work.stream().limit(30).map(t -> new Work(t.getTodoItemId(), t.getTitle(), t.getDescription(), t.getStatusCode(), t.getDueAt(),
-                        "/clubs/" + clubId + (mine.contains(selected) ? "/more/todos#todo-" : "/admin/more/todos#todo-") + t.getTodoItemId())).toList(), work.size() > 30,
-                position.isActive() && features.isFeatureEnabled(clubId, "TODO") && todoPermissions.canCreateTodo(access) && todoPermissions.canAssignTodo(access), access.isAdmin());
+                        "/clubs/" + clubId + (adminMode ? "/admin/more/todos#todo-" : "/more/todos#todo-") + t.getTodoItemId())).toList(), work.size() > 30,
+                adminMode && position.isActive() && features.isFeatureEnabled(clubId, "TODO") && todoPermissions.canCreateTodo(access) && todoPermissions.canAssignTodo(access), adminMode, features.isFeatureEnabled(clubId, "TODO"));
+    }
+
+    public WorkPage history(Long clubId, String userKey, Long positionId, Long beforeId, boolean admin) {
+        requireWorkspacePosition(clubId, userKey, positionId, admin);
+        features.requireFeatureEnabled(clubId, "TODO", "직책 업무");
+        if (beforeId != null && beforeId <= 0) throw new SemoException.ValidationException("올바른 업무 위치를 선택해주세요.");
+        var items = todos.findPositionExamples(clubId, positionId, beforeId, PageRequest.of(0, 21));
+        var page = items.stream().limit(20).map(t -> new Example(t.getTodoItemId(), t.getTitle(), t.getDescription(), t.getCompletedAt(),
+                "/clubs/" + clubId + (admin ? "/admin/more/roles/activity" : "/more/roles") + "?positionId=" + positionId + "&todoId=" + t.getTodoItemId())).toList();
+        return new WorkPage(page, items.size() > 20 ? page.getLast().id() : null);
+    }
+
+    public WorkDetail workDetail(Long clubId, String userKey, Long positionId, Long todoId, boolean admin) {
+        var access = requireWorkspacePosition(clubId, userKey, positionId, admin);
+        features.requireFeatureEnabled(clubId, "TODO", "직책 업무");
+        var todo = todos.findByTodoItemIdAndClubId(todoId, clubId)
+                .filter(item -> positionId.equals(item.getResponsiblePositionId()))
+                .orElseThrow(() -> new SemoException.ResourceNotFoundException("직책 업무", "todoId", todoId));
+        var references = new ArrayList<PositionActivitySourceResolver.Source>();
+        var decision = sources.resolve(access, positionId, "DECISION", todo.getLinkedDecisionRecordId(), null, admin);
+        if (decision != null) references.add(decision);
+        boolean open = Set.of("OPEN", "IN_PROGRESS").contains(todo.getStatusCode());
+        return new WorkDetail(todoId, todo.getTitle(), todo.getDescription(), todo.getStatusCode(), todo.getDueAt(), todo.getCompletedAt(),
+                open && (admin ? todoPermissions.canManageStatus(access) : todoAssignments.isAssignee(todo, access.clubProfile().getClubProfileId())), admin, references);
+    }
+
+    private ClubAccessResolver.ClubAccess requireWorkspacePosition(Long clubId, String userKey, Long positionId, boolean admin) {
+        var access = admin ? accessResolver.requireAdmin(clubId, userKey) : accessResolver.requireActiveMember(clubId, userKey);
+        var position = requirePosition(access, positionId);
+        if (!admin && (!position.isActive() || !assignments.holdsPosition(clubId, positionId, access.clubProfile().getClubProfileId())))
+            throw new SemoException.ForbiddenException("현재 맡은 직책의 업무만 볼 수 있습니다.");
+        return access;
     }
 
     @Transactional(transactionManager = "pubTransactionManager")

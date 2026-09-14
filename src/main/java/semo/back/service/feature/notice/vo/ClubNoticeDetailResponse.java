@@ -6,6 +6,7 @@ public record ClubNoticeDetailResponse(
         boolean admin,
         Long noticeId,
         String title,
+        String creatorMode,
         String content,
         String fileName,
         String imageUrl,

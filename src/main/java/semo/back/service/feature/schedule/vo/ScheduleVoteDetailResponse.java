@@ -8,6 +8,7 @@ public record ScheduleVoteDetailResponse(
         boolean admin,
         Long voteId,
         String title,
+        String creatorMode,
         String voteStatus,
         String voteStartDate,
         String voteEndDate,

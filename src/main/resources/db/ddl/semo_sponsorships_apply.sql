@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS sponsorship_obligation (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS sponsorship_event (
+    actor_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
     sponsorship_event_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     club_id BIGINT NOT NULL,
     sponsorship_agreement_id BIGINT NOT NULL,

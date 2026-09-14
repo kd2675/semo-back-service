@@ -90,6 +90,7 @@ public class ClubActivityService {
         return new ClubAdminActivityItemResponse(
                 activityLog.getClubActivityLogId(),
                 activityLog.getActorDisplayName(),
+                activityLog.getActorMode(),
                 toAvatarLabel(activityLog.getActorDisplayName()),
                 actorPositions,
                 activityLog.getSubject(),

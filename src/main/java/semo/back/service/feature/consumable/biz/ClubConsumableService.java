@@ -72,7 +72,7 @@ public class ClubConsumableService {
             hasMore = feed.hasNext();
         }
         Map<Long, ClubProfile> people = profileMap(rows.stream().map(ConsumableRequest::getRequesterClubProfileId).toList());
-        return new Home(clubId, access.club().getName(), canView(access), canManage(access), catalog.stream().map(this::toItem).toList(), catalog.hasNext(),
+        return new Home(clubId, access.club().getName(), canView(access), admin && canManage(access), catalog.stream().map(this::toItem).toList(), catalog.hasNext(),
                 rows.stream().map(row -> toRequest(row, people.get(row.getRequesterClubProfileId()), access)).toList(), hasMore,
                 requests.countPending(clubId, scope), items.countLowStock(clubId));
     }
@@ -213,7 +213,7 @@ public class ClubConsumableService {
     private RequestRow toRequest(ConsumableRequest row, ClubProfile person, ClubAccess access) {
         return new RequestRow(row.getConsumableRequestId(), row.getConsumableItemId(), row.getItemName(), row.getUnit(), row.getQuantity(), row.getPurpose(), row.getStatusCode(), person == null ? "탈퇴한 회원" : person.getDisplayName(), row.getReviewNote(), row.getCreatedAt(), row.getProcessedAt(), row.getRequesterClubProfileId().equals(access.clubProfile().getClubProfileId()));
     }
-    private Movement toMovement(ConsumableMovement row, ClubProfile actor) { return new Movement(row.getConsumableMovementId(), row.getConsumableItemId(), row.getItemName(), row.getUnit(), row.getTypeCode(), row.getDelta(), row.getBalanceAfter(), row.getReason(), row.getConsumableRequestId(), actor == null ? "탈퇴한 회원" : actor.getDisplayName(), row.getCreatedAt()); }
+    private Movement toMovement(ConsumableMovement row, ClubProfile actor) { return new Movement(row.getConsumableMovementId(), row.getConsumableItemId(), row.getItemName(), row.getUnit(), row.getTypeCode(), row.getDelta(), row.getBalanceAfter(), row.getReason(), row.getConsumableRequestId(), actor == null ? "탈퇴한 회원" : actor.getDisplayName(), row.getActorMode(), row.getCreatedAt()); }
     private void notifyOperators(ClubAccess access, ConsumableRequest row, String status) {
         accessResolver.getActiveMemberSnapshots(access.club().getClubId()).stream()
                 .filter(member -> canManage(new ClubAccess(access.club(), member.membership(), member.clubProfile(), member.profileUser())))

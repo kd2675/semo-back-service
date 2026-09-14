@@ -13,6 +13,14 @@ import semo.back.service.common.jpa.CommonDateEntity;
 @AllArgsConstructor
 @Immutable
 public class SponsorshipEvent extends CommonDateEntity {
+    @jakarta.persistence.Column(name = "actor_mode", length = 10, updatable = false)
+    private String actorMode;
+
+    @jakarta.persistence.PrePersist
+    private void captureUsageMode() {
+        actorMode = semo.back.service.feature.activity.biz.ClubUsageContext.currentMode();
+    }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "sponsorship_event_id")

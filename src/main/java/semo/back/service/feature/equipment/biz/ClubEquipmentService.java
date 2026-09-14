@@ -51,7 +51,7 @@ public class ClubEquipmentService {
         var itemById = items.findAllById(feed.stream().map(EquipmentLoan::getEquipmentItemId).distinct().toList()).stream().collect(Collectors.toMap(EquipmentItem::getEquipmentItemId, Function.identity()));
         var profileById = profiles.findAllById(feed.stream().map(EquipmentLoan::getRequesterClubProfileId).distinct().toList()).stream().collect(Collectors.toMap(ClubProfile::getClubProfileId, Function.identity()));
         Long scope = admin ? null : access.clubProfile().getClubProfileId();
-        return new Home(clubId, canView, canManage,
+        return new Home(clubId, canView, admin && canManage,
                 catalog.stream().map(item -> toItem(item, !unavailable.contains(item.getEquipmentItemId()), ownActive.contains(item.getEquipmentItemId()))).toList(), catalog.hasNext(),
                 feed.stream().map(loan -> toLoan(loan, itemById.get(loan.getEquipmentItemId()), profileById.get(loan.getRequesterClubProfileId()), access)).toList(), feed.hasNext(),
                 loans.countPending(clubId, scope), loans.countOverdue(clubId, scope, LocalDateTime.now()));

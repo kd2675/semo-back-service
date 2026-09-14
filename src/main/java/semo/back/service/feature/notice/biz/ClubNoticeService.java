@@ -74,6 +74,7 @@ public class ClubNoticeService {
                 isAdminRole(access.membership().getRoleCode()),
                 notice.getNoticeId(),
                 notice.getTitle(),
+                notice.getCreatorMode(),
                 notice.getContent(),
                 notice.getImageFileName(),
                 imageFileUrlResolver.resolveImageUrl(notice.getImageFileName()),
@@ -121,6 +122,7 @@ public class ClubNoticeService {
         ClubNotice notice = clubNoticeRepository.save(ClubNotice.builder()
                 .clubId(clubId)
                 .authorClubProfileId(access.clubProfile().getClubProfileId())
+                .creatorMode(semo.back.service.feature.activity.biz.ClubUsageContext.currentMode())
                 .title(request.title().trim())
                 .content(request.content().trim())
                 .imageFileName(finalizeNoticeImageFileName(request.fileName(), null))
@@ -161,6 +163,7 @@ public class ClubNoticeService {
                 .noticeId(current.getNoticeId())
                 .clubId(current.getClubId())
                 .authorClubProfileId(current.getAuthorClubProfileId())
+                .creatorMode(current.getCreatorMode())
                 .title(request.title().trim())
                 .content(request.content().trim())
                 .imageFileName(finalizeNoticeImageFileName(request.fileName(), current.getImageFileName()))
@@ -194,6 +197,7 @@ public class ClubNoticeService {
                 .noticeId(current.getNoticeId())
                 .clubId(current.getClubId())
                 .authorClubProfileId(current.getAuthorClubProfileId())
+                .creatorMode(current.getCreatorMode())
                 .title(current.getTitle())
                 .content(current.getContent())
                 .imageFileName(current.getImageFileName())
@@ -296,6 +300,7 @@ public class ClubNoticeService {
         return new ClubNoticeSummaryResponse(
                 notice.getNoticeId(),
                 notice.getTitle(),
+                notice.getCreatorMode(),
                 summarizeContent(notice.getContent()),
                 notice.getImageFileName(),
                 imageFileUrlResolver.resolveImageUrl(notice.getImageFileName()),

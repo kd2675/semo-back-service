@@ -112,6 +112,7 @@ public class ClubScheduleResponseAssembler {
                     return new ScheduleVoteSummaryResponse(
                             vote.getVoteId(),
                             vote.getTitle(),
+                vote.getCreatorMode(),
                             vote.getAuthorClubProfileId(),
                             clubScheduleViewSupport.resolveAuthorDisplayName(authorProfileById.get(vote.getAuthorClubProfileId())),
                             clubScheduleViewSupport.resolveAuthorAvatarImageUrl(authorProfileById.get(vote.getAuthorClubProfileId())),
@@ -162,6 +163,7 @@ public class ClubScheduleResponseAssembler {
                 access.isAdmin(),
                 event.getEventId(),
                 event.getTitle(),
+                event.getCreatorMode(),
                 clubScheduleViewSupport.formatDateValue(event.getStartAt().toLocalDate()),
                 event.getEndAt() == null ? null : clubScheduleViewSupport.formatDateValue(event.getEndAt().toLocalDate()),
                 clubScheduleViewSupport.formatDateRangeLabel(
@@ -221,6 +223,7 @@ public class ClubScheduleResponseAssembler {
                 access.isAdmin(),
                 vote.getVoteId(),
                 vote.getTitle(),
+                vote.getCreatorMode(),
                 resolveVoteStatus(vote),
                 clubScheduleViewSupport.formatDateValue(vote.getVoteStartDate()),
                 clubScheduleViewSupport.formatDateValue(vote.getVoteEndDate()),
@@ -296,6 +299,7 @@ public class ClubScheduleResponseAssembler {
         return new ScheduleEventSummaryResponse(
                 event.getEventId(),
                 event.getTitle(),
+                event.getCreatorMode(),
                 event.getAuthorClubProfileId(),
                 clubScheduleViewSupport.resolveAuthorDisplayName(authorProfile),
                 clubScheduleViewSupport.resolveAuthorAvatarImageUrl(authorProfile),

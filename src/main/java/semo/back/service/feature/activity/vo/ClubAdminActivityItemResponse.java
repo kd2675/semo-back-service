@@ -5,6 +5,7 @@ import java.util.List;
 public record ClubAdminActivityItemResponse(
         Long activityId,
         String actorDisplayName,
+        String actorMode,
         String actorAvatarLabel,
         List<ClubAdminActivityPositionResponse> actorPositions,
         String subject,

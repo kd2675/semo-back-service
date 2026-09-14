@@ -37,7 +37,7 @@ public final class QualificationContracts {
             LocalDate validFrom, LocalDate validUntil, String statusCode, String effectCode, boolean renewalEligible, Long ongoingClaimId,
             String ongoingStatusCode, List<String> allowedActions) {}
     public record Event(Long id, Long claimId, Long typeId, Long sourceEventId, String actionCode, String fromStatusCode, String toStatusCode,
-            String note, String actorName, String memberName, Long criterionId, int criterionRevisionNumber, String title, String description,
+            String note, String actorName, String actorMode, String memberName, Long criterionId, int criterionRevisionNumber, String title, String description,
             String criteriaText, Integer validityDays, Long previousClaimId, String applicationKind, LocalDate completedOn, String evidenceText,
             String evidenceUrl, LocalDateTime recognizedAt, LocalDate validFrom, LocalDate validUntil, int version, LocalDateTime createdAt) {}
     public record Home(Long clubId, String clubName, boolean canViewAdmin, boolean canManage, LocalDateTime serverNow,

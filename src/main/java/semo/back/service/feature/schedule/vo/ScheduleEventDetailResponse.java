@@ -6,6 +6,7 @@ public record ScheduleEventDetailResponse(
         boolean admin,
         Long eventId,
         String title,
+        String creatorMode,
         String startDate,
         String endDate,
         String dateLabel,

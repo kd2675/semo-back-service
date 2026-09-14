@@ -16,6 +16,14 @@ import semo.back.service.common.jpa.CommonDateEntity;
 @AllArgsConstructor
 @Immutable
 public class VolunteerTimeEvent extends CommonDateEntity {
+    @jakarta.persistence.Column(name = "actor_mode", length = 10, updatable = false)
+    private String actorMode;
+
+    @jakarta.persistence.PrePersist
+    private void captureUsageMode() {
+        actorMode = semo.back.service.feature.activity.biz.ClubUsageContext.currentMode();
+    }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "volunteer_time_event_id")

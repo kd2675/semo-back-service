@@ -9,6 +9,7 @@ public record TournamentDetailResponse(
         Long viewerClubProfileId,
         Long tournamentRecordId,
         String title,
+        String creatorMode,
         String summaryText,
         String detailText,
         String approvalStatus,

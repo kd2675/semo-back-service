@@ -24,9 +24,9 @@ public final class MaintenanceContracts {
     public record Ticket(Long id, Long facilityId, String facilityName, String title, String description, String statusCode, String reporterName,
             Long assigneeId, String assigneeName, boolean mine, boolean assignedToMe, int version, LocalDateTime createdAt, LocalDateTime updatedAt) {}
     public record TicketEvent(Long id, Long ticketId, String actionCode, String note, String fromStatusCode, String toStatusCode,
-            Long assigneeId, String assigneeName, String actorName, int version, LocalDateTime createdAt) {}
+            Long assigneeId, String assigneeName, String actorName, String actorMode, int version, LocalDateTime createdAt) {}
     public record TicketDetail(Ticket ticket, List<TicketEvent> events, boolean hasMore, int page) {}
-    public record Inspection(Long id, Long facilityId, String facilityName, String checklist, String resultCode, String note, String actorName,
+    public record Inspection(Long id, Long facilityId, String facilityName, String checklist, String resultCode, String note, String actorName, String actorMode,
             LocalDateTime inspectedAt, LocalDate previousDueDate, LocalDate nextDueDate, Long ticketId) {}
     public record InspectionHistory(Facility facility, List<Inspection> inspections, boolean hasMore, int page) {}
     public record Home(Long clubId, String clubName, boolean canViewAdmin, boolean canManage, List<Facility> facilities, boolean hasMoreFacilities,

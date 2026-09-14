@@ -36,7 +36,7 @@ public final class SponsorshipContracts {
             String assigneeName, boolean mine, boolean assigneeActive, boolean withinPeriod, Proof latestSubmission, Long latestResolutionEventId,
             LocalDateTime createdAt, LocalDateTime updatedAt, List<String> allowedActions) {}
     public record Event(Long id, Long agreementId, Long obligationId, Long sourceEventId, String actionCode, String fromStatusCode, String toStatusCode,
-            String note, String evidenceText, String evidenceUrl, String actorName, String assigneeName, int version, LocalDateTime createdAt) {}
+            String note, String evidenceText, String evidenceUrl, String actorName, String actorMode, String assigneeName, int version, LocalDateTime createdAt) {}
     public record Home(Long clubId, String clubName, boolean canViewAdmin, boolean canManage, LocalDate serverToday, List<Agreement> agreements,
             boolean hasMore, long pendingCount, long overdueCount, long reviewCount, long closingCount) {}
     public record Detail(Agreement agreement, List<Obligation> obligations, List<Event> events, boolean hasMoreObligations, boolean hasMoreEvents,

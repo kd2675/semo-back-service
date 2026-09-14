@@ -17,7 +17,7 @@ public final class ConsumableContracts {
             @Min(0) @Max(1000000) @JsonDeserialize(using=WholeQuantityDeserializer.class) Integer expectedQuantity, @NotBlank @Size(max=500) String reason) {}
     public record Item(Long id, String name, String description, String location, String unit, int quantity, int lowStockThreshold, boolean active, boolean lowStock) {}
     public record RequestRow(Long id, Long itemId, String itemName, String unit, int quantity, String purpose, String statusCode, String requesterName, String reviewNote, LocalDateTime createdAt, LocalDateTime processedAt, boolean mine) {}
-    public record Movement(Long id, Long itemId, String itemName, String unit, String typeCode, int delta, int balanceAfter, String reason, Long requestId, String actorName, LocalDateTime createdAt) {}
+    public record Movement(Long id, Long itemId, String itemName, String unit, String typeCode, int delta, int balanceAfter, String reason, Long requestId, String actorName, String actorMode, LocalDateTime createdAt) {}
     public record MovementHistory(Item item, List<Movement> movements, boolean hasMore, int page) {}
     public record Home(Long clubId, String clubName, boolean canViewAdmin, boolean canManage, List<Item> items, boolean hasMoreItems, List<RequestRow> requests, boolean hasMoreRequests, long pendingCount, long lowStockCount) {}
 }

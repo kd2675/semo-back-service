@@ -78,7 +78,7 @@ public class ClubDutyService {
         if (shiftId != null) { rows = List.of(shift(clubId, shiftId)); hasMore = false; }
         else { var feed = shifts.findFeed(clubId, id(access), filter, search, myOnly, paging); rows = feed.getContent(); hasMore = feed.hasNext(); }
         LocalDateTime now = now();
-        boolean manage = canManage(access);
+        boolean manage = admin && canManage(access);
         Map<Long, ShiftState> states = shiftStates(rows.stream().map(DutyShift::getDutyShiftId).toList(), id(access));
         long review = requests.countReviewable(clubId, admin ? null : id(access), now);
         return new Home(clubId, access.club().getName(), canView(access), manage, now,
@@ -89,7 +89,7 @@ public class ClubDutyService {
     public Detail getDetail(Long clubId, Long shiftId, String userKey, boolean admin, int requestPage, int eventPage) {
         ClubAccess access = access(clubId, userKey); if (admin) requireView(access);
         DutyShift shift = shift(clubId, shiftId); LocalDateTime now = now();
-        boolean manage = canManage(access);
+        boolean manage = admin && canManage(access);
         ShiftState state = shiftStates(List.of(shiftId), id(access)).get(shiftId);
         var requestRows = requests.findVisible(shiftId, admin ? null : id(access), page(requestPage));
         var eventRows = events.findVisible(shiftId, admin ? null : id(access), page(eventPage));
@@ -288,7 +288,7 @@ public class ClubDutyService {
         boolean involved = id(access).equals(row.getActorClubProfileId()) || id(access).equals(row.getRequesterClubProfileId()) || id(access).equals(row.getCandidateClubProfileId());
         boolean reveal = admin || involved;
         return new Event(row.getDutyEventId(), row.getDutyShiftId(), row.getDutyRequestId(), row.getDutyAssignmentId(), row.getActionCode(), row.getFromStatusCode(), row.getToStatusCode(),
-                reveal ? row.getNote() : "", reveal ? row.getActorName() : "", reveal ? row.getSubjectName() : "", row.getVersion(), time(row.getCreatedAt()));
+                reveal ? row.getNote() : "", reveal ? row.getActorName() : "", reveal ? row.getActorMode() : null, reveal ? row.getSubjectName() : "", row.getVersion(), time(row.getCreatedAt()));
     }
     private void notifyParticipants(DutyEvent event) {
         if (event.getRequesterClubProfileId() != null) notify(event.getRequesterClubProfileId(), event, false);

@@ -67,10 +67,15 @@ public class PositionActivityRecorder {
     }
     public void append(Long clubId, Long positionId, Long historyId, Long actorId, String actorName, String positionName,
             String feature, String action, String subject, String detail, Long todoId, LocalDateTime at) {
+        var source = semo.back.service.feature.activity.biz.ClubActivityContextHolder.currentSnapshot().source();
         activities.save(ClubPositionActivity.builder().clubId(clubId).clubPositionId(positionId).assignmentHistoryId(historyId)
+                .actorMode(semo.back.service.feature.activity.biz.ClubUsageContext.currentMode())
                 .actorClubProfileId(actorId).actorName(limit(actorName, 100)).positionName(limit(positionName, 100))
                 .featureKey(feature).actionCode(limit(action, 100)).subject(limit(subject, 100)).detailText(limit(detail, 500))
-                .todoItemId(todoId).occurredAt(at).build());
+                .todoItemId(todoId)
+                .resourceType(source == null ? (todoId == null ? null : "TODO") : source.type())
+                .resourceId(source == null ? todoId : source.id()).resourceVersion(source == null ? null : source.version())
+                .occurredAt(at).build());
     }
     private String limit(String value, int max) {
         if (value == null || value.isBlank()) return "기록";

@@ -215,7 +215,7 @@ class ClubLockerServiceIntegrationTest {
         EventRequest reject = action(waiting.allocationId(), "REJECT_REQUEST", waiting.id()); Event original = run(waiting.allocationId(), other, reject); grants.deleteById(permission);
         assertThatThrownBy(() -> run(waiting.allocationId(), other, reject)).isInstanceOf(SemoException.ResourceNotFoundException.class);
         assertThatThrownBy(() -> service.command(clubId, waiting.allocationId(), other, reject, true)).isInstanceOf(SemoException.ForbiddenException.class);
-        grant(otherId, ClubCapability.LOCKER_VIEW); assertThat(detail(waiting.allocationId(), other, false).allocation().id()).isEqualTo(waiting.allocationId());
+        grant(otherId, ClubCapability.LOCKER_VIEW); assertThat(detail(waiting.allocationId(), other, true).allocation().id()).isEqualTo(waiting.allocationId());
         assertThatThrownBy(() -> run(waiting.allocationId(), other, reject)).isInstanceOf(SemoException.ForbiddenException.class);
         assertThat(events.findById(original.id()).orElseThrow().getToStatusCode()).isEqualTo("REJECTED");
     }
@@ -256,7 +256,8 @@ class ClubLockerServiceIntegrationTest {
         assertThat(filtered.allocations()).isEmpty(); assertThat(filtered.currentAllocation().id()).isEqualTo(ownerRequest.allocationId()); assertThat(filtered.canRequest()).isFalse();
         assertThat(home(owner, false).allocations()).extracting(Allocation::id).containsExactly(ownerRequest.allocationId());
         assertThatThrownBy(() -> service.getHome(clubId, owner, false, 0, 0, "", "ALL", privateRequest.allocationId())).isInstanceOf(SemoException.ResourceNotFoundException.class);
-        assertThat(detail(privateRequest.allocationId(), owner, false).allocation().id()).isEqualTo(privateRequest.allocationId());
+        assertThatThrownBy(() -> detail(privateRequest.allocationId(), owner, false)).isInstanceOf(SemoException.ResourceNotFoundException.class);
+        assertThat(detail(privateRequest.allocationId(), owner, true).allocation().id()).isEqualTo(privateRequest.allocationId());
         assertThatThrownBy(() -> detail(privateRequest.allocationId(), other, false)).isInstanceOf(SemoException.ResourceNotFoundException.class);
         assertThatThrownBy(() -> service.getDetail(otherClubId, privateRequest.allocationId(), owner, true, 0)).isInstanceOf(SemoException.ResourceNotFoundException.class);
         assertThatThrownBy(() -> service.getResourceDetail(clubId, resource().id(), member, 0)).isInstanceOf(SemoException.ForbiddenException.class);

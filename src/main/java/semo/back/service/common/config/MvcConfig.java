@@ -35,6 +35,17 @@ import java.util.List;
 @ComponentScan(basePackages = {"semo.back.service"})
 public class MvcConfig implements WebMvcConfigurer {
 
+    private final semo.back.service.feature.activity.biz.ClubUsageModeInterceptor usageModeInterceptor;
+
+    public MvcConfig(semo.back.service.feature.activity.biz.ClubUsageModeInterceptor usageModeInterceptor) {
+        this.usageModeInterceptor = usageModeInterceptor;
+    }
+
+    @Override
+    public void addInterceptors(org.springframework.web.servlet.config.annotation.InterceptorRegistry registry) {
+        registry.addInterceptor(usageModeInterceptor).addPathPatterns("/api/semo/v1/clubs/**");
+    }
+
     @Value("${semo.cors.allowed-origins:}")
     private String allowedOrigins;
 

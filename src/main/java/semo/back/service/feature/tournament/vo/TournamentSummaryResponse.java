@@ -3,6 +3,7 @@ package semo.back.service.feature.tournament.vo;
 public record TournamentSummaryResponse(
         Long tournamentRecordId,
         String title,
+        String creatorMode,
         String summaryText,
         String approvalStatus,
         String tournamentStatus,

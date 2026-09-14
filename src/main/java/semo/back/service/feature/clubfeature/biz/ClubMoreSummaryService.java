@@ -105,6 +105,13 @@ public class ClubMoreSummaryService {
         );
     }
 
+    public boolean canUseAdminTools(ClubAccessResolver.ClubAccess access) {
+        if (access.isAdmin()) return true;
+        var capabilities = clubPositionPermissionEvaluator.getCapabilitiesForMember(access.club().getClubId(), access.membership().getClubMemberId());
+        return ADMIN_TOOL_VIEW_PERMISSIONS.keySet().stream()
+                .anyMatch(key -> hasAdminToolViewPermission(key, capabilities) && clubFeatureService.isFeatureEnabled(access.club().getClubId(), key));
+    }
+
     private boolean hasAdminToolViewPermission(String featureKey, Set<ClubCapability> capabilities) {
         return ADMIN_TOOL_VIEW_PERMISSIONS.getOrDefault(featureKey, Set.of()).stream()
                 .anyMatch(capabilities::contains);
@@ -112,6 +119,9 @@ public class ClubMoreSummaryService {
 
     private static Map<String, Set<ClubCapability>> adminToolViewPermissions() {
         Map<String, Set<ClubCapability>> permissions = new LinkedHashMap<>();
+        permissions.put("NOTICE", Set.of(ClubCapability.NOTICE_CREATE, ClubCapability.NOTICE_UPDATE_SELF, ClubCapability.NOTICE_DELETE_SELF));
+        permissions.put("SCHEDULE_MANAGE", Set.of(ClubCapability.SCHEDULE_CREATE, ClubCapability.SCHEDULE_UPDATE_SELF, ClubCapability.SCHEDULE_DELETE_SELF));
+        permissions.put("POLL", Set.of(ClubCapability.POLL_CREATE, ClubCapability.POLL_UPDATE_SELF, ClubCapability.POLL_DELETE_SELF));
         permissions.put("FINANCE", Set.of(ClubPositionPermissionEvaluator.PERMISSION_FINANCE_VIEW));
         permissions.put("TODO", Set.of(ClubPositionPermissionEvaluator.PERMISSION_TODO_VIEW));
         permissions.put("TOURNAMENT_RECORD", Set.of(

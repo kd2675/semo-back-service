@@ -588,6 +588,7 @@ CREATE INDEX idx_club_join_request_status
 -- Club activity records are club-profile scoped.
 -- ============================================================
 CREATE TABLE IF NOT EXISTS club_notice (
+    creator_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
     notice_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     club_id BIGINT NOT NULL,
     author_club_profile_id BIGINT NOT NULL,
@@ -667,6 +668,7 @@ CREATE INDEX idx_club_board_item_read_item
 -- Tournament data is club-scoped.
 -- ============================================================
 CREATE TABLE IF NOT EXISTS tournament_record (
+    creator_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
     tournament_record_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     club_id BIGINT NOT NULL,
     author_club_profile_id BIGINT NOT NULL,
@@ -833,6 +835,7 @@ CREATE INDEX idx_bracket_participant_record
 -- Event authors and participants are also club-profile scoped.
 -- ============================================================
 CREATE TABLE IF NOT EXISTS club_schedule_event (
+    creator_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
     event_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     club_id BIGINT NOT NULL,
     author_club_profile_id BIGINT NOT NULL,
@@ -896,6 +899,7 @@ CREATE INDEX idx_club_event_participant_attendance
     ON club_event_participant (event_id, attendance_status);
 
 CREATE TABLE IF NOT EXISTS club_schedule_vote (
+    creator_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
     vote_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     club_id BIGINT NOT NULL,
     author_club_profile_id BIGINT NOT NULL,
@@ -1565,6 +1569,7 @@ CREATE INDEX idx_resource_attachment_uploader
 -- action, detail is a human-readable sentence, and status stores outcome.
 -- ============================================================
 CREATE TABLE IF NOT EXISTS club_activity_log (
+    actor_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
     club_activity_log_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     club_id BIGINT NOT NULL,
     actor_club_member_id BIGINT NULL,
@@ -1827,6 +1832,7 @@ CREATE TABLE IF NOT EXISTS consumable_request (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS consumable_movement (
+    actor_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
     consumable_movement_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     club_id BIGINT NOT NULL,
     consumable_item_id BIGINT NOT NULL,
@@ -1907,6 +1913,7 @@ CREATE TABLE IF NOT EXISTS maintenance_ticket (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS maintenance_inspection (
+    actor_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
     maintenance_inspection_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     club_id BIGINT NOT NULL,
     maintenance_facility_id BIGINT NOT NULL,
@@ -1931,6 +1938,7 @@ CREATE TABLE IF NOT EXISTS maintenance_inspection (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS maintenance_event (
+    actor_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
     maintenance_event_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     club_id BIGINT NOT NULL,
     maintenance_ticket_id BIGINT NOT NULL,
@@ -2047,6 +2055,7 @@ CREATE TABLE IF NOT EXISTS duty_request (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS duty_event (
+    actor_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
     duty_event_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     club_id BIGINT NOT NULL,
     duty_shift_id BIGINT NOT NULL,
@@ -2145,6 +2154,7 @@ CREATE TABLE IF NOT EXISTS carpool_request (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS carpool_event (
+    actor_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
     carpool_event_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     club_id BIGINT NOT NULL,
     carpool_ride_id BIGINT NOT NULL,
@@ -2264,6 +2274,7 @@ CREATE TABLE IF NOT EXISTS mentoring_match (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS mentoring_event (
+    actor_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
     mentoring_event_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     club_id BIGINT NOT NULL,
     mentoring_program_id BIGINT NOT NULL,
@@ -2359,6 +2370,7 @@ CREATE TABLE IF NOT EXISTS benefit_issuance (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS benefit_event (
+    actor_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
     benefit_event_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     club_id BIGINT NOT NULL,
     membership_benefit_id BIGINT NOT NULL,
@@ -2460,6 +2472,7 @@ CREATE TABLE IF NOT EXISTS sponsorship_obligation (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS sponsorship_event (
+    actor_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
     sponsorship_event_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     club_id BIGINT NOT NULL,
     sponsorship_agreement_id BIGINT NOT NULL,
@@ -2545,6 +2558,7 @@ CREATE TABLE IF NOT EXISTS volunteer_time_claim (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS volunteer_time_event (
+    actor_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
     volunteer_time_event_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     club_id BIGINT NOT NULL,
     volunteer_time_claim_id BIGINT NOT NULL,
@@ -2660,6 +2674,7 @@ CREATE TABLE IF NOT EXISTS locker_allocation (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS locker_event (
+    actor_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
     locker_event_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     club_id BIGINT NOT NULL,
     locker_allocation_id BIGINT NULL,
@@ -2798,6 +2813,7 @@ CREATE TABLE IF NOT EXISTS qualification_claim (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS qualification_event (
+    actor_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
     qualification_event_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     club_id BIGINT NOT NULL,
     qualification_type_id BIGINT NOT NULL,
@@ -2928,6 +2944,7 @@ CREATE TABLE IF NOT EXISTS personal_profile_badge (
 
 
 CREATE TABLE IF NOT EXISTS club_handover_history (
+    actor_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
     club_handover_history_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     club_id BIGINT NOT NULL,
     club_handover_note_id BIGINT NOT NULL,
@@ -2978,6 +2995,7 @@ CREATE TABLE IF NOT EXISTS profile_push_receipt (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS club_position_activity (
+    actor_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
     club_position_activity_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     club_id BIGINT NOT NULL,
     club_position_id BIGINT NOT NULL,
@@ -2989,6 +3007,9 @@ CREATE TABLE IF NOT EXISTS club_position_activity (
     action_code VARCHAR(100) NOT NULL,
     subject VARCHAR(100) NOT NULL,
     detail_text VARCHAR(500) NOT NULL,
+    resource_type VARCHAR(30) NULL,
+    resource_id BIGINT NULL,
+    resource_version INT NULL,
     todo_item_id BIGINT NULL,
     occurred_at DATETIME(6) NOT NULL,
     INDEX idx_position_activity_feed (club_id, club_position_id, club_position_activity_id),

@@ -16,6 +16,12 @@ public interface TodoItemRepository extends JpaRepository<TodoItem, Long> {
     @Query("select t from TodoItem t where t.clubId = :clubId and t.responsiblePositionId = :positionId order by case when t.statusCode in ('COMPLETED', 'CANCELED') then 1 else 0 end, case when t.dueAt is null then 1 else 0 end, t.dueAt, t.todoItemId desc")
     List<TodoItem> findPositionWork(Long clubId, Long positionId, Pageable pageable);
 
+    @Query("select t from TodoItem t where t.clubId = :clubId and t.responsiblePositionId = :positionId and t.statusCode not in ('COMPLETED', 'CANCELED') order by case when t.dueAt is null then 1 else 0 end, t.dueAt, t.todoItemId desc")
+    List<TodoItem> findPositionPending(Long clubId, Long positionId, Pageable pageable);
+
+    @Query("select t from TodoItem t where t.clubId = :clubId and t.responsiblePositionId = :positionId and t.statusCode = 'COMPLETED' and (:beforeId is null or t.todoItemId < :beforeId) order by t.todoItemId desc")
+    List<TodoItem> findPositionExamples(Long clubId, Long positionId, Long beforeId, Pageable pageable);
+
     boolean existsByClubIdAndStatusCodeNot(Long clubId, String statusCode);
     List<TodoItem> findByClubIdOrderByTodoItemIdDesc(Long clubId);
 

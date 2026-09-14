@@ -236,7 +236,7 @@ class ClubQualificationServiceIntegrationTest {
         EventRequest body = action(draft.id(), "APPROVE", submission.id()); Event original = run(draft.id(), other, body); grants.deleteById(permission);
         assertThatThrownBy(() -> run(draft.id(), other, body)).isInstanceOf(SemoException.ResourceNotFoundException.class);
         assertThatThrownBy(() -> service.command(clubId, draft.id(), other, body, true)).isInstanceOf(SemoException.ForbiddenException.class);
-        grant(otherId, ClubCapability.QUALIFICATION_VIEW); assertThat(detail(draft.id(), other, false).claim().id()).isEqualTo(draft.id()); assertThatThrownBy(() -> run(draft.id(), other, body)).isInstanceOf(SemoException.ForbiddenException.class);
+        grant(otherId, ClubCapability.QUALIFICATION_VIEW); assertThat(detail(draft.id(), other, true).claim().id()).isEqualTo(draft.id()); assertThatThrownBy(() -> run(draft.id(), other, body)).isInstanceOf(SemoException.ForbiddenException.class);
         enable(clubId, false); assertThatThrownBy(() -> home(member, false)).isInstanceOf(SemoException.ForbiddenException.class); assertThatThrownBy(() -> detail(draft.id(), owner, true)).isInstanceOf(SemoException.ForbiddenException.class);
         enable(clubId, true); assertThat(detail(draft.id(), member, false).events()).contains(original);
     }
@@ -246,7 +246,8 @@ class ClubQualificationServiceIntegrationTest {
         Type type = type(30); Event recognized = recognized(member, type, null); Claim draft = draft(other, type, null);
         assertThat(home(owner, false).claims()).isEmpty(); assertThat(recognitions(owner, false).recognitions()).isEmpty(); assertThat(typeDetail(type.id(), owner).currentRecognition()).isNull(); assertThat(typeDetail(type.id(), owner).ongoingClaim()).isNull();
         assertThatThrownBy(() -> service.getHome(clubId, owner, false, 0, "", "ALL", recognized.claimId())).isInstanceOf(SemoException.ResourceNotFoundException.class);
-        assertThat(detail(recognized.claimId(), owner, false).claim().id()).isEqualTo(recognized.claimId()); assertThatThrownBy(() -> detail(recognized.claimId(), other, false)).isInstanceOf(SemoException.ResourceNotFoundException.class);
+        assertThatThrownBy(() -> detail(recognized.claimId(), owner, false)).isInstanceOf(SemoException.ResourceNotFoundException.class);
+        assertThat(detail(recognized.claimId(), owner, true).claim().id()).isEqualTo(recognized.claimId()); assertThatThrownBy(() -> detail(recognized.claimId(), other, false)).isInstanceOf(SemoException.ResourceNotFoundException.class);
         assertThatThrownBy(() -> service.getDetail(otherClubId, recognized.claimId(), owner, true, 0)).isInstanceOf(SemoException.ResourceNotFoundException.class);
         assertThatThrownBy(() -> service.saveClaim(clubId, null, other, proof(type, recognized.claimId(), null, "증빙"), false)).isInstanceOf(SemoException.ResourceNotFoundException.class);
         assertThat(service.getHome(clubId, other, false, 5, "일치하지 않는 내용", "WITHDRAWN", null).claims()).isEmpty(); assertThat(typeDetail(type.id(), other).ongoingClaim().id()).isEqualTo(draft.id());

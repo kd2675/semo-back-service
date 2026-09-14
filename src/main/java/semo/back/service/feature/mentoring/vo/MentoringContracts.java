@@ -29,7 +29,7 @@ public final class MentoringContracts {
             String statusCode, boolean mentorAccepted, boolean menteeAccepted, LocalDate responseDueDate, boolean mine, String myRoleCode,
             LocalDateTime createdAt, LocalDateTime updatedAt, List<String> allowedActions) {}
     public record Event(Long id, Long programId, Long enrollmentId, Long matchId, String actionCode, String fromStatusCode, String toStatusCode,
-            String note, String actorName, String mentorName, String menteeName, int version, LocalDateTime createdAt) {}
+            String note, String actorName, String actorMode, String mentorName, String menteeName, int version, LocalDateTime createdAt) {}
     public record Home(Long clubId, String clubName, boolean canViewAdmin, boolean canManage, LocalDate serverToday, List<Program> programs,
             boolean hasMore, long pendingCount, long overdueCount, long waitingCount) {}
     public record Detail(Program program, List<Enrollment> enrollments, List<Match> matches, List<Event> events, boolean hasMoreEnrollments,

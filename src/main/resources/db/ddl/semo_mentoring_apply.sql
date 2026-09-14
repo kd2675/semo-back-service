@@ -75,6 +75,7 @@ CREATE TABLE IF NOT EXISTS mentoring_match (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS mentoring_event (
+    actor_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
     mentoring_event_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     club_id BIGINT NOT NULL,
     mentoring_program_id BIGINT NOT NULL,

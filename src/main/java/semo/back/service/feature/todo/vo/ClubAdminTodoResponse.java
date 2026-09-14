@@ -21,6 +21,8 @@ public record ClubAdminTodoResponse(
         List<TodoDecisionOptionResponse> decisionOptions,
         List<TodoSummaryResponse> items,
         Long nextCursorTodoItemId,
-        boolean hasNext
+        boolean hasNext,
+        List<PositionOption> availablePositions
 ) {
+    public record PositionOption(Long id, String name) {}
 }

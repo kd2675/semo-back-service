@@ -13,6 +13,14 @@ import lombok.*;
 public class ClubHandoverHistory {
     @Column(name = "references_json", columnDefinition = "TEXT")
     private String referencesJson;
+    @jakarta.persistence.Column(name = "actor_mode", length = 10, updatable = false)
+    private String actorMode;
+
+    @jakarta.persistence.PrePersist
+    private void captureUsageMode() {
+        actorMode = semo.back.service.feature.activity.biz.ClubUsageContext.currentMode();
+    }
+
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long clubHandoverHistoryId;
     @Column(nullable = false) private Long clubId;

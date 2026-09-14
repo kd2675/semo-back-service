@@ -55,7 +55,7 @@ public class ClubMentoringService {
     @PersistenceContext(unitName = "pubEntityManager") private EntityManager entityManager;
 
     public Home getHome(Long clubId, String userKey, boolean admin, int page, String query, String status, boolean myOnly, Long programId) {
-        ClubAccess access = access(clubId, userKey); Access rights = rights(access); if (admin) requireView(rights);
+        ClubAccess access = access(clubId, userKey); Access rights = scopedRights(access, admin);
         PageRequest paging = page(page); String search = text(query, 100, false).toLowerCase(Locale.ROOT), filter = text(status, 20, true).toUpperCase(Locale.ROOT);
         if (!Set.of("ALL", "OPEN", "CLOSED").contains(filter)) throw validation("프로그램 상태 필터를 확인해주세요.");
         List<MentoringProgram> rows; boolean hasMore;
@@ -69,7 +69,7 @@ public class ClubMentoringService {
     }
 
     public Detail getDetail(Long clubId, Long programId, String userKey, boolean admin, int enrollmentPage, int matchPage, int eventPage, Long matchId) {
-        ClubAccess access = access(clubId, userKey); Access rights = rights(access); if (admin) requireView(rights);
+        ClubAccess access = access(clubId, userKey); Access rights = scopedRights(access, admin);
         MentoringProgram program = program(clubId, programId); Long scope = rights.view() ? null : id(access);
         var enrollmentRows = enrollments.findVisible(programId, scope, page(enrollmentPage)); page(matchPage);
         List<MentoringMatch> matchRows; boolean hasMoreMatches;
@@ -247,7 +247,7 @@ public class ClubMentoringService {
     }
     private Event toEvent(MentoringEvent row, ClubAccess access, boolean all) {
         Long me = id(access); boolean reveal = all || me.equals(row.getEnrollmentClubProfileId()) || me.equals(row.getMentorClubProfileId()) || me.equals(row.getMenteeClubProfileId());
-        return new Event(row.getMentoringEventId(), row.getMentoringProgramId(), row.getMentoringEnrollmentId(), row.getMentoringMatchId(), row.getActionCode(), row.getFromStatusCode(), row.getToStatusCode(), reveal ? row.getNote() : "", reveal ? row.getActorName() : "", reveal ? row.getMentorName() : "", reveal ? row.getMenteeName() : "", row.getVersion(), time(row.getCreatedAt()));
+        return new Event(row.getMentoringEventId(), row.getMentoringProgramId(), row.getMentoringEnrollmentId(), row.getMentoringMatchId(), row.getActionCode(), row.getFromStatusCode(), row.getToStatusCode(), reveal ? row.getNote() : "", reveal ? row.getActorName() : "", reveal ? row.getActorMode() : null, reveal ? row.getMentorName() : "", reveal ? row.getMenteeName() : "", row.getVersion(), time(row.getCreatedAt()));
     }
     private void notifyEvent(MentoringEvent event) {
         Stream.of(event.getEnrollmentClubProfileId(), event.getMentorClubProfileId(), event.getMenteeClubProfileId()).filter(Objects::nonNull).distinct().forEach(person -> notifications.notifyClubProfile(person,
@@ -255,6 +255,12 @@ public class ClubMentoringService {
                         "/clubs/" + event.getClubId() + "/more/mentoring?status=ALL&programId=" + event.getMentoringProgramId() + (event.getMentoringMatchId() == null ? "" : "&matchId=" + event.getMentoringMatchId()), "mentoring-event:" + event.getMentoringEventId())));
     }
     private record Access(boolean view, boolean manage) {}
+    private Access scopedRights(ClubAccess access, boolean admin) {
+        Access rights = rights(access);
+        if (admin) { requireView(rights); return rights; }
+        return new Access(false, false);
+    }
+
     private Access rights(ClubAccess access) { boolean manage = permissions.hasPermission(access, ClubCapability.MENTORING_MANAGE); return new Access(manage || permissions.hasPermission(access, ClubCapability.MENTORING_VIEW), manage); }
     private ClubAccess writeAccess(Long clubId, String userKey) { clubs.findForUpdate(clubId).filter(Club::isActive).orElseThrow(() -> notFound("Club", clubId)); return access(clubId, userKey); }
     private ClubAccess access(Long clubId, String userKey) { ClubAccess access = accessResolver.requireActiveMember(clubId, userKey); features.requireFeatureEnabled(clubId, "MENTORING", "멘토링"); return access; }

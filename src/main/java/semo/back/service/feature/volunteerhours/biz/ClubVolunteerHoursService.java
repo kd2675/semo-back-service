@@ -55,7 +55,7 @@ public class ClubVolunteerHoursService {
     @PersistenceContext(unitName = "pubEntityManager") private EntityManager entityManager;
 
     public Home getHome(Long clubId, String userKey, boolean admin, int page, String query, String status, Long claimId) {
-        ClubAccess access = access(clubId, userKey); Access rights = rights(access); if (admin) requireView(rights);
+        ClubAccess access = access(clubId, userKey); Access rights = scopedRights(access, admin);
         PageRequest paging = page(page); String search = text(query, 100, false).toLowerCase(Locale.ROOT);
         String filter = text(status, 20, false).toUpperCase(Locale.ROOT); if (filter.isEmpty()) filter = admin ? "SUBMITTED" : "ALL";
         if (!Set.of("ALL", "DRAFT", "SUBMITTED", "RETURNED", "APPROVED", "WITHDRAWN", "REVOKED").contains(filter)) throw validation("시간 신청 상태 필터를 확인해주세요.");
@@ -70,7 +70,7 @@ public class ClubVolunteerHoursService {
     }
 
     public Detail getDetail(Long clubId, Long claimId, String userKey, boolean admin, int eventPage) {
-        ClubAccess access = access(clubId, userKey); Access rights = rights(access); if (admin) requireView(rights);
+        ClubAccess access = access(clubId, userKey); Access rights = scopedRights(access, admin);
         VolunteerTimeClaim row = claim(clubId, claimId); visible(row, access, rights);
         var history = events.findByVolunteerTimeClaimIdOrderByVolunteerTimeEventIdDesc(claimId, page(eventPage));
         return new Detail(toClaim(row, access, rights, active(clubId, List.of(row)), latest(List.of(row)).getOrDefault(claimId, List.of())),
@@ -173,7 +173,7 @@ public class ClubVolunteerHoursService {
     }
     private static Long latestId(List<VolunteerTimeEvent> rows, String action) { return rows.stream().filter(row -> action.equals(row.getActionCode())).map(VolunteerTimeEvent::getVolunteerTimeEventId).max(Long::compare).orElse(null); }
     private Event toEvent(VolunteerTimeEvent row) {
-        return new Event(row.getVolunteerTimeEventId(), row.getVolunteerTimeClaimId(), row.getSourceEventId(), row.getActionCode(), row.getFromStatusCode(), row.getToStatusCode(), row.getNote(), row.getActorName(), row.getMemberName(),
+        return new Event(row.getVolunteerTimeEventId(), row.getVolunteerTimeClaimId(), row.getSourceEventId(), row.getActionCode(), row.getFromStatusCode(), row.getToStatusCode(), row.getNote(), row.getActorName(), row.getActorMode(), row.getMemberName(),
                 row.getActivityTitle(), row.getDescription(), row.getStartsAt(), row.getEndsAt(), row.getBreakMinutes(), row.getRecordedMinutes(), row.getEvidenceText(), row.getEvidenceUrl(), row.getCreditDeltaMinutes(), row.getCreditedMinutesAfter(), row.getVersion(), time(row.getCreatedAt()));
     }
     private void notifyEvent(VolunteerTimeEvent event) {
@@ -181,6 +181,12 @@ public class ClubVolunteerHoursService {
                 "/clubs/" + event.getClubId() + "/more/volunteer-hours?status=ALL&claimId=" + event.getVolunteerTimeClaimId(), "volunteer-time-event:" + event.getVolunteerTimeEventId()));
     }
     private record Access(boolean view, boolean manage) {}
+    private Access scopedRights(ClubAccess access, boolean admin) {
+        Access rights = rights(access);
+        if (admin) { requireView(rights); return rights; }
+        return new Access(false, false);
+    }
+
     private Access rights(ClubAccess access) { boolean manage = permissions.hasPermission(access, ClubCapability.VOLUNTEER_MANAGE); return new Access(manage || permissions.hasPermission(access, ClubCapability.VOLUNTEER_VIEW), manage); }
     private ClubAccess writeAccess(Long clubId, String userKey) { clubs.findForUpdate(clubId).filter(Club::isActive).orElseThrow(() -> notFound("Club", clubId)); return access(clubId, userKey); }
     private ClubAccess access(Long clubId, String userKey) { ClubAccess access = accessResolver.requireActiveMember(clubId, userKey); features.requireFeatureEnabled(clubId, "VOLUNTEER_HOURS", "봉사·활동 시간"); return access; }

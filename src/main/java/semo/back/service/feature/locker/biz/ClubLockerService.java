@@ -54,7 +54,7 @@ public class ClubLockerService {
     @PersistenceContext(unitName = "pubEntityManager") private EntityManager entityManager;
 
     public Home getHome(Long clubId, String userKey, boolean admin, int resourcePage, int allocationPage, String query, String status, Long allocationId) {
-        ClubAccess access = access(clubId, userKey); Access rights = rights(access); if (admin) requireView(rights);
+        ClubAccess access = access(clubId, userKey); Access rights = scopedRights(access, admin);
         String search = text(query, 100, false).toLowerCase(Locale.ROOT), filter = text(status, 30, false).toUpperCase(Locale.ROOT);
         if (filter.isEmpty()) filter = admin ? "WAITING" : "ALL";
         if (!"ALL".equals(filter) && !STATES.contains(filter)) throw validation("사물함 신청 상태 필터를 확인해주세요.");
@@ -75,7 +75,7 @@ public class ClubLockerService {
     }
 
     public Detail getDetail(Long clubId, Long allocationId, String userKey, boolean admin, int eventPage) {
-        ClubAccess access = access(clubId, userKey); Access rights = rights(access); if (admin) requireView(rights);
+        ClubAccess access = access(clubId, userKey); Access rights = scopedRights(access, admin);
         LockerAllocation row = allocation(clubId, allocationId); visible(row, access, rights); Projection projection = projection(clubId, List.of(row), rights);
         var history = events.findByLockerAllocationIdOrderByLockerEventIdDesc(allocationId, page(eventPage)); LocalDateTime now = now();
         return new Detail(toAllocation(row, access, rights, projection, now), history.stream().map(this::toEvent).toList(), history.hasNext(), eventPage, rights.view(), rights.manage(), now, projection.waitingCount());
@@ -232,11 +232,17 @@ public class ClubLockerService {
                 row.getLockerResourceId(), row.getResourceLabel(), row.getLocation(), row.getPickupInstructions(), row.getOfferDueAt(), row.getProposedEndsOn(), row.getAssignedAt(), row.getEndsOn(), row.getRequestedEndsOn(),
                 source.request(), source.offer(), source.term(), source.renewal(), source.returned(), source.reviewNote(), expired, overdue, time(row.getCreatedAt()), time(row.getUpdatedAt()), actions);
     }
-    private Event toEvent(LockerEvent row) { return new Event(row.getLockerEventId(), row.getLockerAllocationId(), row.getLockerResourceId(), row.getSourceEventId(), row.getActionCode(), row.getFromStatusCode(), row.getToStatusCode(), row.getNote(), row.getActorName(), row.getMemberName(),
+    private Event toEvent(LockerEvent row) { return new Event(row.getLockerEventId(), row.getLockerAllocationId(), row.getLockerResourceId(), row.getSourceEventId(), row.getActionCode(), row.getFromStatusCode(), row.getToStatusCode(), row.getNote(), row.getActorName(), row.getActorMode(), row.getMemberName(),
             row.getResourceLabel(), row.getLocation(), row.getDescription(), row.getPickupInstructions(), row.getResourceActive(), row.getResourceVersion(), row.getQueuedAt(), row.getOfferDueAt(), row.getProposedEndsOn(), row.getAssignedAt(), row.getBeforeEndsOn(), row.getAfterEndsOn(), row.getBeforeRequestedEndsOn(), row.getAfterRequestedEndsOn(), row.getVersion(), time(row.getCreatedAt())); }
     private void notifyEvent(LockerEvent event) { if (event.getClaimantClubProfileId() == null) return; notifications.notifyClubProfile(event.getClaimantClubProfileId(), new NotificationCommand(event.getClubId(), "LOCKER_STATUS", "사물함 배정 처리 알림", "사물함 신청 또는 배정 상태가 변경되었습니다. 내 신청 내용을 확인해주세요.", "LOCKER_ALLOCATION", event.getLockerAllocationId(),
             "/clubs/" + event.getClubId() + "/more/lockers?status=ALL&allocationId=" + event.getLockerAllocationId(), "locker-event:" + event.getLockerEventId())); }
     private record Access(boolean view, boolean manage) {}
+    private Access scopedRights(ClubAccess access, boolean admin) {
+        Access rights = rights(access);
+        if (admin) { requireView(rights); return rights; }
+        return new Access(false, false);
+    }
+
     private Access rights(ClubAccess access) { boolean manage = permissions.hasPermission(access, ClubCapability.LOCKER_MANAGE); return new Access(manage || permissions.hasPermission(access, ClubCapability.LOCKER_VIEW), manage); }
     private ClubAccess writeAccess(Long clubId, String key) { clubs.findForUpdate(clubId).filter(Club::isActive).orElseThrow(() -> notFound("Club", clubId)); return access(clubId, key); }
     private ClubAccess access(Long clubId, String key) { ClubAccess access = accessResolver.requireActiveMember(clubId, key); features.requireFeatureEnabled(clubId, "LOCKER_ALLOCATION", "사물함 배정"); return access; }

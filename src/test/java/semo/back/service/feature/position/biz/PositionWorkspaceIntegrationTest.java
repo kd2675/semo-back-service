@@ -33,6 +33,8 @@ import static org.assertj.core.api.Assertions.*;
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class PositionWorkspaceIntegrationTest {
     @Autowired ClubPositionWorkspaceService workspace;
+    @Autowired semo.back.service.feature.document.biz.ClubDocumentService documents;
+    @Autowired PositionActivitySourceResolver sources;
     @Autowired ClubPositionService positionService;
     @Autowired PositionActivityRecorder recorder;
     @Autowired ClubAccessResolver access;
@@ -61,6 +63,18 @@ class PositionWorkspaceIntegrationTest {
         for (String key:List.of("ROLE_MANAGEMENT","TODO")) features.saveAndFlush(ClubFeature.builder().clubId(clubId).featureKey(key).enabled(true).sortOrder(0).build());
         positionId=positions.saveAndFlush(ClubPosition.builder().clubId(clubId).positionCode("TREASURER").displayName("총무").description("매월 회비 마감과 자료 정리").active(true).build()).getClubPositionId();
         assign(aliceId,List.of(positionId));
+    }
+    @Test void ownerUserScreen_doesNotExpandToOtherPositions() {
+        assertThat(workspace.get(clubId,owner,null,null,null,"").positions()).isEmpty();
+        assertThatThrownBy(() -> workspace.get(clubId,owner,positionId,null,null,"")).isInstanceOf(SemoException.ForbiddenException.class);
+        assertThat(workspace.getAdmin(clubId,owner,positionId,null,null,"").selectedPositionId()).isEqualTo(positionId);
+    }
+    @Test void holderUserScreen_hasOnlyOwnWorkAndNoManagementAction() {
+        createWork();
+        var result = workspace.get(clubId,alice,positionId,null,null,"");
+        assertThat(result.canManageWork()).isFalse();
+        assertThat(result.work()).allSatisfy(work -> assertThat(work.targetPath()).startsWith("/clubs/"+clubId+"/more/todos"));
+        assertThatThrownBy(() -> workspace.getAdmin(clubId,alice,positionId,null,null,"")).isInstanceOf(SemoException.ForbiddenException.class);
     }
     @Test void regularNoticeAction_automaticallyPersistsInRelevantRole() {
         features.saveAndFlush(ClubFeature.builder().clubId(clubId).featureKey("NOTICE").enabled(true).sortOrder(0).build());
@@ -171,8 +185,74 @@ class PositionWorkspaceIntegrationTest {
         grants.saveAndFlush(ClubPositionFeatureGrant.builder().clubPositionId(other.getClubPositionId()).featureKey("TODO").accessLevel("MANAGE").policyVersion(1).build());
         assign(access.requireAdmin(clubId,owner).clubProfile().getClubProfileId(),List.of(other.getClubPositionId()));
         createWork();
-        assertThat(workspace.get(clubId,owner,other.getClubPositionId(),null,null,"").activities()).noneMatch(event -> "createPositionTodo".equals(event.action()));
+        assertThat(workspace.getAdmin(clubId,owner,other.getClubPositionId(),null,null,"").activities()).noneMatch(event -> "createPositionTodo".equals(event.action()));
     }
+    @Test void completedExample_successorCanReadOriginalAndCannotCompleteItAgain() {
+        Long task = createWork(); todoService.completeTodo(clubId, task, alice);
+        assign(aliceId, List.of()); assign(bobId, List.of(positionId));
+        assertThat(workspace.history(clubId,bob,positionId,null,false).items()).extracting(ClubPositionWorkspaceService.Example::id).contains(task);
+        assertThat(workspace.workDetail(clubId,bob,positionId,task,false).canComplete()).isFalse();
+        assertThat(workspace.get(clubId,bob,positionId,null,null,"").activities()).anySatisfy(event -> {
+            assertThat(event.action()).isEqualTo("completeTodo");
+            assertThat(event.targetPath()).endsWith("positionId="+positionId+"&todoId="+task);
+        });
+    }
+    @Test void historicalExample_isAvailableEvenWithMoreThanThirtyPendingTasks() {
+        Long task=createWork(); todoService.completeTodo(clubId,task,alice);
+        for(int i=0;i<31;i++) createWork();
+        assertThat(workspace.history(clubId,alice,positionId,null,false).items()).extracting(ClubPositionWorkspaceService.Example::id).contains(task);
+        assertThat(workspace.get(clubId,alice,positionId,null,null,"").work()).noneMatch(item->item.id().equals(task));
+    }
+    @Test void formerHolder_cannotOpenDirectHistoryOrOriginalUrls() {
+        Long task=createWork(); assign(aliceId,List.of());
+        assertThatThrownBy(()->workspace.history(clubId,alice,positionId,null,false)).isInstanceOf(SemoException.ForbiddenException.class);
+        assertThatThrownBy(()->workspace.workDetail(clubId,alice,positionId,task,false)).isInstanceOf(SemoException.ForbiddenException.class);
+    }
+    @Test void unrelatedTask_cannotBeOpenedThroughPositionOriginal() {
+        var task=todos.saveAndFlush(TodoItem.builder().clubId(clubId).createdByClubProfileId(bobId).assignedClubProfileId(bobId).todoType("OPERATIONS").assignmentMode("DIRECT_ASSIGN").statusCode("OPEN").title("다른 사람의 업무").build());
+        assertThatThrownBy(()->workspace.workDetail(clubId,alice,positionId,task.getTodoItemId(),false)).isInstanceOf(SemoException.ResourceNotFoundException.class);
+    }
+    @Test void normalEditor_positionAssignmentKeepsRecurrenceAndCurrentHolder() {
+        var request=new semo.back.service.feature.todo.vo.CreateClubTodoRequest("정기 마감","이전 자료와 대조","OPERATIONS","DIRECT_ASSIGN",null,"2027-01-31T18:00:00",List.of(),"HIGH",null,null,null,null,null,"MONTHLY",1,null,positionId);
+        var created=todoService.createTodo(clubId,owner,request);
+        assertThat(created.responsiblePositionId()).isEqualTo(positionId);
+        assertThat(created.recurrenceFrequency()).isEqualTo("MONTHLY");
+        assign(aliceId,List.of()); assign(bobId,List.of(positionId));
+        assertThat(workspace.workDetail(clubId,bob,positionId,created.todoItemId(),false).canComplete()).isTrue();
+    }
+    @Test void normalEditor_memberAndPositionAssignmentTogetherIsRejected() {
+        var request=new semo.back.service.feature.todo.vo.CreateClubTodoRequest("마감",null,"OPERATIONS","DIRECT_ASSIGN",aliceId,null,List.of(),null,null,null,null,null,null,null,null,null,positionId);
+        assertThatThrownBy(()->todoService.createTodo(clubId,owner,request)).isInstanceOf(SemoException.ValidationException.class);
+    }
+    @Test void normalEditor_plainHolderCannotCreateOperationalTasks() {
+        var request=new semo.back.service.feature.todo.vo.CreateClubTodoRequest("마감",null,"OPERATIONS","DIRECT_ASSIGN",null,null,List.of(),null,null,null,null,null,null,null,null,null,positionId);
+        assertThatThrownBy(()->todoService.createTodo(clubId,alice,request)).isInstanceOf(SemoException.ForbiddenException.class);
+    }
+    @Test void documentPublishedSource_keepsExactVersionAfterLaterPublication() {
+        features.saveAndFlush(ClubFeature.builder().clubId(clubId).featureKey("DOCUMENT_LIBRARY").enabled(true).sortOrder(0).build());
+        grants.saveAndFlush(ClubPositionFeatureGrant.builder().clubPositionId(positionId).featureKey("DOCUMENT_LIBRARY").accessLevel("MANAGE").policyVersion(1).build());
+        assign(access.requireAdmin(clubId,owner).clubProfile().getClubProfileId(),List.of(positionId));
+        var draft=documents.create(clubId,owner,new semo.back.service.feature.document.vo.DocumentDtos.DraftRequest("정산 방법","첫 번째 방법",null,null));
+        var v1=documents.publish(clubId,owner,draft.documentId(),new semo.back.service.feature.document.vo.DocumentDtos.ActionRequest(draft.revision()));
+        var edited=documents.edit(clubId,owner,draft.documentId(),new semo.back.service.feature.document.vo.DocumentDtos.DraftRequest("정산 방법 개정","두 번째 방법",null,v1.revision()));
+        documents.publish(clubId,owner,draft.documentId(),new semo.back.service.feature.document.vo.DocumentDtos.ActionRequest(edited.revision()));
+        assertThat(workspace.get(clubId,alice,positionId,null,null,"").activities()).anySatisfy(event -> {
+            assertThat(event.sourceLabel()).isEqualTo("당시 발행본 v1");
+            assertThat(event.targetPath()).endsWith("/documents/"+draft.documentId()+"?version=1");
+        });
+        assertThat(documents.version(clubId,alice,draft.documentId(),false,1).content()).isEqualTo("첫 번째 방법");
+    }
+    @Test void archivedDocument_hidesMemberSourceWithoutBreakingTimeline() {
+        features.saveAndFlush(ClubFeature.builder().clubId(clubId).featureKey("DOCUMENT_LIBRARY").enabled(true).sortOrder(0).build());
+        var draft=documents.create(clubId,owner,new semo.back.service.feature.document.vo.DocumentDtos.DraftRequest("보관 자료","내용",null,null));
+        documents.archive(clubId,owner,draft.documentId(),new semo.back.service.feature.document.vo.DocumentDtos.ActionRequest(draft.revision()));
+        assertThat(sources.resolve(access.requireActiveMember(clubId,alice),positionId,"DOCUMENT",draft.documentId(),null,false)).isNull();
+    }
+    @Test void oldUnknownOrigin_remainsUnlinkedInsteadOfGuessingIdFromText() {
+        recorder.append(clubId,positionId,null,aliceId,alice,"총무","TODO","OLD","할 일관리","업무 #123",null,LocalDateTime.now());
+        assertThat(workspace.get(clubId,alice,positionId,null,null,"").activities()).filteredOn(event->event.action().equals("OLD")).allSatisfy(event->assertThat(event.targetPath()).isNull());
+    }
+
     private Long createWork() { return workspace.createWork(clubId,owner,positionId,new ClubPositionWorkspaceService.WorkRequest("월말 마감","수납을 확인하고 정산합니다",null)); }
     private void assign(Long profileId,List<Long> ids) {
         var profile=profiles.findById(profileId).orElseThrow();

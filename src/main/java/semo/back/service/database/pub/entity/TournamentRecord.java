@@ -23,6 +23,9 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Builder
 public class TournamentRecord extends CommonDateEntity {
+    @Column(name = "creator_mode", length = 10, updatable = false)
+    private String creatorMode;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "tournament_record_id")

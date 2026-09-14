@@ -620,7 +620,7 @@ public class ClubHandoverService {
         return historyRepository.findByClubIdAndClubHandoverNoteIdOrderByClubHandoverHistoryIdDesc(clubId, noteId).stream()
                 .map(item -> new semo.back.service.feature.handover.vo.HandoverHistoryResponse(item.getClubHandoverHistoryId(),
                         item.getRevision(), item.getActionCode(), item.getStatusCode(), item.getTitle(), item.getContent(),
-                        item.getPositionName(), item.getAssignedName(), item.getActorName(), item.getReason(), item.getRecordedAt())).toList();
+                        item.getPositionName(), item.getAssignedName(), item.getActorName(), item.getActorMode(), item.getReason(), item.getRecordedAt())).toList();
     }
 
     @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)

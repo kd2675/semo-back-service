@@ -54,7 +54,7 @@ public class ClubLostFoundService {
         Map<Long, LostFoundClaim> mine = itemIds.isEmpty() ? Map.of() : claims.findByItemIdInAndClaimantClubProfileId(itemIds,
                 actor(access)).stream().collect(Collectors.toMap(LostFoundClaim::getItemId, Function.identity()));
         return new LostFoundDtos.ItemPage(result.stream().map(item -> view(item, access, mine.get(item.getItemId()), operator)).toList(),
-                page, result.hasNext(), canOperate(access), canManage(access));
+                page, result.hasNext(), canOperate(access), operator && canManage(access));
     }
 
     public LostFoundDtos.Item detail(Long clubId, String userKey, Long itemId, boolean operator) {

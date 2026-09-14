@@ -115,6 +115,7 @@ public class ClubTournamentViewAssembler {
                 access.clubProfile().getClubProfileId(),
                 tournament.getTournamentRecordId(),
                 tournament.getTitle(),
+                tournament.getCreatorMode(),
                 tournament.getSummaryText(),
                 tournament.getDetailText(),
                 tournament.getApprovalStatus(),
@@ -237,6 +238,7 @@ public class ClubTournamentViewAssembler {
                     return new TournamentSummaryResponse(
                             tournament.getTournamentRecordId(),
                             tournament.getTitle(),
+                tournament.getCreatorMode(),
                             tournament.getSummaryText(),
                             tournament.getApprovalStatus(),
                             clubTournamentStatusPolicy.resolveStatus(tournament),

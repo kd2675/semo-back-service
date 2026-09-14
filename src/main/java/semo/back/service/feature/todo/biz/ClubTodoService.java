@@ -95,6 +95,9 @@ public class ClubTodoService {
     private final ClubTodoCommandSupport clubTodoCommandSupport;
     private final ClubTodoRecurrenceService clubTodoRecurrenceService;
     private final ClubTodoViewSupport clubTodoViewSupport;
+    private final semo.back.service.database.pub.repository.ClubRepository positionClubLocks;
+    private final semo.back.service.database.pub.repository.ClubPositionRepository dutyPositions;
+    private final semo.back.service.database.pub.repository.ClubMemberPositionRepository dutyAssignments;
 
     public ClubTodoResponse getTodos(Long clubId, String userKey) {
         return getTodos(clubId, userKey, CLAIMABLE_PAGE_SIZE);
@@ -419,8 +422,17 @@ public class ClubTodoService {
                         ))
                         .toList(),
                 lastItem == null ? null : lastItem.getTodoItemId(),
-                hasNext
+                hasNext,
+                availablePositions(access)
         );
+    }
+
+    private List<ClubAdminTodoResponse.PositionOption> availablePositions(ClubAccessResolver.ClubAccess access) {
+        if (!clubTodoPermissionService.canAssignTodo(access)) return List.of();
+        var mine = dutyAssignments.findByClubMemberId(access.membership().getClubMemberId()).stream().map(a -> a.getClubPositionId()).toList();
+        return dutyPositions.findByClubIdOrderByDisplayNameAscClubPositionIdAsc(access.club().getClubId()).stream()
+                .filter(p -> p.isActive() && (access.isAdmin() || mine.contains(p.getClubPositionId())))
+                .map(p -> new ClubAdminTodoResponse.PositionOption(p.getClubPositionId(), p.getDisplayName())).toList();
     }
 
     public TodoItemApplicationsResponse getAdminTodoApplications(Long clubId, Long todoItemId, String userKey) {
@@ -501,7 +513,19 @@ public class ClubTodoService {
     @RecordClubActivity(subject = "할 일관리")
     @RecordPersonalAchievements(value = {Metric.COMPLETED_TODOS})
     public TodoSummaryResponse createTodo(Long clubId, String userKey, CreateClubTodoRequest request) {
-        return createTodoContent(clubId, userKey, request, null);
+        semo.back.service.database.pub.entity.ClubPosition position = null;
+        if (request.responsiblePositionId() != null) {
+            positionClubLocks.findForUpdate(clubId).orElseThrow(() -> new SemoException.ResourceNotFoundException("모임", "clubId", clubId));
+            var access = clubAccessResolver.requireActiveMember(clubId, userKey);
+            if (!clubTodoPermissionService.canAssignTodo(access)) throw new SemoException.ForbiddenException("직책에 업무를 배정할 권한이 없습니다.");
+            position = dutyPositions.findByClubPositionIdAndClubId(request.responsiblePositionId(), clubId)
+                    .filter(p -> p.isActive() && (access.isAdmin() || dutyAssignments.holdsPosition(clubId, p.getClubPositionId(), access.clubProfile().getClubProfileId())))
+                    .orElseThrow(() -> new SemoException.ForbiddenException("배정 가능한 활성 직책을 선택해주세요."));
+            if (!ASSIGNMENT_MODE_DIRECT_ASSIGN.equals(request.assignmentMode()) || request.assignedClubProfileId() != null
+                    || (request.assignedClubProfileIds() != null && !request.assignedClubProfileIds().isEmpty()))
+                throw new SemoException.ValidationException("직책 배정은 회원 지정이나 신청 모집과 함께 사용할 수 없습니다.");
+        }
+        return createTodoContent(clubId, userKey, request, position);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager")

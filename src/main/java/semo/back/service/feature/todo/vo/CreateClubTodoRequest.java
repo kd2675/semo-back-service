@@ -26,8 +26,18 @@ public record CreateClubTodoRequest(
         Long linkedDecisionRecordId,
         String recurrenceFrequency,
         Integer recurrenceInterval,
-        String recurrenceEndDate
+        String recurrenceEndDate,
+        Long responsiblePositionId
 ) {
+    public CreateClubTodoRequest(String title, String description, String todoType, String assignmentMode,
+            Long assignedClubProfileId, String dueAt, List<Long> assignedClubProfileIds, String priorityCode,
+            Integer recruitmentCapacity, String workStartAt, String workEndAt, Long linkedScheduleEventId,
+            Long linkedDecisionRecordId, String recurrenceFrequency, Integer recurrenceInterval, String recurrenceEndDate) {
+        this(title, description, todoType, assignmentMode, assignedClubProfileId, dueAt, assignedClubProfileIds,
+                priorityCode, recruitmentCapacity, workStartAt, workEndAt, linkedScheduleEventId,
+                linkedDecisionRecordId, recurrenceFrequency, recurrenceInterval, recurrenceEndDate, null);
+    }
+
     public CreateClubTodoRequest(
             String title,
             String description,

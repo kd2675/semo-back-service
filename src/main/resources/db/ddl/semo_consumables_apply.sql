@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS consumable_request (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS consumable_movement (
+    actor_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
     consumable_movement_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     club_id BIGINT NOT NULL,
     consumable_item_id BIGINT NOT NULL,

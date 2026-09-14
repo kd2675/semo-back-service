@@ -21,8 +21,13 @@ public class ClubActivityRecorder {
 
     @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     public void recordSuccessSafely(Long clubId, String userKey, String subject, String detail) {
+        recordSuccessSafely(clubId, userKey, subject, detail, ClubUsageContext.currentMode());
+    }
+
+    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    public void recordSuccessSafely(Long clubId, String userKey, String subject, String detail, String actorMode) {
         try {
-            save(clubId, userKey, subject, detail, STATUS_SUCCESS, null);
+            save(clubId, userKey, subject, detail, STATUS_SUCCESS, null, actorMode);
         } catch (Exception exception) {
             log.error("Failed to record success activity log. clubId={}, subject={}, detail={}", clubId, subject, detail, exception);
         }
@@ -30,8 +35,13 @@ public class ClubActivityRecorder {
 
     @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     public void recordFailureSafely(Long clubId, String userKey, String subject, String detail, String errorMessage) {
+        recordFailureSafely(clubId, userKey, subject, detail, errorMessage, ClubUsageContext.currentMode());
+    }
+
+    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    public void recordFailureSafely(Long clubId, String userKey, String subject, String detail, String errorMessage, String actorMode) {
         try {
-            save(clubId, userKey, subject, detail, STATUS_FAIL, errorMessage);
+            save(clubId, userKey, subject, detail, STATUS_FAIL, errorMessage, actorMode);
         } catch (Exception exception) {
             log.error(
                     "Failed to record failure activity log. clubId={}, subject={}, detail={}, errorMessage={}",
@@ -50,7 +60,8 @@ public class ClubActivityRecorder {
             String subject,
             String detail,
             String statusCode,
-            String errorMessage
+            String errorMessage,
+            String actorMode
     ) {
         if (clubId == null || !StringUtils.hasText(subject) || !StringUtils.hasText(detail)) {
             return;
@@ -59,6 +70,7 @@ public class ClubActivityRecorder {
         ClubActivityActorResolver.ActorSnapshot actor = clubActivityActorResolver.resolve(clubId, userKey);
         clubActivityLogRepository.save(ClubActivityLog.builder()
                 .clubId(clubId)
+                .actorMode(actorMode)
                 .actorClubMemberId(actor.actorClubMemberId())
                 .actorClubProfileId(actor.actorClubProfileId())
                 .actorDisplayName(limit(actor.actorDisplayName(), 100, "알 수 없는 사용자"))

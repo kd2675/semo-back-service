@@ -21,7 +21,7 @@ public final class DutyContracts {
     public record Request(Long id, String kind, String statusCode, Long fromAssignmentId, String requesterName, String candidateName, String note,
             boolean mine, boolean offeredByMe, LocalDateTime createdAt, LocalDateTime updatedAt, List<String> allowedActions) {}
     public record Event(Long id, Long shiftId, Long requestId, Long assignmentId, String actionCode, String fromStatusCode, String toStatusCode,
-            String note, String actorName, String subjectName, int version, LocalDateTime createdAt) {}
+            String note, String actorName, String actorMode, String subjectName, int version, LocalDateTime createdAt) {}
     public record Detail(Shift shift, List<Assignment> assignments, List<Request> requests, List<Event> events, boolean hasMoreRequests, boolean hasMoreEvents,
             int requestPage, int eventPage, boolean canViewAdmin, boolean canManage) {}
     public record Home(Long clubId, String clubName, boolean canViewAdmin, boolean canManage, LocalDateTime serverNow, List<Shift> shifts,

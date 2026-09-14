@@ -13,6 +13,7 @@ EXECUTE semo_position_stmt;
 DEALLOCATE PREPARE semo_position_stmt;
 
 CREATE TABLE IF NOT EXISTS club_position_activity (
+    actor_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
     club_position_activity_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     club_id BIGINT NOT NULL,
     club_position_id BIGINT NOT NULL,
@@ -24,6 +25,9 @@ CREATE TABLE IF NOT EXISTS club_position_activity (
     action_code VARCHAR(100) NOT NULL,
     subject VARCHAR(100) NOT NULL,
     detail_text VARCHAR(500) NOT NULL,
+    resource_type VARCHAR(30) NULL,
+    resource_id BIGINT NULL,
+    resource_version INT NULL,
     todo_item_id BIGINT NULL,
     occurred_at DATETIME(6) NOT NULL,
     INDEX idx_position_activity_feed (club_id, club_position_id, club_position_activity_id),

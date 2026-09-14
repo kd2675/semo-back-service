@@ -26,7 +26,7 @@ public final class BenefitContracts {
     public record Issuance(Long id, Long clubProfileId, String memberName, boolean mine, boolean memberActive, String note, String statusCode, Long redemptionEventId,
             LocalDateTime createdAt, LocalDateTime updatedAt, List<String> allowedActions) {}
     public record Event(Long id, Long benefitId, Long issuanceId, Long sourceEventId, String actionCode, String fromStatusCode, String toStatusCode,
-            String note, String actorName, String memberName, int version, LocalDateTime createdAt) {}
+            String note, String actorName, String actorMode, String memberName, int version, LocalDateTime createdAt) {}
     public record Home(Long clubId, String clubName, boolean canViewAdmin, boolean canManage, LocalDate serverToday, List<Benefit> benefits,
             boolean hasMore, long pendingCount, long overdueCount) {}
     public record Detail(Benefit benefit, List<Issuance> issuances, List<Event> events, boolean hasMoreIssuances, boolean hasMoreEvents,

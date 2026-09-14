@@ -67,7 +67,7 @@ public class ClubCarpoolService {
     @PersistenceContext(unitName = "pubEntityManager") private EntityManager entityManager;
 
     public Home getHome(Long clubId, String userKey, boolean admin, int page, String query, String status, boolean myOnly, Long rideId) {
-        ClubAccess access = access(clubId, userKey); Access rights = rights(access); if (admin) requireView(rights);
+        ClubAccess access = access(clubId, userKey); Access rights = scopedRights(access, admin);
         PageRequest paging = page(page); String search = text(query, 100, false).toLowerCase(Locale.ROOT), filter = text(status, 20, true).toUpperCase(Locale.ROOT);
         if (!Set.of("ALL", "OPEN", "COMPLETED", "CANCELLED").contains(filter)) throw validation("카풀 상태 필터를 확인해주세요.");
         List<CarpoolRide> rows; boolean hasMore;
@@ -81,7 +81,7 @@ public class ClubCarpoolService {
                 rows.stream().map(row -> toRide(row, access, rights, stats.get(row.getCarpoolRideId()), now)).toList(), hasMore, pending, overdue, review);
     }
     public Detail getDetail(Long clubId, Long rideId, String userKey, boolean admin, int requestPage, int eventPage) {
-        ClubAccess access = access(clubId, userKey); Access rights = rights(access); if (admin) requireView(rights);
+        ClubAccess access = access(clubId, userKey); Access rights = scopedRights(access, admin);
         CarpoolRide ride = ride(clubId, rideId); boolean all = isDriver(ride, access) || rights.view();
         var requestRows = requests.findVisible(rideId, all ? null : id(access), page(requestPage));
         var eventRows = events.findVisible(rideId, all ? null : id(access), page(eventPage));
@@ -233,7 +233,7 @@ public class ClubCarpoolService {
     private Event toEvent(CarpoolEvent row, ClubAccess access, boolean all) {
         boolean reveal = all || id(access).equals(row.getActorClubProfileId()) || id(access).equals(row.getSubjectClubProfileId());
         return new Event(row.getCarpoolEventId(), row.getCarpoolRideId(), row.getCarpoolRequestId(), row.getActionCode(), row.getFromStatusCode(), row.getToStatusCode(),
-                reveal ? row.getNote() : "", reveal ? row.getActorName() : "", reveal ? row.getSubjectName() : "", row.getVersion(), time(row.getCreatedAt()));
+                reveal ? row.getNote() : "", reveal ? row.getActorName() : "", reveal ? row.getActorMode() : null, reveal ? row.getSubjectName() : "", row.getVersion(), time(row.getCreatedAt()));
     }
     private void notifyRider(CarpoolEvent event) { if (event.getSubjectClubProfileId() != null) notifyPerson(event.getSubjectClubProfileId(), event, false); }
     private void notifyPerson(Long person, CarpoolEvent event, boolean admin) {
@@ -241,6 +241,12 @@ public class ClubCarpoolService {
                 "/clubs/" + event.getClubId() + "/" + (admin ? "admin/" : "") + "more/carpool?status=ALL&rideId=" + event.getCarpoolRideId(), "carpool-event:" + event.getCarpoolEventId()));
     }
     private record Access(boolean view, boolean manage) {}
+    private Access scopedRights(ClubAccess access, boolean admin) {
+        Access rights = rights(access);
+        if (admin) { requireView(rights); return rights; }
+        return new Access(false, false);
+    }
+
     private Access rights(ClubAccess access) { boolean manage = permissions.hasPermission(access, ClubCapability.CARPOOL_MANAGE); return new Access(manage || permissions.hasPermission(access, ClubCapability.CARPOOL_VIEW), manage); }
     private ClubAccess writeAccess(Long clubId, String userKey) { clubs.findForUpdate(clubId).filter(Club::isActive).orElseThrow(() -> notFound("Club", clubId)); return access(clubId, userKey); }
     private ClubAccess access(Long clubId, String userKey) { ClubAccess access = accessResolver.requireActiveMember(clubId, userKey); features.requireFeatureEnabled(clubId, "CARPOOL", "카풀"); return access; }

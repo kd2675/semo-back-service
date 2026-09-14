@@ -53,7 +53,7 @@ public class ClubBenefitService {
     @PersistenceContext(unitName = "pubEntityManager") private EntityManager entityManager;
 
     public Home getHome(Long clubId, String userKey, boolean admin, int page, String query, String status, boolean myOnly, Long benefitId) {
-        ClubAccess access = access(clubId, userKey); Access rights = rights(access); if (admin) requireView(rights);
+        ClubAccess access = access(clubId, userKey); Access rights = scopedRights(access, admin);
         PageRequest paging = page(page); String search = text(query, 100, false).toLowerCase(Locale.ROOT), filter = text(status, 20, true).toUpperCase(Locale.ROOT);
         if (!Set.of("ALL", "ACTIVE", "PAUSED", "CLOSED").contains(filter)) throw validation("혜택 상태 필터를 확인해주세요.");
         List<MembershipBenefit> rows; boolean hasMore;
@@ -65,7 +65,7 @@ public class ClubBenefitService {
     }
 
     public Detail getDetail(Long clubId, Long benefitId, String userKey, boolean admin, int issuancePage, int eventPage, Long issuanceId) {
-        ClubAccess access = access(clubId, userKey); Access rights = rights(access); if (admin) requireView(rights); MembershipBenefit benefit = benefit(clubId, benefitId);
+        ClubAccess access = access(clubId, userKey); Access rights = scopedRights(access, admin); MembershipBenefit benefit = benefit(clubId, benefitId);
         Long scope = rights.view() ? null : id(access); page(issuancePage); List<BenefitIssuance> rows; boolean hasMore;
         if (issuanceId == null) { var feed = issuances.findVisible(benefitId, scope, page(issuancePage)); rows = feed.getContent(); hasMore = feed.hasNext(); }
         else { BenefitIssuance issuance = issuance(clubId, benefitId, issuanceId); visible(issuance, access, rights); rows = List.of(issuance); hasMore = false; }
@@ -195,7 +195,7 @@ public class ClubBenefitService {
     }
     private Event toEvent(BenefitEvent row, ClubAccess access, boolean all) {
         boolean reveal = all || id(access).equals(row.getBeneficiaryClubProfileId());
-        return new Event(row.getBenefitEventId(), row.getMembershipBenefitId(), row.getBenefitIssuanceId(), row.getSourceEventId(), row.getActionCode(), row.getFromStatusCode(), row.getToStatusCode(), reveal ? row.getNote() : "", reveal ? row.getActorName() : "", reveal ? row.getMemberName() : "", row.getVersion(), time(row.getCreatedAt()));
+        return new Event(row.getBenefitEventId(), row.getMembershipBenefitId(), row.getBenefitIssuanceId(), row.getSourceEventId(), row.getActionCode(), row.getFromStatusCode(), row.getToStatusCode(), reveal ? row.getNote() : "", reveal ? row.getActorName() : "", reveal ? row.getActorMode() : null, reveal ? row.getMemberName() : "", row.getVersion(), time(row.getCreatedAt()));
     }
     private void notifyEvent(BenefitEvent event) {
         if (event.getBeneficiaryClubProfileId() == null) return;
@@ -203,6 +203,12 @@ public class ClubBenefitService {
                 "/clubs/" + event.getClubId() + "/more/benefits?status=ALL&benefitId=" + event.getMembershipBenefitId() + "&issuanceId=" + event.getBenefitIssuanceId(), "benefit-event:" + event.getBenefitEventId()));
     }
     private record Access(boolean view, boolean manage) {}
+    private Access scopedRights(ClubAccess access, boolean admin) {
+        Access rights = rights(access);
+        if (admin) { requireView(rights); return rights; }
+        return new Access(false, false);
+    }
+
     private Access rights(ClubAccess access) { boolean manage = permissions.hasPermission(access, ClubCapability.BENEFIT_MANAGE); return new Access(manage || permissions.hasPermission(access, ClubCapability.BENEFIT_VIEW), manage); }
     private ClubAccess writeAccess(Long clubId, String userKey) { clubs.findForUpdate(clubId).filter(Club::isActive).orElseThrow(() -> notFound("Club", clubId)); return access(clubId, userKey); }
     private ClubAccess access(Long clubId, String userKey) { ClubAccess access = accessResolver.requireActiveMember(clubId, userKey); features.requireFeatureEnabled(clubId, "MEMBERSHIP_BENEFIT", "회원 혜택"); return access; }

@@ -1,0 +1,63 @@
+package semo.back.service.feature.position.biz;
+
+import java.util.Set;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+import semo.back.service.database.pub.entity.ClubPositionActivity;
+import semo.back.service.database.pub.repository.*;
+import semo.back.service.feature.club.biz.policy.ClubAccessResolver.ClubAccess;
+import semo.back.service.feature.clubfeature.biz.ClubFeatureService;
+
+@Component
+@RequiredArgsConstructor
+public class PositionActivitySourceResolver {
+    private final TodoItemRepository todos;
+    private final DocumentRecordRepository documents;
+    private final DocumentVersionRepository versions;
+    private final DecisionRecordRepository decisions;
+    private final ClubFeatureService features;
+    private final ClubPositionPermissionEvaluator permissions;
+    public record Source(String label, String targetPath) {}
+
+    public Source resolve(ClubAccess access, Long positionId, ClubPositionActivity activity, boolean admin) {
+        String type = activity.getResourceType();
+        Long id = activity.getResourceId();
+        if (type == null && activity.getTodoItemId() != null) { type = "TODO"; id = activity.getTodoItemId(); }
+        return resolve(access, positionId, type, id, activity.getResourceVersion(), admin);
+    }
+
+    public Source resolve(ClubAccess access, Long positionId, String type, Long id, Integer version, boolean admin) {
+        if (type == null || id == null) return null;
+        Long clubId = access.club().getClubId();
+        String base = "/clubs/" + clubId + (admin ? "/admin/more/" : "/more/");
+        return switch (type) {
+            case "TODO" -> {
+                if (!features.isFeatureEnabled(clubId, "TODO")) yield null;
+                var todo = todos.findByTodoItemIdAndClubId(id, clubId).orElse(null);
+                // Feature-wide operator activity must not expose someone else's personal task to a successor.
+                if (todo == null || !positionId.equals(todo.getResponsiblePositionId())) yield null;
+                yield new Source("업무 내용과 처리 기록", base + (admin ? "roles/activity" : "roles") + "?positionId=" + positionId + "&todoId=" + id);
+            }
+            case "DOCUMENT" -> {
+                if (!features.isFeatureEnabled(clubId, "DOCUMENT_LIBRARY")) yield null;
+                var document = documents.findByDocumentIdAndClubId(id, clubId).orElse(null);
+                if (document == null || (admin ? !canRead(access, ClubCapability.DOCUMENT_VIEW, ClubCapability.DOCUMENT_MANAGE) : !"PUBLISHED".equals(document.getStatusCode()))) yield null;
+                if (version != null && versions.findByDocumentIdAndClubIdAndVersionNumber(id, clubId, version).isEmpty()) yield null;
+                yield new Source(version == null ? "현재 문서 원본" : "당시 발행본 v" + version, base + "documents/" + id + (version == null ? "" : "?version=" + version));
+            }
+            case "DECISION" -> {
+                if (!features.isFeatureEnabled(clubId, "DECISION_LOG")) yield null;
+                var decision = decisions.findByDecisionRecordIdAndClubIdAndDeletedFalse(id, clubId).orElse(null);
+                if (decision == null || decision.isDeleted()) yield null;
+                if (admin ? !canRead(access, ClubCapability.DECISION_VIEW, ClubCapability.DECISION_MANAGE)
+                        : !("MEMBERS".equals(decision.getVisibilityScope()) && Set.of("CONFIRMED", "SUPERSEDED").contains(decision.getStatusCode()))) yield null;
+                yield new Source("판단 근거와 후속 업무", base + "decisions" + (admin && Set.of("SUPERSEDED", "ARCHIVED").contains(decision.getStatusCode()) ? "?view=history" : "") + "#decision-" + id);
+            }
+            default -> null;
+        };
+    }
+
+    private boolean canRead(ClubAccess access, ClubCapability view, ClubCapability manage) {
+        return access.isAdmin() || permissions.hasPermission(access, view) || permissions.hasPermission(access, manage);
+    }
+}
