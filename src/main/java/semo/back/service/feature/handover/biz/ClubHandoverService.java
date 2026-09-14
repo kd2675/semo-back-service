@@ -69,6 +69,8 @@ public class ClubHandoverService {
     private static final Set<String> TERM_TYPES = Set.of("YEAR", "SEMESTER", "SEASON", "CUSTOM");
     private static final Set<String> EDITABLE_NOTE_STATUSES = Set.of("DRAFT", "READY");
 
+    private final HandoverReferenceService referenceService;
+    private final semo.back.service.database.pub.repository.ClubHandoverHistoryRepository historyRepository;
     private final ClubAccessResolver clubAccessResolver;
     private final ClubFeatureService clubFeatureService;
     private final ClubPositionPermissionEvaluator clubPositionPermissionEvaluator;
@@ -377,6 +379,7 @@ public class ClubHandoverService {
                         .clubPositionId(position.getClubPositionId())
                         .createdByClubProfileId(access.clubProfile().getClubProfileId())
                         .build());
+        assignment.captureNames(member.clubProfile().getDisplayName(), position.getDisplayName());
         assignment.update(responsibility, sortOrder, access.clubProfile().getClubProfileId());
         ClubTermExecutiveAssignment saved = clubTermExecutiveAssignmentRepository.save(assignment);
         ClubActivityContextHolder.setDetails(
@@ -430,6 +433,8 @@ public class ClubHandoverService {
                 .createdByClubProfileId(access.clubProfile().getClubProfileId())
                 .deleted(false)
                 .build());
+        note.replaceReferences(referenceService.capture(access, request.references()));
+        recordHistory(note, access, "CREATED", null);
         notifyAssignee(clubId, note, access.clubProfile().getClubProfileId());
         ClubActivityContextHolder.setDetails(
                 "인수인계 메모 '" + note.getTitle() + "'를 작성했습니다.",
@@ -446,10 +451,18 @@ public class ClubHandoverService {
             String userKey,
             UpsertHandoverNoteRequest request
     ) {
-        requireManageAccess(clubId, userKey);
+        ClubAccessResolver.ClubAccess access = requireManageAccess(clubId, userKey);
         lockClub(clubId);
         ClubHandoverNote note = requireNote(clubId, noteId);
+        requireRevision(note, request.revision());
+        if (!"DRAFT".equals(note.getStatusCode()) && !java.util.Objects.equals(note.getClubPositionId(), request.clubPositionId())) {
+            throw new SemoException.ConflictException("전달된 기록의 직책은 변경할 수 없습니다. 다른 직책의 기록을 새로 작성해주세요.");
+        }
         NoteDraft draft = normalizeNoteDraft(clubId, request);
+        if (!"DRAFT".equals(note.getStatusCode()) && "DRAFT".equals(draft.statusCode())) {
+            throw new SemoException.ConflictException("전달된 기록은 초안으로 되돌릴 수 없습니다. 인계 준비 상태로 보완해주세요.");
+        }
+        recordHistory(note, access, "BEFORE_EDIT", null);
         note.update(
                 draft.fromTermId(),
                 draft.toTermId(),
@@ -460,6 +473,9 @@ public class ClubHandoverService {
                 draft.statusCode(),
                 draft.dueAt()
         );
+        if (request.references() != null) note.replaceReferences(referenceService.capture(access, request.references()));
+        recordHistory(note, access, "UPDATED", null);
+        notifyAssignee(clubId, note, access.clubProfile().getClubProfileId());
         ClubActivityContextHolder.setDetails(
                 "인수인계 메모 '" + note.getTitle() + "'를 수정했습니다.",
                 "인수인계 메모를 수정하지 못했습니다."
@@ -469,16 +485,25 @@ public class ClubHandoverService {
 
     @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "인수인계")
-    public ClubHandoverNoteResponse acknowledgeHandoverNote(Long clubId, Long noteId, String userKey) {
-        ClubAccessResolver.ClubAccess access = requireViewAccess(clubId, userKey);
+    public ClubHandoverNoteResponse acknowledgeHandoverNote(Long clubId, Long noteId, String userKey, semo.back.service.feature.handover.vo.HandoverReviewRequest request) {
         lockClub(clubId);
+        ClubAccessResolver.ClubAccess access = requireNoteAccess(clubId, noteId, userKey);
         ClubHandoverNote note = requireNote(clubId, noteId);
         boolean assignedToActor = note.getAssignedClubProfileId() != null
                 && note.getAssignedClubProfileId().equals(access.clubProfile().getClubProfileId());
         if (!assignedToActor && !canManage(access)) {
             throw new SemoException.ForbiddenException("지정된 인계 대상자 또는 운영자만 확인 처리할 수 있습니다.");
         }
+        requireRevision(note, request.revision());
+        if (!"READY".equals(note.getStatusCode())) {
+            throw new SemoException.ConflictException("인계 준비 상태의 최신 내용만 확인할 수 있습니다.");
+        }
+        if (!assignedToActor && !StringUtils.hasText(request.reason())) {
+            throw new SemoException.ValidationException("대리 확인 사유를 입력해주세요.");
+        }
+        recordHistory(note, access, "BEFORE_ACKNOWLEDGE", null);
         note.acknowledge(access.clubProfile().getClubProfileId(), LocalDateTime.now());
+        recordHistory(note, access, assignedToActor ? "ACKNOWLEDGED" : "PROXY_ACKNOWLEDGED", trimToNull(request.reason()));
         ClubActivityContextHolder.setDetails(
                 "인수인계 메모 '" + note.getTitle() + "'를 확인했습니다.",
                 "인수인계 메모를 확인 처리하지 못했습니다."
@@ -492,6 +517,10 @@ public class ClubHandoverService {
         ClubAccessResolver.ClubAccess access = requireManageAccess(clubId, userKey);
         lockClub(clubId);
         ClubHandoverNote note = requireNote(clubId, noteId);
+        if (!"DRAFT".equals(note.getStatusCode())) {
+            throw new SemoException.ConflictException("전달된 인수인계는 삭제할 수 없습니다. 내용을 보완해 이력을 남겨주세요.");
+        }
+        recordHistory(note, access, "DELETED", null);
         note.markDeleted(access.clubProfile().getClubProfileId(), LocalDateTime.now());
         ClubActivityContextHolder.setDetails(
                 "인수인계 메모 '" + note.getTitle() + "'를 삭제했습니다.",
@@ -529,6 +558,108 @@ public class ClubHandoverService {
                 "이관 항목 상태를 변경하지 못했습니다."
         );
         return toCarryoverResponse(item, termsById);
+    }
+
+    public List<HandoverReferenceService.View> referenceOptions(Long clubId, String userKey) {
+        return referenceService.options(requireManageAccess(clubId, userKey));
+    }
+    public List<HandoverReferenceService.View> references(Long clubId, Long noteId, String userKey, Long historyId) {
+        var access = requireNoteAccess(clubId, noteId, userKey);
+        String json = requireNote(clubId, noteId).getReferencesJson();
+        if (historyId != null) {
+            var history = historyRepository.findById(historyId).filter(item -> item.getClubId().equals(clubId) && item.getClubHandoverNoteId().equals(noteId))
+                    .orElseThrow(() -> new SemoException.ResourceNotFoundException("인수인계 이력", "historyId", historyId));
+            json = history.getReferencesJson();
+        }
+        return referenceService.view(access, json);
+    }
+
+    public semo.back.service.feature.handover.vo.RoleRecordsResponse getRoleRecords(Long clubId, String userKey,
+            Long positionId, Long termId, String query, int page) {
+        clubFeatureService.requireFeatureEnabled(clubId, FEATURE_HANDOVER, "직책 기록");
+        var access = clubAccessResolver.requireActiveMember(clubId, userKey);
+        List<Long> myIds = clubMemberPositionRepository.findByClubMemberId(access.membership().getClubMemberId()).stream()
+                .map(ClubMemberPosition::getClubPositionId).toList();
+        var positions = clubPositionRepository.findByClubIdOrderByDisplayNameAscClubPositionIdAsc(clubId).stream()
+                .filter(position -> canManage(access) || myIds.contains(position.getClubPositionId())).toList();
+        List<Long> allowedIds = positions.stream().map(ClubPosition::getClubPositionId).toList();
+        if (positionId != null && !allowedIds.contains(positionId)) {
+            throw new SemoException.ForbiddenException("현재 맡은 직책의 기록만 볼 수 있습니다.");
+        }
+        if (page < 0 || page > 10000) throw new SemoException.ValidationException("올바른 페이지를 지정해주세요.");
+        if (termId != null) requireTerm(clubId, termId);
+        String search = query == null ? "" : query.trim();
+        if (search.length() > 100) throw new SemoException.ValidationException("검색어는 100자 이내로 입력해주세요.");
+        var terms = clubOperatingTermRepository.findByClubIdOrderByStartDateDescClubOperatingTermIdDesc(clubId);
+        List<Long> selected = positionId == null ? allowedIds : List.of(positionId);
+        var slice = clubHandoverNoteRepository.findPositionTimeline(clubId, selected.isEmpty() ? List.of(-1L) : selected, termId, search,
+                positionId == null, access.clubProfile().getClubProfileId(), PageRequest.of(page, 20));
+        return new semo.back.service.feature.handover.vo.RoleRecordsResponse(positions.stream()
+                .map(position -> new HandoverPositionOptionResponse(position.getClubPositionId(), position.getDisplayName(),
+                        position.getDescription(), position.getIconName(), position.getColorHex())).toList(), myIds,
+                terms.stream().map(this::toTermResponse).toList(), slice == null ? List.of() : slice.getContent().stream()
+                        .map(note -> loadNoteResponse(clubId, note)).toList(), slice != null && slice.hasNext(), page, access.clubProfile().getClubProfileId(), canManage(access));
+    }
+
+    private ClubAccessResolver.ClubAccess requireNoteAccess(Long clubId, Long noteId, String userKey) {
+        clubFeatureService.requireFeatureEnabled(clubId, FEATURE_HANDOVER, "직책 기록");
+        var access = clubAccessResolver.requireActiveMember(clubId, userKey);
+        var note = requireNote(clubId, noteId);
+        if (canManage(access)) return access;
+        boolean holdsPosition = clubMemberPositionRepository.findByClubMemberId(access.membership().getClubMemberId()).stream()
+                .anyMatch(position -> java.util.Objects.equals(position.getClubPositionId(), note.getClubPositionId()));
+        boolean recipient = java.util.Objects.equals(note.getAssignedClubProfileId(), access.clubProfile().getClubProfileId());
+        if ("DRAFT".equals(note.getStatusCode()) || (!holdsPosition && !recipient)) {
+            throw new SemoException.ForbiddenException("현재 맡은 직책 또는 본인에게 전달된 기록만 볼 수 있습니다.");
+        }
+        return access;
+    }
+
+    public List<semo.back.service.feature.handover.vo.HandoverHistoryResponse> getHistory(Long clubId, Long noteId, String userKey) {
+        requireNoteAccess(clubId, noteId, userKey);
+        return historyRepository.findByClubIdAndClubHandoverNoteIdOrderByClubHandoverHistoryIdDesc(clubId, noteId).stream()
+                .map(item -> new semo.back.service.feature.handover.vo.HandoverHistoryResponse(item.getClubHandoverHistoryId(),
+                        item.getRevision(), item.getActionCode(), item.getStatusCode(), item.getTitle(), item.getContent(),
+                        item.getPositionName(), item.getAssignedName(), item.getActorName(), item.getReason(), item.getRecordedAt())).toList();
+    }
+
+    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    public ClubHandoverNoteResponse requestChanges(Long clubId, Long noteId, String userKey,
+            semo.back.service.feature.handover.vo.HandoverReviewRequest request) {
+        lockClub(clubId);
+        var access = requireNoteAccess(clubId, noteId, userKey);
+        var note = requireNote(clubId, noteId);
+        requireRevision(note, request.revision());
+        if (!java.util.Objects.equals(note.getAssignedClubProfileId(), access.clubProfile().getClubProfileId()) && !canManage(access)) {
+            throw new SemoException.ForbiddenException("인수 담당자만 보완을 요청할 수 있습니다.");
+        }
+        if (!"READY".equals(note.getStatusCode()) && !"ACKNOWLEDGED".equals(note.getStatusCode())) {
+            throw new SemoException.ConflictException("전달된 인수인계에 보완을 요청해주세요.");
+        }
+        String reason = requireText(request.reason(), "보완 요청 내용", 1000);
+        recordHistory(note, access, "BEFORE_REVIEW", null);
+        note.requestChanges();
+        recordHistory(note, access, "CHANGES_REQUESTED", reason);
+        return loadNoteResponse(clubId, note);
+    }
+
+    private void requireRevision(ClubHandoverNote note, Long revision) {
+        if (revision == null || revision != note.getRevision()) {
+            throw new SemoException.ConflictException("인수인계 내용이 변경되었습니다. 최신 내용을 확인해주세요.");
+        }
+    }
+
+    private void recordHistory(ClubHandoverNote note, ClubAccessResolver.ClubAccess access, String action, String reason) {
+        String position = note.getClubPositionId() == null ? null : clubPositionRepository.findByClubPositionIdAndClubId(note.getClubPositionId(), note.getClubId())
+                .map(ClubPosition::getDisplayName).orElse(null);
+        String assigned = note.getAssignedClubProfileId() == null ? null : clubProfileRepository.findById(note.getAssignedClubProfileId())
+                .map(ClubProfile::getDisplayName).orElse(null);
+        historyRepository.save(semo.back.service.database.pub.entity.ClubHandoverHistory.builder()
+                .clubId(note.getClubId()).clubHandoverNoteId(note.getClubHandoverNoteId()).clubPositionId(note.getClubPositionId())
+                .assignedClubProfileId(note.getAssignedClubProfileId()).fromTermId(note.getFromTermId()).toTermId(note.getToTermId())
+                .referencesJson(note.getReferencesJson()).revision(note.getRevision()).actionCode(action).statusCode(note.getStatusCode()).title(note.getTitle()).content(note.getContent())
+                .positionName(position).assignedName(assigned).actorClubProfileId(access.clubProfile().getClubProfileId())
+                .actorName(access.clubProfile().getDisplayName()).reason(reason).dueAt(note.getDueAt()).recordedAt(LocalDateTime.now()).build());
     }
 
     private ClubAccessResolver.ClubAccess requireViewAccess(Long clubId, String userKey) {
@@ -652,9 +783,6 @@ public class ClubHandoverService {
         if (request.fromTermId() == null && request.toTermId() == null) {
             throw new SemoException.ValidationException("인수인계 메모에는 현재 임기 또는 다음 임기가 필요합니다.");
         }
-        if (request.fromTermId() != null && request.fromTermId().equals(request.toTermId())) {
-            throw new SemoException.ValidationException("현재 임기와 다음 임기는 서로 달라야 합니다.");
-        }
         if (request.fromTermId() != null) {
             requireTerm(clubId, request.fromTermId());
         }
@@ -725,6 +853,8 @@ public class ClubHandoverService {
                     .clubMemberId(member.membership().getClubMemberId())
                     .clubProfileId(member.clubProfile().getClubProfileId())
                     .clubPositionId(position.getClubPositionId())
+                    .memberNameSnapshot(member.clubProfile().getDisplayName())
+                    .positionNameSnapshot(position.getDisplayName())
                     .responsibility(trimToNull(position.getDescription()))
                     .sortOrder(sortOrder += 10)
                     .createdByClubProfileId(actorClubProfileId)
@@ -797,7 +927,7 @@ public class ClubHandoverService {
     }
 
     private void notifyAssignee(Long clubId, ClubHandoverNote note, Long actorClubProfileId) {
-        if (note.getAssignedClubProfileId() == null || note.getAssignedClubProfileId().equals(actorClubProfileId)) {
+        if (!"READY".equals(note.getStatusCode()) || note.getAssignedClubProfileId() == null || note.getAssignedClubProfileId().equals(actorClubProfileId)) {
             return;
         }
         clubNotificationPublisher.notifyClubProfile(
@@ -809,8 +939,8 @@ public class ClubHandoverService {
                         note.getTitle(),
                         "HANDOVER_NOTE",
                         note.getClubHandoverNoteId(),
-                        "/clubs/%d/admin/more/handover".formatted(clubId),
-                        "handover-note-assigned:" + note.getClubHandoverNoteId()
+                        "/clubs/%d/more/handover".formatted(clubId),
+                        "handover-note-assigned:" + note.getClubHandoverNoteId() + ":" + note.getRevision()
                 )
         );
     }
@@ -855,10 +985,10 @@ public class ClubHandoverService {
                 assignment.getClubOperatingTermId(),
                 assignment.getClubMemberId(),
                 assignment.getClubProfileId(),
-                profile == null ? "알 수 없는 멤버" : profile.getDisplayName(),
+                assignment.getMemberNameSnapshot() == null ? "당시 이름 미보존" : assignment.getMemberNameSnapshot(),
                 profile == null ? null : profile.getAvatarFileName(),
                 assignment.getClubPositionId(),
-                position == null ? "삭제된 직책" : position.getDisplayName(),
+                assignment.getPositionNameSnapshot() == null ? "당시 직책명 미보존" : assignment.getPositionNameSnapshot(),
                 position == null ? null : position.getIconName(),
                 position == null ? null : position.getColorHex(),
                 assignment.getResponsibility(),
@@ -896,7 +1026,8 @@ public class ClubHandoverService {
                 note.getAcknowledgedByClubProfileId(),
                 note.getAcknowledgedAt(),
                 note.getCreateDate(),
-                note.getUpdateDate()
+                note.getUpdateDate(),
+                note.getRevision()
         );
     }
 

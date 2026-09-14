@@ -50,6 +50,9 @@ dependencies {
     compileOnly 'org.projectlombok:lombok:1.18.30'
     annotationProcessor 'org.projectlombok:lombok:1.18.30'
 
+    implementation 'nl.martijndwars:web-push:5.1.2'
+    implementation 'org.bitbucket.b_c:jose4j:0.9.7'
+
     // Database
     runtimeOnly 'com.mysql:mysql-connector-j:8.3.0'
 

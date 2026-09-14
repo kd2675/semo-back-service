@@ -48,6 +48,9 @@ class ResourceAttachmentPolicyTest {
     @Mock
     private ClubPositionPermissionEvaluator clubPositionPermissionEvaluator;
 
+    @Mock
+    private semo.back.service.feature.clubfeature.biz.ClubFeatureService clubFeatureService;
+
     @InjectMocks
     private ResourceAttachmentPolicy resourceAttachmentPolicy;
 
@@ -90,6 +93,7 @@ class ResourceAttachmentPolicyTest {
         when(club.getClubId()).thenReturn(1L);
         when(clubHandoverNoteRepository.findByClubHandoverNoteIdAndClubIdAndDeletedFalse(51L, 1L))
                 .thenReturn(Optional.of(ClubHandoverNote.builder()
+                        .statusCode("DRAFT")
                         .clubHandoverNoteId(51L)
                         .clubId(1L)
                         .deleted(false)

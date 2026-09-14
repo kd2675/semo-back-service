@@ -584,3 +584,14 @@
 `profile_user.activity_region_scope`, `activity_region_depth1_code`, `activity_region_depth2_code`는 nullable이며 자동 생성 프로필에는 모두 null입니다. `PUT /api/semo/v1/profile/activity-region`으로 본인 지역을 저장/해제하고 기존 summary/initialize/space 응답에서 조회합니다. 공통 지역 카탈로그로 검증하며 이름 수정/재로그인은 지역을 보존합니다. 기존 DB에는 `src/main/resources/db/ddl/semo_profile_activity_region_apply.sql`의 누락 컬럼만 먼저 적용해야 합니다. 2026-09-11 개발 DB(`kimd0.iptime.org:23306/SEMO`)에 세 nullable 컬럼을 `ALGORITHM=INSTANT`로 적용했습니다. 프로필 테이블 백업과 별도 로컬 MySQL 복원/변경 검증 후 실행했고, 기존 19건의 모든 원본 컬럼 해시가 적용 전후 일치하며 활동지역은 모두 미설정(NULL)입니다. 백업·검증 기록은 `/Users/harry/.codex/backups/semo-profile-region-20260911-171551/verification.json`에 보관합니다. 다른 환경은 현재 컬럼 상태를 먼저 확인하며 이미 적용된 DB에는 SQL을 재실행하지 않습니다. 이 적용 작업에서 기존 백엔드 프로세스는 재시작하지 않았습니다.
 
 검증: 루트에서 `./gradlew :semo-back-service:test --tests '*ProfileActivityRegionTest' --tests '*ProfileUserServiceTest' --tests '*ProfileControllerTest' --tests '*PersonalSpaceServiceTest' --tests '*PublicClubDiscoverySearchTest'`. `journeyServer`를 실행한 뒤 `node semo-back-service/scripts/verify-profile-region.mjs`로 격리 HTTP 검증을 실행합니다.
+
+
+### 직책 기록·기기 푸시 확장 (2026-09-14)
+
+`HANDOVER`는 사용자 `/clubs/{clubId}/more/handover`와 관리자 인수인계 센터를 함께 제공합니다. 현재 직책/지정 인수자 기준 조회, 변경·확인 이력, 특정 발행 문서 버전과 업무·결정 연결을 지원합니다. 최신 `revision` 없이 수정·확인할 수 없으며 전달된 첨부는 변경할 수 없습니다. 제품 계약은 `semo-front-service/SEMO_MORE_FEATURE_GUIDE.md`의 직책 기록 절이 단일 기준입니다.
+
+- 기존 스키마: 대상 DB의 `information_schema` 확인 후 `src/main/resources/db/ddl/semo_continuity_apply.sql` 적용, 컬럼·테이블 확인, 백엔드와 프론트를 함께 배포합니다. 2026-09-14 실제 SEMO DB에 컬럼 4개·테이블 3개와 HANDOVER 메뉴 범위를 적용하고 인덱스/외래 키를 확인했습니다. 기존 인수인계와 집행부 자료는 유지했습니다. 추가 SQL은 반복 실행 가능하며 기존 과거 이름/이력을 현재 값으로 채우지 않습니다.
+- 신규 전체 스키마: `semo_ddl_all.sql`, 카탈로그: `semo_seed_all.sql`에 반영되어 있습니다.
+- 푸시: `SEMO_PUSH_PUBLIC_KEY`, `SEMO_PUSH_PRIVATE_KEY`, `SEMO_PUSH_SUBJECT` (VAPID 연락처)를 백엔드 비밀 설정에 넣습니다. 개인 키는 프론트나 저장소에 넣지 않습니다. 세 값이 없으면 워커가 비활성화됩니다. 초기 지연 60초, 조회 간격 30초이며 기기별 실패는 15분 후 재시도합니다. 계정/모임 수신 설정과 기기별 조용한 시간을 적용하며 기존 알림 중 최근 24시간의 미열람 소식을 전달합니다.
+- 푸시 연결 최대 10기기, 허용된 브라우저 푸시 제공자 HTTPS 주소만 연결하며 리다이렉트를 따르지 않습니다. 웹 푸시는 기기/브라우저 지원과 HTTPS가 필요합니다. 이 구현의 발송 검증은 모의 전송이며 실제 공급자/실기기 수신은 미검증입니다.
+- 검증: `./gradlew :semo-back-service:test`, 격리된 `:semo-back-service:journeyServer`에서 `node semo-back-service/scripts/verify-continuity.mjs`. 스크립트는 `__journey-fixture` 표식이 없는 서버에 쓰기를 하지 않습니다.

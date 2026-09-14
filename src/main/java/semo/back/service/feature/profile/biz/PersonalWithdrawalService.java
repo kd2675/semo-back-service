@@ -73,6 +73,9 @@ public class PersonalWithdrawalService {
                 .setParameter("id", id).executeUpdate();
         entityManager.createQuery("delete from ClubMorePreference p where p.clubProfileId in (select c.clubProfileId from ClubProfile c where c.clubMemberId in (select m.clubMemberId from ClubMember m where m.profileId = :id))")
                 .setParameter("id", id).executeUpdate();
+        entityManager.createQuery("delete from ProfilePushReceipt r where r.subscriptionId in (select s.profilePushSubscriptionId from ProfilePushSubscription s where s.profileId = :id)")
+                .setParameter("id", id).executeUpdate();
+        entityManager.createQuery("delete from ProfilePushSubscription s where s.profileId = :id").setParameter("id", id).executeUpdate();
         for (String entity : List.of("PersonalProfileBadge", "PersonalShowcase", "MenuPreset", "ClubNotification", "ProfileNotificationPreference")) {
             entityManager.createQuery("delete from " + entity + " e where e.profileId = :id").setParameter("id", id).executeUpdate();
         }

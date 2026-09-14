@@ -60,6 +60,11 @@ public class ProfileController {
         response.setHeader("Cache-Control", "no-store");
     }
 
+    @GetMapping("/next-actions")
+    public ResponseDataDTO<java.util.List<semo.back.service.feature.profile.biz.PersonalSpaceService.NextAction>> nextActions(UserContext context) {
+        return ResponseDataDTO.of(personalSpace.getNextActions(requireUserKey(context)), "내 할 일 조회 성공");
+    }
+
     @GetMapping("/space")
     public ResponseDataDTO<Overview> getSpace(UserContext userContext) {
         return ResponseDataDTO.of(personalSpace.getOverview(requireUserKey(userContext)), "내 공간 조회 성공");

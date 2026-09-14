@@ -22,6 +22,8 @@ import semo.back.service.common.jpa.CommonDateEntity;
 @AllArgsConstructor
 @Builder
 public class ClubHandoverNote extends CommonDateEntity {
+    @Column(name = "references_json", columnDefinition = "TEXT")
+    private String referencesJson;
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "club_handover_note_id")
@@ -72,6 +74,16 @@ public class ClubHandoverNote extends CommonDateEntity {
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 
+    @Column(name = "revision", nullable = false)
+    private long revision;
+
+    public void replaceReferences(String json) { referencesJson = json; }
+
+    public void requestChanges() {
+        this.statusCode = "CHANGES_REQUESTED";
+        this.revision++;
+    }
+
     public void update(
             Long fromTermId,
             Long toTermId,
@@ -82,6 +94,7 @@ public class ClubHandoverNote extends CommonDateEntity {
             String statusCode,
             LocalDateTime dueAt
     ) {
+        this.revision++;
         this.fromTermId = fromTermId;
         this.toTermId = toTermId;
         this.clubPositionId = clubPositionId;
@@ -97,6 +110,7 @@ public class ClubHandoverNote extends CommonDateEntity {
     }
 
     public void acknowledge(Long actorClubProfileId, LocalDateTime acknowledgedAt) {
+        this.revision++;
         this.statusCode = "ACKNOWLEDGED";
         this.acknowledgedByClubProfileId = actorClubProfileId;
         this.acknowledgedAt = acknowledgedAt;

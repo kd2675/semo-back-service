@@ -124,7 +124,7 @@ assert.ok((await request("GET", `${path}/admin/more/todos`)).items.some((item) =
 setup = await request("GET", `${path}/admin/setup`);
 assert.equal(setup.completedCount, setup.totalCount);
 const summary = await request("GET", `${path}/more/summary`, member);
-assert.equal(summary.features.length, 14);
+assert.deepEqual(summary.features.map(feature => feature.featureKey).sort(), setup.features.map(feature => feature.featureKey).sort());
 assert.equal(summary.fullAdmin, false);
 durations.sort((a, b) => a - b);
 console.log(JSON.stringify({ passed: true, requests, clubId: club.clubId,

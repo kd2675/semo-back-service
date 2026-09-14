@@ -21,6 +21,7 @@ public record ClubHandoverNoteResponse(
         Long acknowledgedByClubProfileId,
         LocalDateTime acknowledgedAt,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        long revision
 ) {
 }

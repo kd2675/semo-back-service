@@ -15,6 +15,7 @@ import semo.back.service.feature.profile.vo.PersonalSpaceContracts.*;
 @RequiredArgsConstructor
 @Transactional(transactionManager = "pubTransactionManager", readOnly = true)
 public class PersonalSpaceService {
+    private final semo.back.service.database.pub.repository.PersonalActionRepository actions;
     private final ProfileUserService profiles;
     private final PersonalRecordRepository records;
     private final PersonalAchievementService achievements;
@@ -43,6 +44,20 @@ public class PersonalSpaceService {
         var rows = records.findRecognitions(profiles.getProfileIdByUserKey(userKey), page(page));
         return new RecordPage<>(rows.map(r -> new Recognition(r.getId(), r.getTitle(), r.getMemberName(), r.getStatus(),
                 r.getRecognizedAt(), r.getValidUntil(), r.getClubId(), r.getClubName())).getContent(), page, rows.getTotalElements(), rows.hasNext());
+    }
+
+    public record NextAction(String kind, Long id, Long clubId, String clubName, String title,
+            java.time.LocalDateTime dueAt, String targetPath) {}
+
+    public java.util.List<NextAction> getNextActions(String userKey) {
+        Long profileId = profiles.getProfileIdByUserKey(userKey);
+        var now = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Seoul"));
+        var limit = PageRequest.of(0, 5);
+        var result = new java.util.ArrayList<NextAction>();
+        actions.events(profileId, now, now.plusDays(30), limit).forEach(row -> result.add(new NextAction("EVENT", row.getId(), row.getClubId(), row.getClubName(), row.getTitle(), row.getDueAt(), "/clubs/" + row.getClubId() + "/schedule/events/" + row.getId())));
+        actions.todos(profileId, limit).forEach(row -> result.add(new NextAction("TODO", row.getId(), row.getClubId(), row.getClubName(), row.getTitle(), row.getDueAt(), "/clubs/" + row.getClubId() + "/more/todos#todo-" + row.getId())));
+        actions.votes(profileId, now.toLocalDate(), now.toLocalTime(), limit).forEach(row -> result.add(new NextAction("VOTE", row.getId(), row.getClubId(), row.getClubName(), row.getTitle(), row.getEndDate().atTime(row.getEndTime() == null ? java.time.LocalTime.MAX : row.getEndTime()), "/clubs/" + row.getClubId() + "/schedule/votes/" + row.getId())));
+        return result.stream().sorted(java.util.Comparator.comparing(NextAction::dueAt, java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())).thenComparing(NextAction::kind).thenComparing(NextAction::id)).toList();
     }
 
     private PageRequest page(int value) {

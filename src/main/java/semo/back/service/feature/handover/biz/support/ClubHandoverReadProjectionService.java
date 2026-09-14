@@ -102,7 +102,7 @@ public class ClubHandoverReadProjectionService {
         int unpaidPaymentCount = financeSummary == null ? 0 : safeCount(financeSummary.pendingPaymentCount());
         int openNoteCount = safeCount(clubHandoverNoteRepository.countByClubIdAndDeletedFalseAndStatusCodeIn(
                 clubId,
-                List.of("DRAFT", "READY")
+                List.of("DRAFT", "READY", "CHANGES_REQUESTED")
         ));
         int openCarryoverCount = safeCount(clubTermCarryoverItemRepository.countByClubIdAndStatusCode(clubId, "OPEN"));
 

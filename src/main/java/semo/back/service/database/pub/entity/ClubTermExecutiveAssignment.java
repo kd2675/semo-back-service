@@ -61,6 +61,17 @@ public class ClubTermExecutiveAssignment extends CommonDateEntity {
     @Column(name = "updated_by_club_profile_id", nullable = false)
     private Long updatedByClubProfileId;
 
+    @Column(name = "member_name_snapshot", length = 200)
+    private String memberNameSnapshot;
+
+    @Column(name = "position_name_snapshot", length = 200)
+    private String positionNameSnapshot;
+
+    public void captureNames(String memberName, String positionName) {
+        if (memberNameSnapshot == null) memberNameSnapshot = memberName;
+        if (positionNameSnapshot == null) positionNameSnapshot = positionName;
+    }
+
     public void update(String responsibility, int sortOrder, Long updatedByClubProfileId) {
         this.responsibility = responsibility;
         this.sortOrder = sortOrder;

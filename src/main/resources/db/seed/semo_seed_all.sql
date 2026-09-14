@@ -1236,7 +1236,7 @@ SELECT
     '인수인계 센터',
     '직책·권한과 함께 운영 임기, 집행부 구성과 다음 담당자 메모를 관리합니다.',
     'move_up',
-    'ADMIN_ONLY',
+    'USER_AND_ADMIN',
     1,
     110,
     NOW(),
@@ -1247,7 +1247,7 @@ UPDATE feature_catalog
 SET display_name = '인수인계 센터',
     description = '직책·권한과 함께 운영 임기, 집행부 구성과 다음 담당자 메모를 관리합니다.',
     icon_name = 'move_up',
-    navigation_scope = 'ADMIN_ONLY',
+    navigation_scope = 'USER_AND_ADMIN',
     active = 1,
     sort_order = 110,
     update_date = NOW()

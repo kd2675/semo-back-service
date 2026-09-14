@@ -10,6 +10,12 @@ import org.springframework.data.jpa.repository.Query;
 import semo.back.service.database.pub.entity.ClubNotification;
 
 public interface ClubNotificationRepository extends JpaRepository<ClubNotification, Long> {
+    @Query("select coalesce(max(n.clubNotificationId), 0) from ClubNotification n where n.profileId = :profileId")
+    long latestId(Long profileId);
+
+    @Query("select n from ClubNotification n where n.profileId = :profileId and n.clubNotificationId > :afterId and not exists(select r.profilePushReceiptId from ProfilePushReceipt r where r.subscriptionId = :subscriptionId and r.notificationId = n.clubNotificationId) order by n.clubNotificationId")
+    List<ClubNotification> pendingPush(Long profileId, Long afterId, Long subscriptionId, Pageable pageable);
+
     boolean existsByEventKey(String eventKey);
 
     Optional<ClubNotification> findByClubNotificationIdAndProfileId(Long clubNotificationId, Long profileId);

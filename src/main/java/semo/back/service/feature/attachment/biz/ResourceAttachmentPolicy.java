@@ -34,6 +34,7 @@ public class ResourceAttachmentPolicy {
     public static final String RESOURCE_HANDOVER_NOTE = "HANDOVER_NOTE";
     public static final String RESOURCE_DECISION_RECORD = "DECISION_RECORD";
 
+    private final semo.back.service.database.pub.repository.ClubMemberPositionRepository memberPositions;
     private final TodoItemRepository todoItemRepository;
     private final TodoItemAssigneeRepository todoItemAssigneeRepository;
     private final FinanceRequestRepository financeRequestRepository;
@@ -90,7 +91,7 @@ public class ResourceAttachmentPolicy {
                 yield "OWNER_AND_ADMIN";
             }
             case RESOURCE_HANDOVER_NOTE -> {
-                requireHandoverNote(access.club().getClubId(), resourceId);
+                requireEditableHandoverAttachments(access.club().getClubId(), resourceId);
                 if (!canManageHandover(access)) {
                     throw new SemoException.ForbiddenException("인수인계 첨부파일을 등록할 권한이 없습니다.");
                 }
@@ -151,8 +152,12 @@ public class ResourceAttachmentPolicy {
                 }
             }
             case RESOURCE_HANDOVER_NOTE -> {
-                requireHandoverNote(access.club().getClubId(), resourceId);
-                if (!canViewHandover(access)) {
+                ClubHandoverNote note = requireHandoverNote(access.club().getClubId(), resourceId);
+                clubFeatureService.requireFeatureEnabled(access.club().getClubId(), "HANDOVER", "직책 기록");
+                boolean recipient = java.util.Objects.equals(note.getAssignedClubProfileId(), access.clubProfile().getClubProfileId());
+                boolean holder = memberPositions.findByClubMemberId(access.membership().getClubMemberId()).stream()
+                        .anyMatch(position -> java.util.Objects.equals(position.getClubPositionId(), note.getClubPositionId()));
+                if (!canManageHandover(access) && ("DRAFT".equals(note.getStatusCode()) || (!recipient && !holder))) {
                     throw new SemoException.ForbiddenException("인수인계 첨부파일을 조회할 권한이 없습니다.");
                 }
             }
@@ -206,7 +211,7 @@ public class ResourceAttachmentPolicy {
                 }
             }
             case RESOURCE_HANDOVER_NOTE -> {
-                requireHandoverNote(access.club().getClubId(), attachment.getResourceId());
+                requireEditableHandoverAttachments(access.club().getClubId(), attachment.getResourceId());
                 if (!canManageHandover(access)) {
                     throw new SemoException.ForbiddenException("인수인계 첨부파일을 삭제할 권한이 없습니다.");
                 }
@@ -326,11 +331,11 @@ public class ResourceAttachmentPolicy {
                 ));
     }
 
-    private boolean canViewHandover(ClubAccessResolver.ClubAccess access) {
-        return access.isAdmin() || clubPositionPermissionEvaluator.hasPermission(
-                access,
-                ClubPositionPermissionEvaluator.PERMISSION_HANDOVER_VIEW
-        );
+    private void requireEditableHandoverAttachments(Long clubId, Long noteId) {
+        clubFeatureService.requireFeatureEnabled(clubId, "HANDOVER", "직책 기록");
+        if (!"DRAFT".equals(requireHandoverNote(clubId, noteId).getStatusCode())) {
+            throw new SemoException.ConflictException("전달된 첨부는 변경할 수 없습니다. 보완 자료는 발행 문서로 연결해주세요.");
+        }
     }
 
     private boolean canManageHandover(ClubAccessResolver.ClubAccess access) {

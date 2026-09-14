@@ -157,10 +157,11 @@ public class ClubHandoverController {
     public ResponseDataDTO<ClubHandoverNoteResponse> acknowledgeHandoverNote(
             @PathVariable Long clubId,
             @PathVariable Long noteId,
+            @Valid @RequestBody semo.back.service.feature.handover.vo.HandoverReviewRequest request,
             UserContext userContext
     ) {
         return ResponseDataDTO.of(
-                clubHandoverService.acknowledgeHandoverNote(clubId, noteId, requireUserKey(userContext)),
+                clubHandoverService.acknowledgeHandoverNote(clubId, noteId, requireUserKey(userContext), request),
                 "인수인계 메모 확인 성공"
         );
     }
@@ -207,6 +208,18 @@ public class ClubHandoverController {
                 ),
                 "이관 항목 미완료 전환 성공"
         );
+    }
+
+    @GetMapping("/notes/{noteId}/history")
+    public ResponseDataDTO<java.util.List<semo.back.service.feature.handover.vo.HandoverHistoryResponse>> history(
+            @PathVariable Long clubId, @PathVariable Long noteId, UserContext userContext) {
+        return ResponseDataDTO.of(clubHandoverService.getHistory(clubId, noteId, requireUserKey(userContext)), "인수인계 이력 조회 성공");
+    }
+
+    @PutMapping("/notes/{noteId}/request-changes")
+    public ResponseDataDTO<ClubHandoverNoteResponse> requestChanges(@PathVariable Long clubId, @PathVariable Long noteId,
+            @Valid @RequestBody semo.back.service.feature.handover.vo.HandoverReviewRequest request, UserContext userContext) {
+        return ResponseDataDTO.of(clubHandoverService.requestChanges(clubId, noteId, requireUserKey(userContext), request), "보완 요청 성공");
     }
 
     private String requireUserKey(UserContext userContext) {

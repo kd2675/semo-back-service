@@ -11,6 +11,18 @@ import semo.back.service.database.pub.entity.ClubHandoverNote;
 
 public interface ClubHandoverNoteRepository extends JpaRepository<ClubHandoverNote, Long> {
     @Query("""
+            select note from ClubHandoverNote note
+            where note.clubId = :clubId and note.deleted = false and note.statusCode <> 'DRAFT'
+            and (note.clubPositionId in :positionIds or (:includeAssigned = true and note.assignedClubProfileId = :profileId))
+            and (:termId is null or note.fromTermId = :termId or note.toTermId = :termId)
+            and (:query = '' or lower(note.title) like lower(concat('%', :query, '%'))
+                or lower(note.content) like lower(concat('%', :query, '%')))
+            order by note.clubHandoverNoteId desc
+            """)
+    org.springframework.data.domain.Slice<ClubHandoverNote> findPositionTimeline(Long clubId, List<Long> positionIds,
+            Long termId, String query, boolean includeAssigned, Long profileId, org.springframework.data.domain.Pageable pageable);
+
+    @Query("""
             select note
             from ClubHandoverNote note
             where note.clubId = :clubId
