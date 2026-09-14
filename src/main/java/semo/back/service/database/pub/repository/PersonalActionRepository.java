@@ -28,7 +28,7 @@ public interface PersonalActionRepository extends Repository<ProfileUser, Long> 
             + "from TodoItem t join Club c on c.clubId = t.clubId " + MEMBERSHIP
             + "join ClubFeature f on f.clubId = c.clubId and f.featureKey = 'TODO' and f.enabled = true "
             + "where c.active = true and t.statusCode not in ('COMPLETED', 'CANCELED') "
-            + "and (t.assignedClubProfileId = p.clubProfileId or exists(select a.todoItemAssigneeId from TodoItemAssignee a where a.todoItemId = t.todoItemId and a.clubProfileId = p.clubProfileId)) "
+            + "and (exists(select pa.clubMemberPositionId from ClubMemberPosition pa join ClubPosition pos on pos.clubPositionId = pa.clubPositionId and pos.active = true and pos.clubId = c.clubId where pa.clubMemberId = m.clubMemberId and pa.clubPositionId = t.responsiblePositionId) or t.assignedClubProfileId = p.clubProfileId or exists(select a.todoItemAssigneeId from TodoItemAssignee a where a.todoItemId = t.todoItemId and a.clubProfileId = p.clubProfileId)) "
             + "order by case when t.dueAt is null then 1 else 0 end, t.dueAt, t.todoItemId")
     List<ActionRow> todos(Long profileId, Pageable pageable);
 

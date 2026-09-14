@@ -16,9 +16,11 @@ public class ClubTodoAssignmentPolicy {
     private static final String STATUS_OPEN = "OPEN";
     private static final String STATUS_IN_PROGRESS = "IN_PROGRESS";
 
+    private final semo.back.service.database.pub.repository.ClubMemberPositionRepository positionAssignees;
     private final TodoItemAssigneeRepository todoItemAssigneeRepository;
 
     public boolean isAssignee(TodoItem todoItem, Long clubProfileId) {
+        if (todoItem.getResponsiblePositionId() != null && positionAssignees.holdsPosition(todoItem.getClubId(), todoItem.getResponsiblePositionId(), clubProfileId)) return true;
         return Objects.equals(todoItem.getAssignedClubProfileId(), clubProfileId)
                 || todoItemAssigneeRepository.existsByTodoItemIdAndClubProfileId(
                         todoItem.getTodoItemId(),

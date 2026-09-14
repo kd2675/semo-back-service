@@ -15,7 +15,7 @@ import static org.mockito.Mockito.when;
 
 class ClubActivityAspectTest {
     private final ClubActivityRecorder recorder = mock(ClubActivityRecorder.class);
-    private final ClubActivityAspect aspect = new ClubActivityAspect(recorder, mock(ClubGrowthCoreRefreshCoordinator.class));
+    private final ClubActivityAspect aspect = new ClubActivityAspect(recorder, mock(semo.back.service.feature.position.biz.PositionActivityRecorder.class), mock(ClubGrowthCoreRefreshCoordinator.class));
 
     @AfterEach
     void clearTransaction() {

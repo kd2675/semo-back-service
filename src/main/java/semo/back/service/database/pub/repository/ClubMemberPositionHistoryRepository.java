@@ -10,6 +10,9 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ClubMemberPositionHistoryRepository extends JpaRepository<ClubMemberPositionHistory, Long> {
+    @Query("select h from ClubMemberPositionHistory h where h.clubId = :clubId and h.clubPositionId = :positionId and h.deleted = false order by h.startedAt desc, h.clubMemberPositionHistoryId desc")
+    List<ClubMemberPositionHistory> findPositionPeriods(Long clubId, Long positionId, org.springframework.data.domain.Pageable pageable);
+
     Optional<ClubMemberPositionHistory> findByClubMemberPositionHistoryIdAndClubId(Long clubMemberPositionHistoryId, Long clubId);
 
     List<ClubMemberPositionHistory> findByClubIdAndDeletedFalseOrderByStartedAtDescClubMemberPositionHistoryIdDesc(Long clubId);

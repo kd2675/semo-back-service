@@ -81,6 +81,7 @@ public class ClubPositionService {
     private final FeatureCatalogRepository featureCatalogRepository;
     private final FeaturePermissionCatalogRepository featurePermissionCatalogRepository;
     private final ClubPositionRepository clubPositionRepository;
+    private final PositionActivityRecorder positionActivityRecorder;
     private final ClubPositionPermissionRepository clubPositionPermissionRepository;
     private final ClubMemberPositionRepository clubMemberPositionRepository;
     private final ClubMemberPositionHistoryRepository clubMemberPositionHistoryRepository;
@@ -353,19 +354,25 @@ public class ClubPositionService {
                     .assignedAt(now)
                     .build());
             ClubPosition position = positionById.get(clubPositionId);
-            clubMemberPositionHistoryRepository.save(ClubMemberPositionHistory.builder()
+            var savedHistory = clubMemberPositionHistoryRepository.save(ClubMemberPositionHistory.builder()
                     .clubId(target.getClubId())
                     .clubMemberId(target.getClubMemberId())
                     .clubProfileId(targetClubProfileId)
                     .clubPositionId(clubPositionId)
                     .positionCodeSnapshot(position.getPositionCode())
                     .positionDisplayNameSnapshot(position.getDisplayName())
+                    .memberNameSnapshot(clubProfileRepository.findById(targetClubProfileId).map(ClubProfile::getDisplayName).orElse("담당자"))
                     .startedAt(now)
                     .endedAt(null)
                     .assignedByClubProfileId(actorClubProfileId)
                     .endedByClubProfileId(null)
                     .deleted(false)
                     .build());
+            String memberName = clubProfileRepository.findById(targetClubProfileId).map(ClubProfile::getDisplayName).orElse("담당자");
+            positionActivityRecorder.append(clubId, clubPositionId, savedHistory.getClubMemberPositionHistoryId(), actorClubProfileId,
+                    actorAccess.clubProfile().getDisplayName(), position.getDisplayName(), "ROLE_MANAGEMENT", "ASSIGNED", "직책 시작",
+                    memberName + " 님이 직책을 맡았습니다. 기존 기록과 미완료 직책 업무가 이어집니다.", null, now);
+
         }
     }
 

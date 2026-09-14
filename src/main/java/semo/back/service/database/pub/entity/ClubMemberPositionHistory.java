@@ -45,6 +45,9 @@ public class ClubMemberPositionHistory extends CommonDateEntity {
     @Column(name = "position_display_name_snapshot", nullable = false, length = 100)
     private String positionDisplayNameSnapshot;
 
+    @Column(name = "member_name_snapshot", length = 100)
+    private String memberNameSnapshot;
+
     @Column(name = "started_at", nullable = false)
     private LocalDateTime startedAt;
 

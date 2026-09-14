@@ -192,6 +192,8 @@ public class ClubTodoApplicationService {
             TodoItem updatedTodo = todoItemRepository.save(TodoItem.builder()
                     .todoItemId(todoItem.getTodoItemId())
                     .clubId(todoItem.getClubId())
+                .responsiblePositionId(todoItem.getResponsiblePositionId())
+                .responsiblePositionName(todoItem.getResponsiblePositionName())
                     .createdByClubProfileId(todoItem.getCreatedByClubProfileId())
                     .assignedClubProfileId(todoItem.getAssignedClubProfileId() == null
                             ? application.getClubProfileId()

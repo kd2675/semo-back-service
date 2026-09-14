@@ -292,6 +292,7 @@ CREATE TABLE IF NOT EXISTS club_member_position_history (
     club_position_id BIGINT NOT NULL,
     position_code_snapshot VARCHAR(50) NOT NULL,
     position_display_name_snapshot VARCHAR(100) NOT NULL,
+    member_name_snapshot VARCHAR(100) NULL,
     started_at DATETIME(6) NOT NULL,
     ended_at DATETIME(6) NULL,
     assigned_by_club_profile_id BIGINT NULL,
@@ -440,6 +441,8 @@ CREATE TABLE IF NOT EXISTS todo_item (
     todo_item_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     club_id BIGINT NOT NULL,
     created_by_club_profile_id BIGINT NOT NULL,
+    responsible_position_id BIGINT NULL,
+    responsible_position_name VARCHAR(100) NULL,
     assigned_club_profile_id BIGINT NULL,
     assigned_by_club_profile_id BIGINT NULL,
     todo_type VARCHAR(30) NOT NULL,
@@ -2972,4 +2975,23 @@ CREATE TABLE IF NOT EXISTS profile_push_receipt (
  notification_id BIGINT NOT NULL,
  UNIQUE KEY uk_push_receipt (subscription_id, notification_id),
  CONSTRAINT fk_push_receipt_subscription FOREIGN KEY (subscription_id) REFERENCES profile_push_subscription(profile_push_subscription_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS club_position_activity (
+    club_position_activity_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    club_id BIGINT NOT NULL,
+    club_position_id BIGINT NOT NULL,
+    assignment_history_id BIGINT NULL,
+    actor_club_profile_id BIGINT NULL,
+    actor_name VARCHAR(100) NOT NULL,
+    position_name VARCHAR(100) NOT NULL,
+    feature_key VARCHAR(50) NOT NULL,
+    action_code VARCHAR(100) NOT NULL,
+    subject VARCHAR(100) NOT NULL,
+    detail_text VARCHAR(500) NOT NULL,
+    todo_item_id BIGINT NULL,
+    occurred_at DATETIME(6) NOT NULL,
+    INDEX idx_position_activity_feed (club_id, club_position_id, club_position_activity_id),
+    CONSTRAINT fk_position_activity_club FOREIGN KEY (club_id) REFERENCES club(club_id),
+    CONSTRAINT fk_position_activity_position FOREIGN KEY (club_position_id) REFERENCES club_position(club_position_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

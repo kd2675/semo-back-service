@@ -244,7 +244,7 @@ public class ClubTodoCommandSupport {
             return;
         }
         if (STATUS_IN_PROGRESS.equals(nextStatus)) {
-            if (current.getAssignedClubProfileId() == null) {
+            if (current.getAssignedClubProfileId() == null && current.getResponsiblePositionId() == null) {
                 throw new SemoException.ValidationException("담당자가 없는 업무는 진행중으로 바꿀 수 없습니다.");
             }
             if (STATUS_COMPLETED.equals(current.getStatusCode()) || STATUS_CANCELED.equals(current.getStatusCode())) {
@@ -253,7 +253,7 @@ public class ClubTodoCommandSupport {
             return;
         }
         if (STATUS_COMPLETED.equals(nextStatus)) {
-            if (current.getAssignedClubProfileId() == null) {
+            if (current.getAssignedClubProfileId() == null && current.getResponsiblePositionId() == null) {
                 throw new SemoException.ValidationException("담당자가 있는 업무만 완료 처리할 수 있습니다.");
             }
             if (STATUS_CANCELED.equals(current.getStatusCode())) {

@@ -1723,3 +1723,7 @@ WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key 
 INSERT INTO feature_permission_catalog (permission_key, feature_key, display_name, description, ownership_scope, active, sort_order, create_date, update_date)
 SELECT 'QUALIFICATION_MANAGE', 'ACTIVITY_QUALIFICATION', '활동 자격 심사', '모임의 인정 기준을 관리하고 다른 회원의 신청 심사·갱신·인정 취소를 처리합니다.', 'CLUB', 1, 20, NOW(), NOW()
 WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key = 'QUALIFICATION_MANAGE');
+
+-- Position activity and work are part of the member's ongoing role.
+UPDATE feature_catalog SET navigation_scope = 'USER_AND_ADMIN' WHERE feature_key = 'ROLE_MANAGEMENT';
+UPDATE feature_catalog SET navigation_scope = 'ADMIN_ONLY' WHERE feature_key = 'HANDOVER';

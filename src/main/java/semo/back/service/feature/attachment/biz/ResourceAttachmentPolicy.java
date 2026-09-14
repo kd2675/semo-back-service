@@ -34,6 +34,7 @@ public class ResourceAttachmentPolicy {
     public static final String RESOURCE_HANDOVER_NOTE = "HANDOVER_NOTE";
     public static final String RESOURCE_DECISION_RECORD = "DECISION_RECORD";
 
+    private final semo.back.service.database.pub.repository.ClubMemberPositionRepository positionAssignees;
     private final semo.back.service.database.pub.repository.ClubMemberPositionRepository memberPositions;
     private final TodoItemRepository todoItemRepository;
     private final TodoItemAssigneeRepository todoItemAssigneeRepository;
@@ -240,6 +241,7 @@ public class ResourceAttachmentPolicy {
     }
 
     private boolean isTodoAssignee(TodoItem todo, Long clubProfileId) {
+        if (todo.getResponsiblePositionId() != null && positionAssignees.holdsPosition(todo.getClubId(), todo.getResponsiblePositionId(), clubProfileId)) return true;
         return clubProfileId.equals(todo.getAssignedClubProfileId())
                 || todoItemAssigneeRepository.existsByTodoItemIdAndClubProfileId(
                         todo.getTodoItemId(),

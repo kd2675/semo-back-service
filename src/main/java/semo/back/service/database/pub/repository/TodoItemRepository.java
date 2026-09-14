@@ -13,6 +13,9 @@ import java.util.List;
 import java.util.Optional;
 
 public interface TodoItemRepository extends JpaRepository<TodoItem, Long> {
+    @Query("select t from TodoItem t where t.clubId = :clubId and t.responsiblePositionId = :positionId order by case when t.statusCode in ('COMPLETED', 'CANCELED') then 1 else 0 end, case when t.dueAt is null then 1 else 0 end, t.dueAt, t.todoItemId desc")
+    List<TodoItem> findPositionWork(Long clubId, Long positionId, Pageable pageable);
+
     boolean existsByClubIdAndStatusCodeNot(Long clubId, String statusCode);
     List<TodoItem> findByClubIdOrderByTodoItemIdDesc(Long clubId);
 
@@ -25,7 +28,10 @@ public interface TodoItemRepository extends JpaRepository<TodoItem, Long> {
             from TodoItem t
             where t.clubId = :clubId
               and (
-                    t.assignedClubProfileId = :clubProfileId
+                    exists(select a.clubMemberPositionId from ClubMemberPosition a join ClubProfile cp on cp.clubMemberId = a.clubMemberId
+                      join ClubPosition pos on pos.clubPositionId = a.clubPositionId and pos.active = true and pos.clubId = t.clubId
+                      where a.clubPositionId = t.responsiblePositionId and cp.clubProfileId = :clubProfileId)
+                    or t.assignedClubProfileId = :clubProfileId
                     or exists (
                         select assignee.todoItemAssigneeId
                         from TodoItemAssignee assignee

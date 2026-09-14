@@ -45,6 +45,7 @@ public class ClubTodoCollaborationService {
     private static final Set<String> TERMINAL_STATUSES = Set.of("COMPLETED", "CANCELED");
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 
+    private final semo.back.service.database.pub.repository.ClubMemberPositionRepository positionAssignees;
     private final ClubAccessResolver clubAccessResolver;
     private final ClubTodoPermissionService clubTodoPermissionService;
     private final TodoItemRepository todoItemRepository;
@@ -325,6 +326,7 @@ public class ClubTodoCollaborationService {
     }
 
     private boolean isAssignee(TodoItem todoItem, Long clubProfileId) {
+        if (todoItem.getResponsiblePositionId() != null && positionAssignees.holdsPosition(todoItem.getClubId(), todoItem.getResponsiblePositionId(), clubProfileId)) return true;
         return Objects.equals(todoItem.getAssignedClubProfileId(), clubProfileId)
                 || todoItemAssigneeRepository.existsByTodoItemIdAndClubProfileId(
                         todoItem.getTodoItemId(),

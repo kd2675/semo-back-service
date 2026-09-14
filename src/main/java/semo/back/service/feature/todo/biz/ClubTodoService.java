@@ -501,6 +501,25 @@ public class ClubTodoService {
     @RecordClubActivity(subject = "할 일관리")
     @RecordPersonalAchievements(value = {Metric.COMPLETED_TODOS})
     public TodoSummaryResponse createTodo(Long clubId, String userKey, CreateClubTodoRequest request) {
+        return createTodoContent(clubId, userKey, request, null);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager")
+    @RecordClubActivity(subject = "할 일관리")
+    public TodoSummaryResponse createPositionTodo(Long clubId, String userKey, CreateClubTodoRequest request,
+            semo.back.service.database.pub.entity.ClubPosition position) {
+        if (position == null || !clubId.equals(position.getClubId()) || !position.isActive()) {
+            throw new SemoException.ValidationException("현재 모임의 활성 직책을 선택해주세요.");
+        }
+        var access = clubAccessResolver.requireActiveMember(clubId, userKey);
+        if (!clubTodoPermissionService.canAssignTodo(access)) {
+            throw new SemoException.ForbiddenException("직책에 업무를 배정할 권한이 없습니다.");
+        }
+        return createTodoContent(clubId, userKey, request, position);
+    }
+
+    private TodoSummaryResponse createTodoContent(Long clubId, String userKey, CreateClubTodoRequest request,
+            semo.back.service.database.pub.entity.ClubPosition position) {
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
         requireTodoFeature(clubId);
         boolean canCreate = clubTodoPermissionService.canCreateTodo(access);
@@ -547,7 +566,7 @@ public class ClubTodoService {
         validateLinkedScheduleEvent(clubId, request.linkedScheduleEventId());
         validateLinkedDecisionRecord(clubId, request.linkedDecisionRecordId());
         Map<Long, ClubAccessResolver.ClubMemberSnapshot> activeMemberByProfileId = resolveActiveMembersByProfileId(clubId);
-        List<Long> assignedClubProfileIds = resolveAssignedClubProfileIds(
+        List<Long> assignedClubProfileIds = position != null ? List.of() : resolveAssignedClubProfileIds(
                 assignmentMode,
                 request.assignedClubProfileId(),
                 request.assignedClubProfileIds(),
@@ -563,6 +582,8 @@ public class ClubTodoService {
 
         TodoItem saved = todoItemRepository.save(TodoItem.builder()
                 .clubId(clubId)
+                .responsiblePositionId(position == null ? null : position.getClubPositionId())
+                .responsiblePositionName(position == null ? null : position.getDisplayName())
                 .createdByClubProfileId(access.clubProfile().getClubProfileId())
                 .assignedClubProfileId(primaryAssigneeId)
                 .assignedByClubProfileId(primaryAssigneeId == null ? null : access.clubProfile().getClubProfileId())
@@ -723,6 +744,8 @@ public class ClubTodoService {
         TodoItem updated = todoItemRepository.save(TodoItem.builder()
                 .todoItemId(current.getTodoItemId())
                 .clubId(current.getClubId())
+                .responsiblePositionId(current.getResponsiblePositionId())
+                .responsiblePositionName(current.getResponsiblePositionName())
                 .createdByClubProfileId(current.getCreatedByClubProfileId())
                 .assignedClubProfileId(primaryAssigneeId)
                 .assignedByClubProfileId(assignedByClubProfileId)
@@ -944,6 +967,12 @@ public class ClubTodoService {
             List<Long> currentAssigneeIds,
             Map<Long, ClubAccessResolver.ClubMemberSnapshot> activeMemberByProfileId
     ) {
+        if (current.getResponsiblePositionId() != null) {
+            if (!ASSIGNMENT_MODE_DIRECT_ASSIGN.equals(assignmentMode) || !normalizeRequestedAssigneeIds(requestedAssignedClubProfileId, requestedAssignedClubProfileIds).isEmpty()) {
+                throw new SemoException.ValidationException("직책 업무는 현재 직책 담당자에게 이어집니다. 개인 배정과 혼합할 수 없습니다.");
+            }
+            return List.of();
+        }
         if (ASSIGNMENT_MODE_OPEN_SUPPORT.equals(assignmentMode)) {
             List<Long> requestedIds = normalizeRequestedAssigneeIds(
                     requestedAssignedClubProfileId,
@@ -1172,6 +1201,8 @@ public class ClubTodoService {
         return todoItemRepository.save(TodoItem.builder()
                 .todoItemId(current.getTodoItemId())
                 .clubId(current.getClubId())
+                .responsiblePositionId(current.getResponsiblePositionId())
+                .responsiblePositionName(current.getResponsiblePositionName())
                 .createdByClubProfileId(current.getCreatedByClubProfileId())
                 .assignedClubProfileId(current.getAssignedClubProfileId())
                 .assignedByClubProfileId(current.getAssignedByClubProfileId())
@@ -1204,6 +1235,8 @@ public class ClubTodoService {
         return todoItemRepository.save(TodoItem.builder()
                 .todoItemId(current.getTodoItemId())
                 .clubId(current.getClubId())
+                .responsiblePositionId(current.getResponsiblePositionId())
+                .responsiblePositionName(current.getResponsiblePositionName())
                 .createdByClubProfileId(current.getCreatedByClubProfileId())
                 .assignedClubProfileId(keepAssignment ? current.getAssignedClubProfileId() : null)
                 .assignedByClubProfileId(keepAssignment ? current.getAssignedByClubProfileId() : null)

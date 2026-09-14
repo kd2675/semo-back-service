@@ -52,6 +52,7 @@ public class ClubTodoViewSupport {
             Locale.KOREAN
     );
 
+    private final semo.back.service.database.pub.repository.ClubMemberPositionRepository positionAssignees;
     private final ClubProfileRepository clubProfileRepository;
     private final ClubTodoPermissionService clubTodoPermissionService;
 
@@ -169,7 +170,8 @@ public class ClubTodoViewSupport {
                 ? 1
                 : Math.max(1, item.getRecruitmentCapacity());
         boolean recruitmentFull = assigneeIds.size() >= recruitmentCapacity;
-        boolean assignedToViewer = assigneeIds.contains(access.clubProfile().getClubProfileId());
+        boolean assignedToViewer = assigneeIds.contains(access.clubProfile().getClubProfileId())
+                || (item.getResponsiblePositionId() != null && positionAssignees.holdsPosition(item.getClubId(), item.getResponsiblePositionId(), access.clubProfile().getClubProfileId()));
         boolean canApply = ASSIGNMENT_MODE_OPEN_SUPPORT.equals(item.getAssignmentMode())
                 && !recruitmentFull
                 && (STATUS_OPEN.equals(item.getStatusCode()) || STATUS_IN_PROGRESS.equals(item.getStatusCode()))
@@ -196,7 +198,7 @@ public class ClubTodoViewSupport {
                 item.getTodoType(),
                 toTodoTypeLabel(item.getTodoType()),
                 item.getAssignmentMode(),
-                toAssignmentModeLabel(item.getAssignmentMode()),
+                item.getResponsiblePositionId() == null ? toAssignmentModeLabel(item.getAssignmentMode()) : "직책 배정 · " + item.getResponsiblePositionName(),
                 item.getStatusCode(),
                 toStatusLabel(item.getStatusCode()),
                 normalizePriorityCode(item.getPriorityCode()),
@@ -208,7 +210,7 @@ public class ClubTodoViewSupport {
                 formatWorkTimeLabel(item.getWorkStartAt(), item.getWorkEndAt()),
                 isOverdue(item),
                 assigneeIds.isEmpty() ? null : assigneeIds.getFirst(),
-                assignees.isEmpty() ? null : assignees.stream()
+                item.getResponsiblePositionId() != null ? item.getResponsiblePositionName() + " 현재 담당자" : assignees.isEmpty() ? null : assignees.stream()
                         .map(TodoAssigneeResponse::displayName)
                         .filter(Objects::nonNull)
                         .collect(Collectors.joining(", ")),
@@ -242,7 +244,9 @@ public class ClubTodoViewSupport {
                 myApplication == null ? null : myApplication.getTodoItemApplicationId(),
                 myApplicationStatus,
                 toApplicationStatusLabel(myApplicationStatus),
-                applicationCountByTodoItemId.getOrDefault(item.getTodoItemId(), 0)
+                applicationCountByTodoItemId.getOrDefault(item.getTodoItemId(), 0),
+                item.getResponsiblePositionId(),
+                item.getResponsiblePositionName()
         );
     }
 

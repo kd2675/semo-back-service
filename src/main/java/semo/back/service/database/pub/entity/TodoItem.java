@@ -34,6 +34,20 @@ public class TodoItem extends CommonDateEntity {
     @Column(name = "created_by_club_profile_id", nullable = false)
     private Long createdByClubProfileId;
 
+    @Column(name = "responsible_position_id")
+    private Long responsiblePositionId;
+
+    @Column(name = "responsible_position_name", length = 100)
+    private String responsiblePositionName;
+
+    public void assignToPosition(Long positionId, String name) {
+        responsiblePositionId = positionId;
+        responsiblePositionName = name;
+        assignedClubProfileId = null;
+        assignedByClubProfileId = null;
+        assignmentMode = "DIRECT_ASSIGN";
+    }
+
     @Column(name = "assigned_club_profile_id")
     private Long assignedClubProfileId;
 

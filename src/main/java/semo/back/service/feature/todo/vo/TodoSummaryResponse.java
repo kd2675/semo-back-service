@@ -48,6 +48,8 @@ public record TodoSummaryResponse(
         Long myApplicationId,
         String myApplicationStatus,
         String myApplicationStatusLabel,
-        int applicationCount
+        int applicationCount,
+        Long responsiblePositionId,
+        String responsiblePositionName
 ) {
 }

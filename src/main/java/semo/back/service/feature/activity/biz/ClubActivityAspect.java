@@ -18,12 +18,14 @@ import semo.back.service.feature.growth.biz.ClubGrowthCoreRefreshCoordinator;
 @Order(Ordered.LOWEST_PRECEDENCE)
 public class ClubActivityAspect {
     private final ClubActivityRecorder clubActivityRecorder;
+    private final semo.back.service.feature.position.biz.PositionActivityRecorder positionActivityRecorder;
     private final ClubGrowthCoreRefreshCoordinator clubGrowthCoreRefreshCoordinator;
 
     @Around("@annotation(recordClubActivity)")
     public Object recordActivity(ProceedingJoinPoint joinPoint, RecordClubActivity recordClubActivity) throws Throwable {
         Long clubId = resolveClubId(joinPoint.getArgs());
         String userKey = resolveUserKey(joinPoint.getArgs());
+        var roleContext = positionActivityRecorder.capture(clubId, userKey, recordClubActivity.subject());
         ClubActivityContextHolder.push();
         try {
             Object result = joinPoint.proceed();
@@ -33,6 +35,7 @@ public class ClubActivityAspect {
                     recordClubActivity.successDetail(),
                     recordClubActivity.subject() + " 작업을 완료했습니다."
             );
+            positionActivityRecorder.record(roleContext, recordClubActivity.subject(), joinPoint.getSignature().getName(), detail, resolveTodoId(joinPoint, result));
             Runnable recordTask = () -> {
                 clubActivityRecorder.recordSuccessSafely(clubId, userKey, recordClubActivity.subject(), detail);
                 clubGrowthCoreRefreshCoordinator.refreshSafely(clubId);
@@ -75,6 +78,22 @@ public class ClubActivityAspect {
         } finally {
             ClubActivityContextHolder.pop();
         }
+    }
+
+    private Long resolveTodoId(ProceedingJoinPoint point, Object result) {
+        if (point.getSignature() instanceof org.aspectj.lang.reflect.MethodSignature method) {
+            String[] names = method.getParameterNames();
+            if (names != null) for (int i = 0; i < names.length; i++) {
+                if ("todoItemId".equals(names[i]) && point.getArgs()[i] instanceof Long id) return id;
+            }
+        }
+        if (result != null && result.getClass().isRecord()) {
+            try {
+                Object id = result.getClass().getMethod("todoItemId").invoke(result);
+                if (id instanceof Long value) return value;
+            } catch (ReflectiveOperationException ignored) { /* Other resources do not expose todoItemId. */ }
+        }
+        return null;
     }
 
     private Long resolveClubId(Object[] args) {

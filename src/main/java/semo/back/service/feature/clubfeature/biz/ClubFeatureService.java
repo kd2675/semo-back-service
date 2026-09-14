@@ -276,7 +276,7 @@ public class ClubFeatureService {
             case "FEEDBACK" -> "/clubs/%d/more/feedback".formatted(clubId);
             case "TODO" -> "/clubs/%d/more/todos".formatted(clubId);
             case "MEMBER_DIRECTORY" -> "/clubs/%d/more/members".formatted(clubId);
-            case "ROLE_MANAGEMENT" -> "/clubs/%d/admin/more/roles".formatted(clubId);
+            case "ROLE_MANAGEMENT" -> "/clubs/%d/more/roles".formatted(clubId);
             case FEATURE_HANDOVER -> "/clubs/%d/more/handover".formatted(clubId);
             case "DECISION_LOG" -> "/clubs/%d/more/decisions".formatted(clubId);
             case "CONSUMABLE_STOCK" -> "/clubs/%d/more/consumables".formatted(clubId);
@@ -333,7 +333,7 @@ public class ClubFeatureService {
     }
 
     private String resolveNavigationScope(FeatureCatalog catalog) {
-        if (catalog != null && FEATURE_HANDOVER.equals(catalog.getFeatureKey())) return NAVIGATION_SCOPE_USER_AND_ADMIN;
+        if (catalog != null && FEATURE_ROLE_MANAGEMENT.equals(catalog.getFeatureKey())) return NAVIGATION_SCOPE_USER_AND_ADMIN;
         if (catalog != null && FEATURE_JOIN_REQUEST.equals(normalizeFeatureKey(catalog.getFeatureKey()))) {
             return NAVIGATION_SCOPE_ADMIN_ONLY;
         }

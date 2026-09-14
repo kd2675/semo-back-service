@@ -105,6 +105,8 @@ public class ClubTodoRecurrenceService {
         Long primaryAssigneeId = nextAssigneeIds.isEmpty() ? null : nextAssigneeIds.getFirst();
         TodoItem next = todoItemRepository.save(TodoItem.builder()
                 .clubId(completed.getClubId())
+                .responsiblePositionId(completed.getResponsiblePositionId())
+                .responsiblePositionName(completed.getResponsiblePositionName())
                 .createdByClubProfileId(completed.getCreatedByClubProfileId())
                 .assignedClubProfileId(primaryAssigneeId)
                 .assignedByClubProfileId(primaryAssigneeId == null ? null : actorClubProfileId)

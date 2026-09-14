@@ -588,10 +588,11 @@
 
 ### 직책 기록·기기 푸시 확장 (2026-09-14)
 
-`HANDOVER`는 사용자 `/clubs/{clubId}/more/handover`와 관리자 인수인계 센터를 함께 제공합니다. 현재 직책/지정 인수자 기준 조회, 변경·확인 이력, 특정 발행 문서 버전과 업무·결정 연결을 지원합니다. 최신 `revision` 없이 수정·확인할 수 없으며 전달된 첨부는 변경할 수 없습니다. 제품 계약은 `semo-front-service/SEMO_MORE_FEATURE_GUIDE.md`의 직책 기록 절이 단일 기준입니다.
+직책·활동 `/clubs/{clubId}/more/roles`는 현재 직책의 활동과 원본 업무를 이어받는 화면입니다. 별도 인수 확인 없이 배정 직후 이전 담당자의 활동을 읽고 미완료 직책 업무를 처리합니다. `ClubActivityAspect`/`PositionActivityRecorder`가 성공한 담당 기능 행동을 같은 트랜잭션에 저장하며 당시 이름과 직책명을 보존합니다. 업무·협업·첨부·개인 시작 화면은 현재 직책 배정을 따릅니다. 제품 계약은 `semo-front-service/SEMO_MORE_FEATURE_GUIDE.md`의 직책 활동 절이 단일 기준입니다.
 
-- 기존 스키마: 대상 DB의 `information_schema` 확인 후 `src/main/resources/db/ddl/semo_continuity_apply.sql` 적용, 컬럼·테이블 확인, 백엔드와 프론트를 함께 배포합니다. 2026-09-14 실제 SEMO DB에 컬럼 4개·테이블 3개와 HANDOVER 메뉴 범위를 적용하고 인덱스/외래 키를 확인했습니다. 기존 인수인계와 집행부 자료는 유지했습니다. 추가 SQL은 반복 실행 가능하며 기존 과거 이름/이력을 현재 값으로 채우지 않습니다.
+- 기존 스키마: `semo_continuity_apply.sql`의 과거 메모 보존 기반에 더해 `src/main/resources/db/ddl/semo_position_workspace_apply.sql`을 적용합니다. 2026-09-14 실제 SEMO DB 구조 확인·백업 후 컬럼 3개와 `club_position_activity`를 추가했고 인덱스/외래 키를 재조회했습니다. 기존 업무 21건·직책 배정 이력 4건은 보존했습니다. 기존 개인 업무나 과거 활동을 임의로 직책에 연결하지 않습니다.
+- ROLE_MANAGEMENT 메뉴 범위는 USER_AND_ADMIN, HANDOVER는 ADMIN_ONLY입니다. 별도 인수인계 더보기 카드 대신 운영 직책 관리의 참고자료에서 과거 메모를 제공합니다. 메모 `revision`·확인 이력과 발행 문서 연결은 호환 목적으로 유지합니다. 새 백엔드·프론트를 함께 배포/재시작해야 합니다.
 - 신규 전체 스키마: `semo_ddl_all.sql`, 카탈로그: `semo_seed_all.sql`에 반영되어 있습니다.
 - 푸시: `SEMO_PUSH_PUBLIC_KEY`, `SEMO_PUSH_PRIVATE_KEY`, `SEMO_PUSH_SUBJECT` (VAPID 연락처)를 백엔드 비밀 설정에 넣습니다. 개인 키는 프론트나 저장소에 넣지 않습니다. 세 값이 없으면 워커가 비활성화됩니다. 초기 지연 60초, 조회 간격 30초이며 기기별 실패는 15분 후 재시도합니다. 계정/모임 수신 설정과 기기별 조용한 시간을 적용하며 기존 알림 중 최근 24시간의 미열람 소식을 전달합니다.
 - 푸시 연결 최대 10기기, 허용된 브라우저 푸시 제공자 HTTPS 주소만 연결하며 리다이렉트를 따르지 않습니다. 웹 푸시는 기기/브라우저 지원과 HTTPS가 필요합니다. 이 구현의 발송 검증은 모의 전송이며 실제 공급자/실기기 수신은 미검증입니다.
-- 검증: `./gradlew :semo-back-service:test`, 격리된 `:semo-back-service:journeyServer`에서 `node semo-back-service/scripts/verify-continuity.mjs`. 스크립트는 `__journey-fixture` 표식이 없는 서버에 쓰기를 하지 않습니다.
+- 검증: `./gradlew :semo-back-service:test`, 격리된 `:semo-back-service:journeyServer`에서 `node semo-back-service/scripts/verify-position-workspace.mjs` 및 기존 `verify-continuity.mjs`. 스크립트는 `__journey-fixture` 표식이 없는 서버에 쓰기를 하지 않습니다.
