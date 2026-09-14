@@ -301,9 +301,9 @@ public class ClubFeatureService {
     private String toAdminPath(Long clubId, String featureKey) {
         return switch (normalizeFeatureKey(featureKey)) {
             case FEATURE_JOIN_REQUEST -> "/clubs/%d/admin/more/join-requests".formatted(clubId);
-            case "ATTENDANCE" -> "/clubs/%d/schedule".formatted(clubId);
-            case "NOTICE" -> "/clubs/%d/board".formatted(clubId);
-            case "POLL", "SCHEDULE_MANAGE" -> "/clubs/%d/schedule".formatted(clubId);
+            case "ATTENDANCE" -> "/clubs/%d/admin/more/schedules".formatted(clubId);
+            case "NOTICE" -> "/clubs/%d/admin/more/notices".formatted(clubId);
+            case "POLL", "SCHEDULE_MANAGE" -> "/clubs/%d/admin/more/schedules".formatted(clubId);
             case "TOURNAMENT_RECORD" -> "/clubs/%d/admin/more/tournaments".formatted(clubId);
             case "BRACKET" -> "/clubs/%d/admin/more/brackets".formatted(clubId);
             case "FINANCE" -> "/clubs/%d/admin/more/finance".formatted(clubId);

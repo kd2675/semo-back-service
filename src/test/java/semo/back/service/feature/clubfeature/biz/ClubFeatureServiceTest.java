@@ -197,7 +197,7 @@ class ClubFeatureServiceTest {
                 .satisfies(response -> {
                     assertThat(response.requiredFeatureKeys()).containsExactly("SCHEDULE_MANAGE");
                     assertThat(response.userPath()).isEqualTo("/clubs/" + clubId + "/schedule");
-                    assertThat(response.adminPath()).isEqualTo("/clubs/" + clubId + "/schedule");
+                    assertThat(response.adminPath()).isEqualTo("/clubs/" + clubId + "/admin/more/schedules");
                 });
     }
 
