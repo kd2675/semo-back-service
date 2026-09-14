@@ -120,7 +120,7 @@ public class ProfileUserService {
             return userName;
         }
         if (!StringUtils.hasText(userKey)) {
-            return "SEMO User";
+            return "세모동 회원";
         }
         return "User-" + userKey.substring(Math.max(0, userKey.length() - 6));
     }

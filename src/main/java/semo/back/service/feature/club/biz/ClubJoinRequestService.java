@@ -475,7 +475,7 @@ public class ClubJoinRequestService {
             ProfileUser profileUser
     ) {
         String displayName = profileUser == null || !StringUtils.hasText(profileUser.getDisplayName())
-                ? "SEMO User"
+                ? "세모동 회원"
                 : profileUser.getDisplayName();
         return new ClubJoinRequestInboxItemResponse(
                 request.getClubJoinRequestId(),

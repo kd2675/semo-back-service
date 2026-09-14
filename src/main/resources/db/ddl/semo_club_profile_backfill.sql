@@ -24,7 +24,7 @@ INSERT INTO club_profile (
 )
 SELECT
     cm.club_member_id,
-    COALESCE(NULLIF(TRIM(pu.display_name), ''), 'SEMO Member'),
+    COALESCE(NULLIF(TRIM(pu.display_name), ''), '세모동 회원'),
     NULLIF(TRIM(pu.tagline), ''),
     NULL,
     NULL,

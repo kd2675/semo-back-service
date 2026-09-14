@@ -39,13 +39,13 @@ public class AccountSettingsController {
 
     @GetMapping("/withdrawal")
     public ResponseDataDTO<PersonalWithdrawalService.Summary> getWithdrawal(UserContext context) {
-        return ResponseDataDTO.of(withdrawal.summary(userKey(context)), "세모 탈퇴 안내 조회 성공");
+        return ResponseDataDTO.of(withdrawal.summary(userKey(context)), "세모동 탈퇴 안내 조회 성공");
     }
 
     @PostMapping("/withdrawal")
     public ResponseDataDTO<Boolean> withdraw(UserContext context, @RequestBody WithdrawalRequest body) {
         withdrawal.withdraw(userKey(context), body.confirmed());
-        return ResponseDataDTO.of(true, "세모 탈퇴 완료");
+        return ResponseDataDTO.of(true, "세모동 탈퇴 완료");
     }
 
     private String userKey(UserContext context) {

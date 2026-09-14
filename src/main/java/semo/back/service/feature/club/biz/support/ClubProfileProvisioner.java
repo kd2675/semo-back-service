@@ -13,7 +13,7 @@ import semo.back.service.database.pub.repository.ClubProfileRepository;
 @Service
 @RequiredArgsConstructor
 public class ClubProfileProvisioner {
-    private static final String DEFAULT_DISPLAY_NAME = "SEMO Member";
+    private static final String DEFAULT_DISPLAY_NAME = "세모동 회원";
 
     private final ClubProfileRepository clubProfileRepository;
 

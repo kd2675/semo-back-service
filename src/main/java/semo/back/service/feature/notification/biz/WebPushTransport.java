@@ -35,7 +35,7 @@ public class WebPushTransport {
     public int send(ProfilePushSubscription subscription) throws Exception {
         // Never expose private club titles on a lock screen or a signed-out shared device.
         var notification = new Notification(subscription.getEndpoint(), subscription.getP256dh(), subscription.getAuthKey(),
-                "{\"title\":\"세모\",\"body\":\"새 소식이 도착했어요. 알림함에서 확인해주세요.\",\"url\":\"/notifications\"}");
+                "{\"title\":\"세모동\",\"body\":\"새 소식이 도착했어요. 알림함에서 확인해주세요.\",\"url\":\"/notifications\"}");
         var prepared = service.prepare(notification);
         var request = HttpRequest.newBuilder(URI.create(subscription.getEndpoint())).timeout(Duration.ofSeconds(8));
         prepared.getHeaders().forEach(request::header);

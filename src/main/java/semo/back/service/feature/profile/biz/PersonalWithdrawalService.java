@@ -43,7 +43,7 @@ public class PersonalWithdrawalService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager")
     public void withdraw(String userKey, boolean confirmed) {
-        if (!confirmed) throw new SemoException.ValidationException("세모 탈퇴 안내를 확인해주세요.");
+        if (!confirmed) throw new SemoException.ValidationException("세모동 탈퇴 안내를 확인해주세요.");
         ProfileUser profile = requireProfile(userKey);
         Long id = profile.getProfileId();
         TreeSet<Long> clubIds = new TreeSet<>();

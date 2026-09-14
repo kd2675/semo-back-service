@@ -258,7 +258,7 @@ public class ClubAdminMemberService {
                 ? clubProfile.getDisplayName()
                 : profileUser != null && StringUtils.hasText(profileUser.getDisplayName())
                     ? profileUser.getDisplayName()
-                    : "SEMO Member";
+                    : "세모동 회원";
         String tagline = clubProfile != null ? clubProfile.getTagline() : null;
         boolean self = access.membership().getClubMemberId().equals(member.getClubMemberId());
         boolean ownerActor = ROLE_OWNER.equals(access.membership().getRoleCode());
