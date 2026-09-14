@@ -1,5 +1,6 @@
-# semo-back-service
+# 세모동 · 세상 모든 동호회
 
+서비스 이름은 **세모동**입니다. 기존 `semo` 저장소·패키지·API·DB·OAuth 식별자와 자산 URL은 호환성을 위해 유지합니다. 브랜드 원본과 적용 기준은 [프론트 브랜드 가이드](../semo-front-service/SEMO_BRAND_GUIDE.md)를 따릅니다.
 활동 지역은 행정안전부 무료 공공데이터로 생성한 `src/main/resources/club/korea-regions.json`을 사용합니다. 새 선택은 현행 코드만 허용하고 기존 모임의 폐지 코드는 조회·지역 외 정보 수정에 보존합니다. 갱신 명령, API 인증키 설정과 백엔드 우선 배포 순서는 [지역 데이터 가이드](../semo-front-service/SEMO_REGION_GUIDE.md)를 따릅니다.
 
 ## 로컬 환경 파일
@@ -8,7 +9,7 @@
 
 전체 포트·프로필·설정 검증은 워크스페이스의 [로컬 환경 가이드](../LOCAL_DEVELOPMENT.md)를 따릅니다. 기존 개인 환경 파일은 덮어쓰지 않습니다.
 
-`semo-back-service`는 Semo의 실제 백엔드 서비스입니다. 현재 코드는 인증 셸이나 스캐폴드 수준이 아니라, 클럽 운영과 `/more` 기능 모듈이 DB와 연결된 상태를 전제로 움직입니다.
+`semo-back-service`는 세모동의 실제 백엔드 서비스입니다. 현재 코드는 인증 셸이나 스캐폴드 수준이 아니라, 클럽 운영과 `/more` 기능 모듈이 DB와 연결된 상태를 전제로 움직입니다.
 
 ## 내 메뉴 프리셋
 
@@ -45,7 +46,7 @@
   - persistent notification
   - common resource attachment
 - 인증 방식
-  - `local-direct`: Semo 프론트가 access token의 사용자 이름/식별자/역할 헤더를 전달
+  - `local-direct`: 세모동 프론트가 access token의 사용자 이름/식별자/역할 헤더를 전달
   - `local`: Cloud Gateway가 JWT를 검증하고 사용자 식별 헤더를 재주입
   - 두 모드 모두 `UserContextArgumentResolver`에서 동일한 `UserContext`로 복원
   - 컨트롤러는 `UserContext` 기반으로 `USER` 권한을 검사하며 공통 권한 계층상 `ADMIN`도 허용
@@ -60,7 +61,7 @@
   - 백엔드는 동일한 `ATTACHMENT_INTERNAL_TOKEN`으로 이미지 서버의 내부 확정 API를 호출
   - `resource_attachment` 저장 커밋 후 확정 표식을 제거하고, 롤백 시 파일을 보상 삭제
   - 프로세스 중단으로 표식이 남으면 조정 작업이 DB 행 존재 여부에 따라 확정 또는 고아 삭제
-  - 다운로드는 공개 이미지 URL이 아니라 SEMO의 권한 검사 API를 거쳐 프록시
+  - 다운로드는 공개 이미지 URL이 아니라 세모동의 권한 검사 API를 거쳐 프록시
   - 소프트 삭제 파일은 감사·보존 정책에 따라 물리 보존
 - 응답 계약
   - 성공 응답은 `web-common-core`의 `ResponseDataDTO`
@@ -143,7 +144,7 @@
 - `src/main/java/semo/back/service/feature/handover`
 - `src/main/java/semo/back/service/feature/decision`
 
-## Semo Modular Pattern
+## 세모동 Modular Pattern
 
 `semo`는 기능의 데이터·권한 경계를 분리하되, 프론트 진입 화면까지 기능 key와 일대일로 만들지는 않습니다.
 
@@ -282,7 +283,7 @@
 - `GET /api/semo/v1/clubs/{clubId}/attachments/{attachmentId}/download`
 - `DELETE /api/semo/v1/clubs/{clubId}/attachments/{attachmentId}`
 
-첨부 목록과 다운로드는 모두 대상 업무·재정·피드백·인수인계·결정 기록의 실제 권한을 다시 판정합니다. 이미지 서버의 `semo/attachments/**` 최종 파일은 공개 `/files`로 조회할 수 없으며 내부 토큰 요청만 허용합니다. `dev`와 `prod`에서는 SEMO와 이미지 서버에 같은 `ATTACHMENT_INTERNAL_TOKEN`을 설정해야 합니다.
+첨부 목록과 다운로드는 모두 대상 업무·재정·피드백·인수인계·결정 기록의 실제 권한을 다시 판정합니다. 이미지 서버의 `semo/attachments/**` 최종 파일은 공개 `/files`로 조회할 수 없으며 내부 토큰 요청만 허용합니다. `dev`와 `prod`에서는 세모동와 이미지 서버에 같은 `ATTACHMENT_INTERNAL_TOKEN`을 설정해야 합니다.
 
 ### Todo
 - `GET /api/semo/v1/clubs/{clubId}/more/todos`
@@ -466,7 +467,7 @@
 - 테마 HTTP 검증: 폐기 가능한 `journeyServer` 실행 후 `node scripts/verify-club-appearance.mjs`. 원격 DB에는 테스트 모임/테마를 작성하지 않습니다.
 - 모임 검색 `GET /api/semo/v1/clubs/discover`는 각 결과의 `themeKey`를 함께 반환합니다. 공개·활성·미가입 필터와 정렬을 유지하고 표시할 모임의 외관을 한 번에 조회합니다. 설정 행이 없으면 `base-semo`이며 멤버 전용 `/appearance` 권한과 revision은 공개하지 않습니다. 검색 테마 반영에는 백엔드 재시작/배포가 필요하지만 추가 DDL은 없습니다.
 - 현재 시작·검색 경로인 GET `/clubs/my`, `/clubs/{clubId}`, `/discovery/clubs`, `/discovery/clubs/{clubId}`에도 `themeKey`를 반환합니다(모두 `/api/semo/v1` 아래, 로그인 필수). 내 모임/검색은 외관을 목록 단위로 일괄 조회합니다. `/profile/join-requests`는 기존 페이지 쿼리에 외관을 연결하며 비공개/비활성 모임의 테마는 null입니다. 저장 후 전파·기본값·권한·revision 충돌 검증은 폐기 가능한 `journeyServer`에서 `node scripts/verify-club-theme-projection.mjs`로 실행합니다. 기존 테이블을 사용하므로 추가 DDL은 없습니다.
-- 모임 생성 POST `/api/semo/v1/clubs`의 선택 항목 `themeKey`는 기존 `club_appearance`에 생성 트랜잭션으로 함께 저장합니다. 생략/null은 세모 블루, 알 수 없는/선택 중단된 키는 400입니다. 응답 `appearance: { themeKey, revision }`는 생성 직후 화면과 후속 변경 버전의 기준입니다. 별도 추가 DDL은 없으며 API 변경 반영에는 백엔드 재시작/배포가 필요합니다.
+- 모임 생성 POST `/api/semo/v1/clubs`의 선택 항목 `themeKey`는 기존 `club_appearance`에 생성 트랜잭션으로 함께 저장합니다. 생략/null은 세모동 블루, 알 수 없는/선택 중단된 키는 400입니다. 응답 `appearance: { themeKey, revision }`는 생성 직후 화면과 후속 변경 버전의 기준입니다. 별도 추가 DDL은 없으며 API 변경 반영에는 백엔드 재시작/배포가 필요합니다.
 
 - 신규 외부 HTTP 호출은 현재 코드처럼 `RestClient` 패턴을 우선합니다.
 - DTO는 Java `record` 친화적으로 설계돼 있습니다.
@@ -567,9 +568,9 @@
 
 - `GET/PUT /api/semo/v1/profile/notification-settings?clubId=...`: omit clubId for the account setting. Per-club writes require active membership. The publisher applies account and club preferences before inserting notifications; existing inbox entries remain.
 - `GET/POST /api/semo/v1/clubs/{clubId}/membership/withdrawal`: inspect departure options and withdraw with explicit confirmation. Owners must choose an active successor or close a club with no other current members. Closing also cancels pending join requests.
-- `GET/POST /api/semo/v1/profile/withdrawal`: inspect owned clubs and disconnect the SEMO profile. The shared authentication account is retained. Shared records and immutable awards keep their foreign keys; personal identity/settings and public badge selection are cleared. Re-entry creates a new service profile. No shared-auth deletion endpoint is called.
+- `GET/POST /api/semo/v1/profile/withdrawal`: inspect owned clubs and disconnect the 세모동 profile. The shared authentication account is retained. Shared records and immutable awards keep their foreign keys; personal identity/settings and public badge selection are cleared. Re-entry creates a new service profile. No shared-auth deletion endpoint is called.
 - `PUT /api/semo/v1/clubs/{clubId}/profile` accepts optional `tagline` (255 characters); omission preserves it and an empty string clears it.
-- DDL: `semo_ddl_all.sql` includes `profile_notification_preference`; existing schemas use `semo_notification_preferences_apply.sql`. Applied to development SEMO on 2026-09-11.
+- DDL: `semo_ddl_all.sql` includes `profile_notification_preference`; existing schemas use `semo_notification_preferences_apply.sql`. Applied to development 세모동 on 2026-09-11.
 - Validation: `AccountSettingsIntegrationTest` and `node scripts/verify-account-settings.mjs` against `journeyServer` cover scope/authorization, persistence, departure, rejoin, ownership transfer and anonymization.
 - Destructive Hibernate DDL is now refused for persistent databases by `SchemaGenerationGuard`. `JourneyTestServer` explicitly selects test and rejects non-memory URLs/drivers before creating database beans. Safety tests cover MySQL, a persistent replica, a file database and a wrong driver.
 
@@ -596,3 +597,27 @@
 - 푸시: `SEMO_PUSH_PUBLIC_KEY`, `SEMO_PUSH_PRIVATE_KEY`, `SEMO_PUSH_SUBJECT` (VAPID 연락처)를 백엔드 비밀 설정에 넣습니다. 개인 키는 프론트나 저장소에 넣지 않습니다. 세 값이 없으면 워커가 비활성화됩니다. 초기 지연 60초, 조회 간격 30초이며 기기별 실패는 15분 후 재시도합니다. 계정/모임 수신 설정과 기기별 조용한 시간을 적용하며 기존 알림 중 최근 24시간의 미열람 소식을 전달합니다.
 - 푸시 연결 최대 10기기, 허용된 브라우저 푸시 제공자 HTTPS 주소만 연결하며 리다이렉트를 따르지 않습니다. 웹 푸시는 기기/브라우저 지원과 HTTPS가 필요합니다. 이 구현의 발송 검증은 모의 전송이며 실제 공급자/실기기 수신은 미검증입니다.
 - 검증: `./gradlew :semo-back-service:test`, 격리된 `:semo-back-service:journeyServer`에서 `node semo-back-service/scripts/verify-position-workspace.mjs` 및 기존 `verify-continuity.mjs`. 스크립트는 `__journey-fixture` 표식이 없는 서버에 쓰기를 하지 않습니다.
+
+### 더보기 사용자·운영 조회 분리 (2026-09-14)
+
+사용자 조회는 운영 권한을 가진 계정도 공개 자료·자기 신청 범위로 제한합니다. 전체 운영 조회와 관리 액션 표시는 `/admin/more` 경로에서 해당 기능 권한을 확인합니다. 기존 공용 변경 경로는 기능 권한·본인 관계·상태 검증을 유지합니다.
+
+- `GET .../more/roles`: 현재 맡은 활성 직책만, 업무 등록 없이 조회
+- `GET .../admin/more/roles/activity`: OWNER/ADMIN의 전체 직책 활동 조회
+- `POST .../admin/more/roles/{positionId}/todos`: 직책 업무 등록 (기존 사용자 경로에서 이동)
+- 분리 HTTP 검증: 메모리 H2 `journeyServer`에 `node scripts/verify-more-mode-boundary.mjs` 실행. 실제 DB에는 실행하지 않습니다.
+
+추가 DDL은 없습니다. 사용자·운영자 경로 계약이 함께 바뀌므로 프론트와 백엔드를 함께 반영합니다. 제품 상세는 프론트 기능 가이드의 사용자·운영자 더보기 분리 절을 따릅니다.
+
+### 직책의 이전 사례에서 업무 수행까지 (2026-09-14)
+
+직책별 완료 업무 커서 목록과 정확한 업무 상세를 제공합니다. 후임자는 기존 협업 API의 체크리스트·댓글·첨부를 참고하고 현재 업무를 처리합니다. 기존 업무 생성 API의 `responsiblePositionId`는 반복·기한·관련 근거 설정과 함께 사용하며 개인 배정과 혼합하지 않습니다. 현재 담당 관계·모임·기능 권한은 각 요청에서 확인합니다.
+
+문서·결정 명령과 직책 업무의 성공 활동에 원본 종류·ID를 저장합니다. 문서 발행은 발행 버전까지 고정하며, `PositionActivitySourceResolver`가 사용자/운영 모드와 현재 공개 범위를 확인한 뒤 링크를 제공합니다. 과거 연결이 없는 활동은 설명만 유지합니다.
+
+- 스키마: `src/main/resources/db/ddl/semo_position_activity_sources_apply.sql`. `information_schema.columns`를 확인해 누락 컬럼만 적용합니다. 2026-09-14 실제 세모동의 `club_position_activity`에 nullable `resource_type`·`resource_id`·`resource_version` 3개를 추가하고 형식/nullable을 재조회했습니다. 적용 전후 활동 행 수는 0건으로 동일하며 기존 테이블/레코드 재생성은 없습니다. 새 코드는 백엔드·프론트 재시작/배포 후 사용합니다.
+- 검증: 백엔드 전체 2,201개 통과. `PositionWorkspaceIntegrationTest`는 후임자의 이전 업무 조회·권한 회수·30개 초과 미완료 업무·일반 작성기 직책 배정·발행 후 개정한 문서의 당시 버전 연결을 포함합니다. H2 HTTP 직책 흐름 27개와 더보기 모드 분리 78개를 확인했습니다.
+
+### 사용 모드 기록
+
+모임 API의 `X-Semo-Usage-Mode`는 USER/ADMIN 사용 의도이며 서버의 기존 권한 검증을 유지합니다. 공지·일정·투표·대회 작성 모드와 활동·도구별 처리 이력을 별도로 보존합니다. 기존 DB에는 `src/main/resources/db/ddl/semo_usage_mode_apply.sql`의 누락 컬럼만 추가해야 합니다. dev 세모동에는 2026-09-14 적용했습니다. 전체 계약은 프론트 `SEMO_MORE_FEATURE_GUIDE.md`의 사용자·운영자 사용 구분을 따릅니다.
