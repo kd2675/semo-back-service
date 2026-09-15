@@ -46,6 +46,8 @@ import semo.back.service.feature.schedule.vo.UpdateScheduleEventParticipationReq
 import semo.back.service.feature.schedule.vo.UpsertScheduleEventRequest;
 import semo.back.service.feature.schedule.vo.UpsertScheduleVoteRequest;
 
+import semo.back.service.feature.notice.biz.ClubNoticePermissionService;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Comparator;
@@ -78,6 +80,7 @@ public class ClubScheduleService {
     private final ClubFeatureService clubFeatureService;
     private final ClubSchedulePermissionService clubSchedulePermissionService;
     private final ClubPollPermissionService clubPollPermissionService;
+    private final ClubNoticePermissionService clubNoticePermissionService;
     private final ClubContentShareService clubContentShareService;
     private final ClubScheduleCalendarLoader clubScheduleCalendarLoader;
     private final ClubScheduleCommandSupport clubScheduleCommandSupport;
@@ -137,6 +140,8 @@ public class ClubScheduleService {
                 access.club().getClubId(),
                 access.club().getName(),
                 access.isAdmin(),
+                enabledFeatureKeys.contains(FEATURE_NOTICE)
+                        && clubNoticePermissionService.canCreateNotice(access),
                 enabledFeatureKeys.contains(FEATURE_SCHEDULE_MANAGE)
                         && clubSchedulePermissionService.canCreateSchedule(access),
                 enabledFeatureKeys.contains(FEATURE_POLL)

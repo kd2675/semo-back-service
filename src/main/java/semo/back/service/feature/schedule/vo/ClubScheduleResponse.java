@@ -1,13 +1,12 @@
 package semo.back.service.feature.schedule.vo;
 
-import semo.back.service.feature.notice.vo.ClubNoticeSummaryResponse;
-
 import java.util.List;
 
 public record ClubScheduleResponse(
         Long clubId,
         String clubName,
         boolean admin,
+        boolean canCreateNotice,
         boolean canCreateSchedule,
         boolean canCreatePoll,
         int calendarYear,

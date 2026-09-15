@@ -831,6 +831,31 @@ class ClubScheduleServiceTest {
                 .hasMessageContaining("투표 삭제 권한");
     }
 
+    @Test
+    void getClubSchedule_noticeEnabledAndOwner_allowsNoticeCreation() {
+        Long clubId = clubService.createClub("calendar-notice-owner", "Owner",
+                new CreateClubRequest("Calendar Notice", "공지 작성", "OTHER", "PUBLIC", "APPROVAL", null)).clubId();
+        enableNoticeFeature(clubId, "calendar-notice-owner");
+        assertThat(clubScheduleService.getClubSchedule(clubId, "calendar-notice-owner", 2030, 4).canCreateNotice()).isTrue();
+    }
+
+    @Test
+    void getClubSchedule_noticeDisabled_deniesNoticeCreation() {
+        Long clubId = clubService.createClub("calendar-disabled-owner", "Owner",
+                new CreateClubRequest("Calendar Disabled", "공지 비활성", "OTHER", "PUBLIC", "APPROVAL", null)).clubId();
+        enableScheduleFeatures(clubId, "calendar-disabled-owner");
+        assertThat(clubScheduleService.getClubSchedule(clubId, "calendar-disabled-owner", 2030, 4).canCreateNotice()).isFalse();
+    }
+
+    @Test
+    void getClubSchedule_memberWithoutNoticePermission_deniesNoticeCreation() {
+        Long clubId = clubService.createClub("calendar-member", "Member",
+                new CreateClubRequest("Calendar Member", "공지 권한", "OTHER", "PUBLIC", "APPROVAL", null)).clubId();
+        enableNoticeFeature(clubId, "calendar-member");
+        downgradeMembershipToMember(clubId, "calendar-member");
+        assertThat(clubScheduleService.getClubSchedule(clubId, "calendar-member", 2030, 4).canCreateNotice()).isFalse();
+    }
+
     private void downgradeMembershipToMember(Long clubId, String userKey) {
         Long profileId = profileUserRepository.findByUserKey(userKey)
                 .orElseThrow()
