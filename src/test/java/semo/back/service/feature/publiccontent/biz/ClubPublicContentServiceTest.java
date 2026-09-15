@@ -1,0 +1,214 @@
+package semo.back.service.feature.publiccontent.biz;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
+
+import semo.back.service.common.exception.SemoException;
+import semo.back.service.database.pub.entity.*;
+import semo.back.service.database.pub.repository.FeatureCatalogRepository;
+import semo.back.service.feature.club.biz.ClubService;
+import semo.back.service.feature.club.biz.policy.ClubAccessResolver;
+import semo.back.service.feature.club.vo.CreateClubRequest;
+import semo.back.service.feature.clubfeature.biz.ClubFeatureService;
+import semo.back.service.feature.clubfeature.vo.UpdateClubFeaturesRequest;
+import semo.back.service.feature.schedule.biz.ClubScheduleService;
+
+import static org.assertj.core.api.Assertions.*;
+import static semo.back.service.support.TestCatalogSeeder.seedFeatureCatalogs;
+
+@SpringBootTest
+@ActiveProfiles("test")
+@Transactional(transactionManager = "pubTransactionManager")
+class ClubPublicContentServiceTest {
+    @Autowired ClubPublicContentService service;
+    @Autowired semo.back.service.feature.notice.biz.ClubBoardFeedService boardFeed;
+    @Autowired ClubService clubs;
+    @Autowired ClubAccessResolver access;
+    @Autowired ClubFeatureService features;
+    @Autowired ClubScheduleService schedules;
+    @Autowired FeatureCatalogRepository catalogs;
+    @PersistenceContext(unitName = "pubEntityManager") EntityManager em;
+    String user;
+    Long clubId;
+    Long profileId;
+    LocalDateTime date = LocalDateTime.parse("2026-09-15T10:00:00");
+
+    @BeforeEach void setup() {
+        seedFeatureCatalogs(catalogs);
+        user = "public-" + UUID.randomUUID();
+        clubId = clubs.createClub(user, "작성자", new CreateClubRequest("공개 콘텐츠", "테스트", "OTHER", "PUBLIC", "APPROVAL", null)).clubId();
+        features.updateClubFeatures(clubId, user, new UpdateClubFeaturesRequest(java.util.stream.Stream.concat(PublicContentSource.ALL.stream().map(PublicContentSource::key), java.util.stream.Stream.of("NOTICE", "SCHEDULE_MANAGE", "POLL")).toList()));
+        profileId = access.requireActiveMember(clubId, user).clubProfile().getClubProfileId();
+    }
+
+    private ClubBoardItem notice(String title, boolean pinned) {
+        var notice = ClubNotice.builder().clubId(clubId).authorClubProfileId(profileId).title(title).content("모임 안내")
+                .publishedAt(date).pinned(pinned).sharedToBoard(true).build();
+        em.persist(notice);
+        var row = ClubBoardItem.builder().clubId(clubId).contentType("NOTICE").contentId(notice.getNoticeId()).build();
+        em.persist(row);
+        return row;
+    }
+
+    @Test void timeline_noticeAndFeatureRecords_shareOneChronologicalCursor() {
+        var first = campaign("OPEN"); em.persist(first);
+        var middle = notice("가운데 공지", false);
+        var last = document("PUBLISHED"); em.persist(last); em.flush();
+        em.createNativeQuery("update group_buy_campaign set create_date=:date where group_buy_campaign_id=:id").setParameter("date", date.plusDays(1)).setParameter("id", first.getCampaignId()).executeUpdate();
+        em.createNativeQuery("update club_board_item set create_date=:date where board_item_id=:id").setParameter("date", date).setParameter("id", middle.getBoardItemId()).executeUpdate();
+        em.createNativeQuery("update document_record set create_date=:date where document_id=:id").setParameter("date", date.minusDays(1)).setParameter("id", last.getDocumentId()).executeUpdate();
+        var a = boardFeed.getTimeline(clubId, user, "", "ALL", false, null, 1);
+        var b = boardFeed.getTimeline(clubId, user, "", "ALL", false, a.nextCursor(), 1);
+        var c = boardFeed.getTimeline(clubId, user, "", "ALL", false, b.nextCursor(), 1);
+        assertThat(java.util.stream.Stream.of(a, b, c).flatMap(p -> p.items().stream()).map(i -> i.contentType())).containsExactly("GROUP_BUY", "NOTICE", "DOCUMENT_LIBRARY");
+    }
+
+    @Test void timeline_sameTimestamp_paginationDoesNotSkipOrRepeat() {
+        for (int i=0; i<3; i++) { em.persist(campaign("OPEN")); notice("동일 시각 " + i, false); }
+        em.flush();
+        em.createNativeQuery("update group_buy_campaign set create_date=:date where club_id=:club").setParameter("date", date).setParameter("club", clubId).executeUpdate();
+        em.createNativeQuery("update club_board_item set create_date=:date where club_id=:club").setParameter("date", date).setParameter("club", clubId).executeUpdate();
+        var keys = new java.util.ArrayList<String>(); String cursor = null;
+        do {
+            var page = boardFeed.getTimeline(clubId, user, "", "ALL", false, cursor, 2);
+            page.items().forEach(i -> keys.add(i.featureItem() == null ? "NOTICE:" + i.boardItemId() : i.featureItem().key()));
+            cursor = page.nextCursor();
+        } while (cursor != null && keys.size() < 10);
+        assertThat(keys).hasSize(6).doesNotHaveDuplicates();
+    }
+
+    @Test void timeline_filterAndSearch_applyToOriginalKinds() {
+        notice("찾는 공지", false); em.persist(document("PUBLISHED"));
+        var result = boardFeed.getTimeline(clubId, user, "찾는", "NOTICE", false, null, 10);
+        assertThat(result.items()).extracting(i -> i.notice().title()).containsExactly("찾는 공지");
+    }
+
+    @Test void timeline_pinnedOnly_excludesUnpinnedAndFeatureRecords() {
+        notice("고정 공지", true); notice("일반 공지", false); em.persist(campaign("OPEN"));
+        assertThat(boardFeed.getTimeline(clubId, user, "", "ALL", true, null, 10).items()).extracting(i -> i.notice().title()).containsExactly("고정 공지");
+    }
+
+    @Test void timeline_disabledFeatureAndPrivateDraft_doNotLeak() {
+        em.persist(document("DRAFT")); em.persist(campaign("OPEN"));
+        features.updateClubFeatures(clubId, user, new UpdateClubFeaturesRequest(List.of("DOCUMENT_LIBRARY")));
+        assertThat(boardFeed.getTimeline(clubId, user, "", "ALL", false, null, 10).items()).isEmpty();
+    }
+
+    @Test void timeline_invalidCursor_isRejected() {
+        assertThatThrownBy(() -> boardFeed.getTimeline(clubId, user, "", "ALL", false, "invalid", 10)).isInstanceOf(SemoException.ValidationException.class);
+    }
+
+    @Test void board_allPublicSources_areDiscoverableAndPageable() {
+        List.of(
+            tournament(false),
+            BracketRecord.builder().clubId(clubId).authorClubProfileId(profileId).title("대진표").bracketType("SINGLE_ELIMINATION").participantType("INDIVIDUAL").sourceType("MANUAL").approvalStatus("APPROVED").build(),
+            decision("MEMBERS", "CONFIRMED"), document("PUBLISHED"), campaign("OPEN"),
+            LostFoundItem.builder().clubId(clubId).foundByClubProfileId(profileId).title("분실물").description("공개 안내").foundPlace("체육관").foundDate(date.toLocalDate()).statusCode("OPEN").build(),
+            TodoItem.builder().clubId(clubId).createdByClubProfileId(profileId).title("업무 모집").todoType("OPERATIONS").assignmentMode("OPEN_SUPPORT").statusCode("OPEN").dueAt(date).build(),
+            EquipmentItem.builder().clubId(clubId).name("물품").active(true).build(),
+            ReservationSpace.builder().clubId(clubId).name("공간").active(true).build(),
+            ConsumableItem.builder().clubId(clubId).name("소모품").description("공개 안내").unit("개").active(true).build(),
+            MaintenanceFacility.builder().clubId(clubId).name("시설").location("체육관").checklist("목록").inspectionIntervalDays(7).nextInspectionDueDate(date.toLocalDate()).active(true).build(),
+            DutyShift.builder().clubId(clubId).title("당번").location("체육관").instructions("공개 안내").startsAt(date).endsAt(date.plusHours(1)).capacity(1).statusCode("OPEN").build(),
+            carpool(),
+            MentoringProgram.builder().clubId(clubId).title("멘토링").description("공개 안내").pairCapacity(1).mentorCapacity(1).statusCode("OPEN").build(),
+            MembershipBenefit.builder().clubId(clubId).title("혜택").description("공개 안내").redemptionInstructions("비공개 사용 코드").startsOn(date.toLocalDate()).endsOn(date.toLocalDate().plusDays(3)).totalQuantity(1).perMemberLimit(1).statusCode("ACTIVE").build(),
+            SponsorshipAgreement.builder().clubId(clubId).partnerName("협력사").title("협력").publicSummary("공개 안내").terms("비공개 계약 조건").startsOn(date.toLocalDate()).endsOn(date.toLocalDate().plusDays(3)).scopeCode("OTHER").statusCode("ACTIVE").build(),
+            LockerResource.builder().clubId(clubId).resourceLabel("사물함").location("체육관").description("공개 안내").pickupInstructions("비공개 수령 정보").active(true).build(),
+            QualificationType.builder().clubId(clubId).title("자격").description("공개 안내").acceptingApplications(true).currentRevisionNumber(1).build()
+        ).forEach(em::persist);
+        em.flush();
+        var first = service.board(clubId, user, "ALL", "", 0);
+        var second = service.board(clubId, user, "ALL", "", 1);
+        assertThat(java.util.stream.Stream.concat(first.items().stream(), second.items().stream()).map(i -> i.featureKey()))
+                .containsExactlyInAnyOrderElementsOf(PublicContentSource.ALL.stream().map(PublicContentSource::key).toList());
+    }
+
+    @Test void catalog_everyFeature_hasExplicitPublicationClassification() {
+        var classified = new java.util.HashSet<>(PublicContentSource.ALL.stream().map(PublicContentSource::key).toList());
+        classified.addAll(List.of("NOTICE", "SCHEDULE_MANAGE", "POLL", "TOURNAMENT_RECORD"));
+        classified.addAll(List.of("JOIN_REQUEST", "ATTENDANCE", "FINANCE", "MEMBER_DIRECTORY", "FEEDBACK", "ROLE_MANAGEMENT", "HANDOVER", "VOLUNTEER_HOURS"));
+        assertThat(catalogs.findAll().stream().map(FeatureCatalog::getFeatureKey)).containsExactlyInAnyOrderElementsOf(classified);
+    }
+
+    @Test void board_foreignClubContent_isExcludedFromSearchAndPages() {
+        Long otherClub = clubs.createClub(user, "작성자", new CreateClubRequest("다른 모임", "테스트", "OTHER", "PUBLIC", "APPROVAL", null)).clubId();
+        var foreign = DocumentRecord.builder().clubId(otherClub).statusCode("PUBLISHED").draftTitle("초안").draftContent("내용").publishedTitle("외부 기록").publishedVersion(1).createdByClubProfileId(profileId).updatedByClubProfileId(profileId).build();
+        em.persist(foreign);
+        assertThat(service.board(clubId, user, "ALL", "", 0).items()).isEmpty();
+    }
+
+    @Test void calendar_dateFreeDocuments_doNotBecomeFakeEvents() {
+        em.persist(document("PUBLISHED"));
+        assertThat(service.calendar(clubId, user, date.toLocalDate().withDayOfMonth(1), date.toLocalDate().withDayOfMonth(30))).isEmpty();
+    }
+
+    @Test void board_draftsAndOperatorDecisions_areHiddenEvenFromOwner() {
+        em.persist(document("DRAFT")); em.persist(campaign("DRAFT")); em.persist(decision("OPERATORS", "CONFIRMED")); em.persist(decision("MEMBERS", "DRAFT"));
+        assertThat(service.board(clubId, user, "ALL", "", 0).items()).isEmpty();
+    }
+
+    @Test void board_tournamentAlreadyShared_isNotDuplicatedInMoreFeed() {
+        em.persist(tournament(true));
+        assertThat(service.board(clubId, user, "ALL", "", 0).items()).isEmpty();
+    }
+
+    private TournamentRecord tournament(boolean shared) {
+        return TournamentRecord.builder().clubId(clubId).authorClubProfileId(profileId).title("승인된 대회").tournamentStatus("UPCOMING").approvalStatus("APPROVED").applicationStartAt(date).applicationEndAt(date.plusDays(1)).startDate(date.toLocalDate().plusDays(2)).endDate(date.toLocalDate().plusDays(3)).matchFormat("SINGLES").feeCurrencyCode("KRW").sharedToBoard(shared).build();
+    }
+
+    @Test void board_publishedDocument_doesNotExposeNewDraftTitle() {
+        em.persist(document("PUBLISHED"));
+        assertThat(service.board(clubId, user, "ALL", "미공개", 0).items()).isEmpty();
+    }
+
+    @Test void board_carpool_neverSearchesMeetingSecrets() {
+        em.persist(carpool());
+        assertThat(service.board(clubId, user, "ALL", "비밀 집결", 0).items()).isEmpty();
+    }
+
+    @Test void board_disabledFeature_disappearsWithoutDeletingSource() {
+        em.persist(document("PUBLISHED"));
+        features.updateClubFeatures(clubId, user, new UpdateClubFeaturesRequest(List.of("NOTICE")));
+        assertThat(service.board(clubId, user, "ALL", "", 0).items()).isEmpty();
+    }
+
+    @Test void board_otherClubAndNonMember_cannotReadContent() {
+        em.persist(document("PUBLISHED"));
+        assertThatThrownBy(() -> service.board(clubId, "another-user", "ALL", "", 0)).isInstanceOf(SemoException.class);
+    }
+
+    @Test void calendar_monthBoundary_includesOverlappingPublicDates() {
+        var ride = carpool(); em.persist(ride);
+        assertThat(service.calendar(clubId, user, LocalDate.parse("2026-10-01"), LocalDate.parse("2026-10-31"))).hasSize(1);
+    }
+
+    @Test void schedule_moreContent_isInActualCalendarResponse() {
+        em.persist(campaign("OPEN"));
+        assertThat(schedules.getClubSchedule(clubId, user, 2026, 9).items()).anyMatch(i -> i.moreContent() != null && i.moreContent().featureKey().equals("GROUP_BUY"));
+    }
+
+    private CarpoolRide carpool() {
+        return CarpoolRide.builder().clubId(clubId).driverClubProfileId(profileId).driverName("운전자").title("카풀").originArea("서울").destinationArea("경기").instructions("공개 안내").meetingDetails("비밀 집결 정보").departsAt(LocalDateTime.parse("2026-09-30T23:00:00")).arrivesAt(LocalDateTime.parse("2026-10-01T01:00:00")).passengerSeats(2).statusCode("OPEN").build();
+    }
+    private DocumentRecord document(String status) {
+        return DocumentRecord.builder().clubId(clubId).statusCode(status).draftTitle("미공개 초안 제목").draftContent("미공개 내용").publishedTitle("발행된 문서").publishedVersion(status.equals("PUBLISHED") ? 1 : 0).draftPending(true).createdByClubProfileId(profileId).updatedByClubProfileId(profileId).build();
+    }
+    private GroupBuyCampaign campaign(String status) {
+        return GroupBuyCampaign.builder().clubId(clubId).createdByClubProfileId(profileId).title("공동구매").description("공개 안내").paymentInstructions("계좌").pickupInstructions("수령").closesAt(date).statusCode(status).cancelReason("").build();
+    }
+    private DecisionRecord decision(String visibility, String status) {
+        return DecisionRecord.builder().clubId(clubId).recordType("DECISION").statusCode(status).visibilityScope(visibility).title("결정").decisionContent("확정 내용").createdByClubProfileId(profileId).build();
+    }
+}

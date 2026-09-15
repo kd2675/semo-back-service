@@ -9,6 +9,11 @@ public record ClubCalendarFeedItemResponse(
         ClubNoticeSummaryResponse notice,
         ScheduleEventSummaryResponse event,
         ScheduleVoteSummaryResponse vote,
-        TournamentSummaryResponse tournament
+        TournamentSummaryResponse tournament,
+        semo.back.service.feature.publiccontent.vo.PublicContentItem moreContent
 ) {
+    public ClubCalendarFeedItemResponse(Long id, String type, ClubNoticeSummaryResponse notice,
+            ScheduleEventSummaryResponse event, ScheduleVoteSummaryResponse vote, TournamentSummaryResponse tournament) {
+        this(id, type, notice, event, vote, tournament, null);
+    }
 }

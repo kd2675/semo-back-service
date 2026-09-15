@@ -1,0 +1,35 @@
+package semo.back.service.feature.publiccontent.biz;
+
+import java.util.List;
+
+/** Member-public source fields only. Private workflow rows never enter this registry. */
+public record PublicContentSource(String key, String label, String table, String id, String title,
+        String summary, String status, String visible, String start, String end, String dateLabel, String route) {
+    public static final List<PublicContentSource> ALL = List.of(
+        new PublicContentSource("TOURNAMENT_RECORD", "대회", "tournament_record", "tournament_record_id", "title", "summary_text", "approval_status", "deleted = false and approval_status = 'APPROVED' and shared_to_board = false and shared_to_calendar = false and cancelled_at is null", "null", "null", "", "tournaments/{id}"),
+        new PublicContentSource("BRACKET", "대진표", "bracket_record", "bracket_record_id", "title", "summary_text", "approval_status", "deleted = false and approval_status = 'APPROVED'", "null", "null", "", "brackets/{id}"),
+        new PublicContentSource("DECISION_LOG", "회의록·결정", "decision_record", "decision_record_id", "title", "decision_content", "status_code", "deleted = false and visibility_scope = 'MEMBERS' and status_code in ('CONFIRMED','SUPERSEDED')", "effective_date", "effective_date", "적용일", "decisions#decision-{id}"),
+        new PublicContentSource("DOCUMENT_LIBRARY", "문서 자료실", "document_record", "document_id", "published_title", "''", "status_code", "status_code = 'PUBLISHED' and published_version > 0", "null", "null", "", "documents/{id}"),
+        new PublicContentSource("GROUP_BUY", "공동구매", "group_buy_campaign", "group_buy_campaign_id", "title", "description", "status_code", "status_code in ('OPEN','CLOSED','DISTRIBUTING','COMPLETED','CANCELLED')", "closes_at", "closes_at", "신청 마감", "group-buy?campaignId={id}"),
+        new PublicContentSource("LOST_FOUND", "분실물", "lost_found_item", "item_id", "title", "description", "status_code", "status_code in ('OPEN','CLAIM_APPROVED','HANDED_OVER')", "found_date", "found_date", "습득일", "lost-found/{id}"),
+        new PublicContentSource("TODO", "업무 모집", "todo_item", "todo_item_id", "title", "description", "status_code", "assignment_mode = 'OPEN_SUPPORT' and responsible_position_id is null and status_code in ('OPEN','IN_PROGRESS')", "coalesce(work_start_at, due_at)", "coalesce(work_end_at, work_start_at, due_at)", "업무일", "todos#todo-{id}"),
+        new PublicContentSource("EQUIPMENT_RENTAL", "공용물품", "equipment_item", "equipment_item_id", "name", "description", "'ACTIVE'", "active = true", "null", "null", "", "equipment"),
+        new PublicContentSource("SPACE_RESERVATION", "예약 공간", "reservation_space", "reservation_space_id", "name", "description", "'ACTIVE'", "active = true", "null", "null", "", "reservations"),
+        new PublicContentSource("CONSUMABLE_STOCK", "소모품", "consumable_item", "consumable_item_id", "name", "description", "'ACTIVE'", "active = true", "null", "null", "", "consumables"),
+        new PublicContentSource("FACILITY_MAINTENANCE", "시설 안내", "maintenance_facility", "maintenance_facility_id", "name", "location", "'ACTIVE'", "active = true", "next_inspection_due_date", "next_inspection_due_date", "점검 예정", "maintenance"),
+        new PublicContentSource("SHIFT_DUTY", "교대·당번", "duty_shift", "duty_shift_id", "title", "instructions", "status_code", "status_code in ('OPEN','COMPLETED','CANCELLED')", "starts_at", "ends_at", "당번 일정", "duties?shiftId={id}"),
+        new PublicContentSource("CARPOOL", "카풀", "carpool_ride", "carpool_ride_id", "title", "instructions", "status_code", "status_code in ('OPEN','COMPLETED','CANCELLED')", "departs_at", "arrives_at", "이동 일정", "carpool?rideId={id}"),
+        new PublicContentSource("MENTORING", "멘토링", "mentoring_program", "mentoring_program_id", "title", "description", "status_code", "status_code in ('OPEN','CLOSED')", "null", "null", "", "mentoring?programId={id}"),
+        new PublicContentSource("MEMBERSHIP_BENEFIT", "회원 혜택", "membership_benefit", "membership_benefit_id", "title", "description", "status_code", "status_code in ('ACTIVE','PAUSED','CLOSED')", "starts_on", "ends_on", "혜택 기간", "benefits?benefitId={id}"),
+        new PublicContentSource("SPONSORSHIP", "후원·협력", "sponsorship_agreement", "sponsorship_agreement_id", "title", "public_summary", "status_code", "status_code in ('ACTIVE','CLOSED','TERMINATED')", "starts_on", "coalesce(terminated_on, ends_on)", "협력 기간", "sponsorships?agreementId={id}"),
+        new PublicContentSource("LOCKER_ALLOCATION", "사물함 안내", "locker_resource", "locker_resource_id", "resource_label", "description", "'ACTIVE'", "active = true", "null", "null", "", "lockers"),
+        new PublicContentSource("ACTIVITY_QUALIFICATION", "자격·수료 안내", "qualification_type", "qualification_type_id", "title", "description", "case when accepting_applications = true then 'ACTIVE' else 'PAUSED' end", "1 = 1", "null", "null", "", "qualifications?view=types&typeId={id}")
+    );
+
+    public String sql() {
+        return "select '" + key + "' as kind, " + id + " as content_id, " + title + " as title, "
+                + "substring(coalesce(" + summary + ", ''), 1, 300) as summary, " + status + " as status, "
+                + "cast(" + start + " as date) as start_date, cast(" + end + " as date) as end_date, create_date as published_at "
+                + "from " + table + " where club_id = :clubId and (" + visible + ")";
+    }
+}

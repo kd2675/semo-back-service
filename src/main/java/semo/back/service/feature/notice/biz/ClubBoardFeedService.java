@@ -54,6 +54,7 @@ public class ClubBoardFeedService {
     private static final String FEATURE_SCHEDULE_MANAGE = "SCHEDULE_MANAGE";
     private static final String FEATURE_TOURNAMENT_RECORD = "TOURNAMENT_RECORD";
 
+    private final ClubBoardTimelineQuery timeline;
     private final ClubAccessResolver clubAccessResolver;
     private final ClubFeatureService clubFeatureService;
     private final ClubBoardItemRepository clubBoardItemRepository;
@@ -129,6 +130,30 @@ public class ClubBoardFeedService {
                 lastRow == null ? null : lastRow.getBoardItemId(),
                 hasNext
         );
+    }
+
+    public ClubNoticeFeedResponse getTimeline(Long clubId, String userKey, String query, String kind, boolean pinnedOnly, String cursor, Integer size) {
+        var access = clubAccessResolver.requireActiveMember(clubId, userKey);
+        var enabled = clubFeatureService.getEnabledFeatureKeys(clubId);
+        var page = timeline.find(clubId, enabled, kind, query, pinnedOnly, cursor, normalizePageSize(size));
+        var rows = clubBoardItemRepository.findAllById(page.entries().stream().map(ClubBoardTimelineQuery.Entry::boardItemId).filter(Objects::nonNull).toList());
+        var notices = loadNoticeSummaries(access, rows, enabled);
+        var events = loadEventSummaries(access, rows, enabled);
+        var votes = loadVoteSummaries(access, rows, enabled);
+        var tournaments = loadTournamentSummaries(access, rows, enabled);
+        var reads = clubContentReadService.getBoardReadCounts(rows.stream().map(ClubBoardItem::getBoardItemId).toList());
+        var byId = rows.stream().collect(Collectors.toMap(ClubBoardItem::getBoardItemId, Function.identity()));
+        var items = page.entries().stream().map(entry -> {
+            if (entry.featureItem() != null) return new ClubBoardFeedItemResponse(null, 0, entry.featureItem().featureKey(), null, null, null, null, entry.featureItem());
+            var row = byId.get(entry.boardItemId());
+            return row == null ? null : toBoardFeedItemResponse(row, reads, notices, events, votes, tournaments);
+        }).filter(Objects::nonNull).toList();
+        return new ClubNoticeFeedResponse(clubId, access.club().getName(), access.isAdmin(),
+                enabled.contains(FEATURE_NOTICE) && clubNoticePermissionService.canCreateNotice(access),
+                enabled.contains(FEATURE_SCHEDULE_MANAGE) && clubSchedulePermissionService.canCreateSchedule(access),
+                enabled.contains(FEATURE_POLL) && clubPollPermissionService.canCreatePoll(access),
+                enabled.contains(FEATURE_TOURNAMENT_RECORD) && clubTournamentPermissionService.canCreateTournament(access),
+                items, null, page.nextCursor() != null, page.nextCursor(), page.kinds());
     }
 
     private Map<Long, ClubNoticeSummaryResponse> loadNoticeSummaries(

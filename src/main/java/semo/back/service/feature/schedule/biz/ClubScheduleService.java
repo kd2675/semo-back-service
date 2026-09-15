@@ -57,6 +57,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ClubScheduleService {
+    private final semo.back.service.feature.publiccontent.biz.ClubPublicContentService publicContent;
     private static final String FEATURE_POLL = "POLL";
     private static final String FEATURE_SCHEDULE_MANAGE = "SCHEDULE_MANAGE";
     private static final String FEATURE_NOTICE = "NOTICE";
@@ -104,6 +105,10 @@ public class ClubScheduleService {
                 ).stream()
                 .filter(item -> isCalendarContentEnabled(enabledFeatureKeys, item.contentType()))
                 .toList();
+
+        var moreCalendarIds = new java.util.concurrent.atomic.AtomicLong();
+        items = java.util.stream.Stream.concat(items.stream(), publicContent.calendar(clubId, userKey, monthStartDate, monthEndDate).stream()
+                .map(content -> new ClubCalendarFeedItemResponse(-moreCalendarIds.incrementAndGet(), "MORE", null, null, null, null, content))).toList();
 
         List<ScheduleEventSummaryResponse> monthEvents = items.stream()
                 .map(ClubCalendarFeedItemResponse::event)
