@@ -698,9 +698,9 @@ public class ClubPositionService {
 
     private String resolvePermissionGroupDisplayName(FeatureCatalog catalog) {
         return switch (catalog.getFeatureKey()) {
-            case FEATURE_NOTICE -> "게시판 공지";
-            case FEATURE_POLL -> "캘린더 투표";
-            case FEATURE_SCHEDULE_MANAGE -> "캘린더 일정";
+            case FEATURE_NOTICE -> "공지";
+            case FEATURE_POLL -> "투표";
+            case FEATURE_SCHEDULE_MANAGE -> "일정";
             case FEATURE_TOURNAMENT_RECORD -> "대회 운영";
             case FEATURE_BRACKET -> "대진표 초안";
             case FEATURE_FINANCE -> "회비·정산";

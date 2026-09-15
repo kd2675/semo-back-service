@@ -192,7 +192,7 @@ class ClubPositionServiceTest {
 
         assertThat(response.permissionGroups())
                 .extracting(item -> item.featureKey() + ":" + item.displayName())
-                .containsExactly("NOTICE:게시판 공지");
+                .containsExactly("NOTICE:공지");
         assertThat(response.permissionGroups().getFirst().accessLevels())
                 .extracting(item -> item.accessLevel())
                 .containsExactly("NONE", "OPERATOR");
