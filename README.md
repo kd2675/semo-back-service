@@ -621,3 +621,9 @@
 ### 사용 모드 기록
 
 모임 API의 `X-Semo-Usage-Mode`는 USER/ADMIN 사용 의도이며 서버의 기존 권한 검증을 유지합니다. 공지·일정·투표·대회 작성 모드와 활동·도구별 처리 이력을 별도로 보존합니다. 기존 DB에는 `src/main/resources/db/ddl/semo_usage_mode_apply.sql`의 누락 컬럼만 추가해야 합니다. dev 세모동에는 2026-09-14 적용했습니다. 전체 계약은 프론트 `SEMO_MORE_FEATURE_GUIDE.md`의 사용자·운영자 사용 구분을 따릅니다.
+
+### 반복 업무 자동 생성
+
+업무 생성/수정의 `recurrenceMode`는 기존 완료 후 생성 `AFTER_COMPLETION`과 날짜 기준 `CALENDAR`를 구분합니다. 날짜 기준은 시작일(없으면 마감일)의 한국 날짜에 생성하며 이전 미완료 회차도 보존합니다. `ClubTodoCalendarWorker`는 기본 60초마다 처리하고, `semo.todo.recurrence.initial-delay-ms`/`poll-ms`로 기동 지연과 간격을 조정합니다. 테스트 프로필에서는 자동 스케줄러를 실행하지 않고 서비스를 직접 검증합니다. 최근 회차의 반복 중단은 `PUT /api/semo/v1/clubs/{clubId}/admin/more/todos/{todoItemId}/recurrence/stop`입니다.
+
+기존 DB는 `src/main/resources/db/ddl/semo_todo_recurrence_mode_apply.sql`의 누락 컬럼·인덱스를 적용한 뒤 재시작합니다. 전체 DDL은 기존 DB에 실행하지 않습니다. 회차 생성·수정·중단과 UI 기준은 프론트 `SEMO_MORE_FEATURE_GUIDE.md`의 반복 업무 생성 방식 절을 따릅니다.

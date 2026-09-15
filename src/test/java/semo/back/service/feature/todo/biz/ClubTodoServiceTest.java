@@ -114,6 +114,156 @@ class ClubTodoServiceTest {
     @Autowired
     private FeatureCatalogRepository featureCatalogRepository;
 
+    @Autowired
+    private semo.back.service.feature.todo.biz.support.ClubTodoCalendarService calendarService;
+
+    private record CalendarFixture(Long clubId, Long todoId) {}
+    private CalendarFixture calendarTodo(String dueAt, String endDate) {
+        Long clubId = createEnabledClub("calendar-owner", "운영자", "반복 업무 모임");
+        Long assignee = addActiveMember(clubId, "calendar-member", "담당자");
+        var todo = clubTodoService.createTodo(clubId, "calendar-owner", new CreateClubTodoRequest(
+                "월간 확인", "회차별 처리", "OPERATIONS", "DIRECT_ASSIGN", assignee, dueAt,
+                null, "NORMAL", 1, null, null, null, null, "MONTHLY", 1, endDate, null, "CALENDAR"));
+        return new CalendarFixture(clubId, todo.todoItemId());
+    }
+
+    @Test
+    void calendar_unfinishedPrevious_generatesNewOpenOccurrence() {
+        var f = calendarTodo("2026-08-15T18:00:00", null);
+        calendarService.generate(f.clubId(), f.todoId(), LocalDateTime.parse("2026-09-15T00:00:00"));
+        var next = todoItemRepository.findByRecurrenceSourceTodoItemId(f.todoId()).orElseThrow();
+        assertThat(List.of(todoItemRepository.findById(f.todoId()).orElseThrow().getStatusCode(), next.getStatusCode(), next.getDueAt()))
+                .containsExactly("OPEN", "OPEN", LocalDateTime.parse("2026-09-15T18:00:00"));
+    }
+
+    @Test
+    void calendar_beforeScheduledDay_doesNotGenerateEarly() {
+        var f = calendarTodo("2026-08-15T18:00:00", null);
+        assertThat(calendarService.generate(f.clubId(), f.todoId(), LocalDateTime.parse("2026-09-14T23:59:59"))).isZero();
+    }
+
+    @Test
+    void calendar_earlyCompletion_keepsScheduledGeneration() {
+        var f = calendarTodo("2026-08-15T18:00:00", null);
+        clubTodoService.completeTodo(f.clubId(), f.todoId(), "calendar-member");
+        assertThat(todoItemRepository.findByRecurrenceSourceTodoItemId(f.todoId())).isEmpty();
+    }
+
+    @Test
+    void calendar_completedPrevious_stillGeneratesOnDate() {
+        var f = calendarTodo("2026-08-15T18:00:00", null);
+        clubTodoService.completeTodo(f.clubId(), f.todoId(), "calendar-member");
+        assertThat(calendarService.generate(f.clubId(), f.todoId(), LocalDateTime.parse("2026-09-15T00:00:00"))).isEqualTo(1);
+    }
+
+    @Test
+    void calendar_monthEnd_returnsToOriginalDayAfterFebruary() {
+        var f = calendarTodo("2026-01-31T18:00:00", null);
+        calendarService.generate(f.clubId(), f.todoId(), LocalDateTime.parse("2026-03-30T00:00:00"));
+        var feb = todoItemRepository.findByRecurrenceSourceTodoItemId(f.todoId()).orElseThrow();
+        calendarService.generate(f.clubId(), feb.getTodoItemId(), LocalDateTime.parse("2026-03-31T00:00:00"));
+        var march = todoItemRepository.findByRecurrenceSourceTodoItemId(feb.getTodoItemId()).orElseThrow();
+        assertThat(List.of(feb.getDueAt(), march.getDueAt())).containsExactly(LocalDateTime.parse("2026-02-28T18:00:00"), LocalDateTime.parse("2026-03-31T18:00:00"));
+    }
+
+    @Test
+    void calendar_afterDowntime_generatesMissedOccurrencesWithoutFinishingOldOnes() {
+        var f = calendarTodo("2026-01-15T18:00:00", null);
+        assertThat(calendarService.generate(f.clubId(), f.todoId(), LocalDateTime.parse("2026-04-15T00:00:00"))).isEqualTo(3);
+    }
+
+    @Test
+    void calendar_endDate_preventsFollowingOccurrence() {
+        var f = calendarTodo("2026-08-15T18:00:00", "2026-09-14");
+        assertThat(calendarService.generate(f.clubId(), f.todoId(), LocalDateTime.parse("2026-10-15T00:00:00"))).isZero();
+    }
+
+    @Test
+    void calendar_sameSourceRetried_isIdempotent() {
+        var f = calendarTodo("2026-08-15T18:00:00", null);
+        var now = LocalDateTime.parse("2026-09-15T00:00:00");
+        calendarService.generate(f.clubId(), f.todoId(), now);
+        assertThat(calendarService.generate(f.clubId(), f.todoId(), now)).isZero();
+    }
+
+    @Test
+    void calendar_twoWorkers_createOneOccurrence() throws Exception {
+        var f = calendarTodo("2026-08-15T18:00:00", null);
+        var now = LocalDateTime.parse("2026-09-15T00:00:00");
+        var gate = new java.util.concurrent.CountDownLatch(1);
+        try (var executor = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(() -> { gate.await(); return calendarService.generate(f.clubId(), f.todoId(), now); });
+            var second = executor.submit(() -> { gate.await(); return calendarService.generate(f.clubId(), f.todoId(), now); });
+            gate.countDown();
+            assertThat(first.get(20, java.util.concurrent.TimeUnit.SECONDS) + second.get(20, java.util.concurrent.TimeUnit.SECONDS)).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void calendar_stopCompletedSource_preservesCompletionAndPreventsGeneration() {
+        var f = calendarTodo("2026-08-15T18:00:00", null);
+        clubTodoService.completeTodo(f.clubId(), f.todoId(), "calendar-member");
+        clubTodoService.stopRecurrence(f.clubId(), f.todoId(), "calendar-owner");
+        assertThat(List.of(todoItemRepository.findById(f.todoId()).orElseThrow().getStatusCode(), calendarService.generate(f.clubId(), f.todoId(), LocalDateTime.parse("2026-09-15T00:00:00"))))
+                .containsExactly("COMPLETED", 0);
+    }
+
+    @Test
+    void calendar_memberCannotStopSchedule_requiresManagementPermission() {
+        var f = calendarTodo("2026-08-15T18:00:00", null);
+        assertThatThrownBy(() -> clubTodoService.stopRecurrence(f.clubId(), f.todoId(), "calendar-member")).hasMessageContaining("권한");
+    }
+
+    @Test
+    void calendar_canceledSource_doesNotGenerate() {
+        var f = calendarTodo("2026-08-15T18:00:00", null);
+        clubTodoService.updateTodoStatus(f.clubId(), f.todoId(), "calendar-owner", new UpdateTodoStatusRequest("CANCELED"));
+        assertThat(calendarService.generate(f.clubId(), f.todoId(), LocalDateTime.parse("2026-09-15T00:00:00"))).isZero();
+    }
+
+    @Test
+    void calendar_finishedOldOccurrence_doesNotCreateDuplicate() {
+        var f = calendarTodo("2026-08-15T18:00:00", null);
+        calendarService.generate(f.clubId(), f.todoId(), LocalDateTime.parse("2026-09-15T00:00:00"));
+        clubTodoService.completeTodo(f.clubId(), f.todoId(), "calendar-member");
+        assertThat(todoItemRepository.findByClubIdOrderByTodoItemIdDesc(f.clubId())).hasSize(2);
+    }
+
+    @Test
+    void calendar_disabledFeature_pausesGeneration() {
+        var f = calendarTodo("2026-08-15T18:00:00", null);
+        clubFeatureService.updateClubFeatures(f.clubId(), "calendar-owner", new UpdateClubFeaturesRequest(List.of("NOTICE")));
+        assertThat(calendarService.generate(f.clubId(), f.todoId(), LocalDateTime.parse("2026-09-15T00:00:00"))).isZero();
+    }
+
+    @Test
+    void calendar_cancelThenReopen_restoresSchedule() {
+        var f = calendarTodo("2026-08-15T18:00:00", null);
+        clubTodoService.updateTodoStatus(f.clubId(), f.todoId(), "calendar-owner", new UpdateTodoStatusRequest("CANCELED"));
+        clubTodoService.updateTodoStatus(f.clubId(), f.todoId(), "calendar-owner", new UpdateTodoStatusRequest("REOPEN"));
+        assertThat(calendarService.generate(f.clubId(), f.todoId(), LocalDateTime.parse("2026-09-15T00:00:00"))).isEqualTo(1);
+    }
+
+    @Test
+    void calendar_generatedNext_resetChecklistButKeepsPreviousCheck() {
+        var f = calendarTodo("2026-08-15T18:00:00", null);
+        var checklist = clubTodoCollaborationService.addChecklistItem(f.clubId(), f.todoId(), "calendar-owner", new CreateTodoChecklistItemRequest("기록 확인"));
+        clubTodoCollaborationService.updateChecklistItem(f.clubId(), f.todoId(), checklist.todoChecklistItemId(), "calendar-owner", new UpdateTodoChecklistItemRequest("기록 확인", true));
+        calendarService.generate(f.clubId(), f.todoId(), LocalDateTime.parse("2026-09-15T00:00:00"));
+        var next = todoItemRepository.findByRecurrenceSourceTodoItemId(f.todoId()).orElseThrow();
+        var previousCheck = todoChecklistItemRepository.findByTodoItemIdOrderBySortOrderAscTodoChecklistItemIdAsc(f.todoId()).getFirst();
+        var nextCheck = todoChecklistItemRepository.findByTodoItemIdOrderBySortOrderAscTodoChecklistItemIdAsc(next.getTodoItemId()).getFirst();
+        assertThat(List.of(previousCheck.isCompleted(), nextCheck.isCompleted())).containsExactly(true, false);
+    }
+
+    @Test
+    void calendar_oldClientEdit_preservesModeAndSchedule() {
+        var f = calendarTodo("2026-08-15T18:00:00", null);
+        var current = todoItemRepository.findById(f.todoId()).orElseThrow();
+        var response = clubTodoService.updateTodo(f.clubId(), f.todoId(), "calendar-owner", new UpdateClubTodoRequest("설명 수정", "수정", "OPERATIONS", "DIRECT_ASSIGN", current.getAssignedClubProfileId(), "2026-08-15T18:00:00", null, "NORMAL", 1, null, null, null, null, "MONTHLY", 1, null));
+        assertThat(List.of(response.recurrenceMode(), response.nextOccurrenceAt())).containsExactly("CALENDAR", "2026-09-15T00:00:00");
+    }
+
     @BeforeEach
     void setUp() {
         todoCommentRepository.deleteAll();

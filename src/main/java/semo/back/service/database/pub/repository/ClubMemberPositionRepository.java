@@ -15,6 +15,16 @@ public interface ClubMemberPositionRepository extends JpaRepository<ClubMemberPo
         """)
     boolean holdsPosition(Long clubId, Long positionId, Long profileId);
 
+    @org.springframework.data.jpa.repository.Query("""
+        select distinct cp.clubProfileId from ClubMemberPosition a
+        join ClubPosition p on p.clubPositionId = a.clubPositionId and p.active = true
+        join ClubMember m on m.clubMemberId = a.clubMemberId and m.clubId = p.clubId and m.membershipStatus = 'ACTIVE'
+        join ClubProfile cp on cp.clubMemberId = m.clubMemberId
+        where a.clubPositionId = :positionId and p.clubId = :clubId
+        """)
+    List<Long> findActiveProfileIds(Long clubId, Long positionId);
+
+
     List<ClubMemberPosition> findByClubMemberId(Long clubMemberId);
 
     List<ClubMemberPosition> findByClubMemberIdIn(List<Long> clubMemberIds);

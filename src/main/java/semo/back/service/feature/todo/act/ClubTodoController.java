@@ -183,6 +183,12 @@ public class ClubTodoController {
         );
     }
 
+    @PutMapping("/admin/more/todos/{todoItemId}/recurrence/stop")
+    public ResponseDataDTO<Boolean> stopRecurrence(@PathVariable Long clubId, @PathVariable Long todoItemId, UserContext userContext) {
+        clubTodoService.stopRecurrence(clubId, todoItemId, requireUserKey(userContext));
+        return ResponseDataDTO.of(true, "이후 반복 생성을 중단했습니다.");
+    }
+
     @DeleteMapping("/admin/more/todos/{todoItemId}")
     public ResponseDataDTO<Void> deleteTodo(
             @PathVariable Long clubId,

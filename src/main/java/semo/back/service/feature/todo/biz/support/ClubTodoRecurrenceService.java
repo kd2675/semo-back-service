@@ -33,6 +33,36 @@ public class ClubTodoRecurrenceService {
     private final TodoItemAssigneeRepository todoItemAssigneeRepository;
     private final TodoChecklistItemRepository todoChecklistItemRepository;
     private final ClubNotificationPublisher clubNotificationPublisher;
+    private final semo.back.service.database.pub.repository.ClubMemberPositionRepository positions;
+    private final semo.back.service.database.pub.repository.ClubProfileRepository profiles;
+
+    public String normalizeMode(String value) {
+        if (value == null || value.isBlank()) return "AFTER_COMPLETION";
+        if (!List.of("AFTER_COMPLETION", "CALENDAR").contains(value))
+            throw new SemoException.ValidationException("반복 생성 방식을 확인해주세요.");
+        return value;
+    }
+
+    public void configure(TodoItem next, TodoItem previous, LocalDateTime dueAt, LocalDateTime workStartAt) {
+        boolean changed = previous == null || hasConfigurationChanged(previous, next.getRecurrenceFrequency(), next.getRecurrenceInterval(), next.getRecurrenceEndDate())
+                || !normalizeMode(previous.getRecurrenceMode()).equals(normalizeMode(next.getRecurrenceMode()))
+                || !Objects.equals(previous.getDueAt(), dueAt) || !Objects.equals(previous.getWorkStartAt(), workStartAt)
+                || !Objects.equals(previous.getWorkEndAt(), next.getWorkEndAt());
+        boolean hasChild = previous != null && todoItemRepository.findByRecurrenceSourceTodoItemId(previous.getTodoItemId()).isPresent();
+        if (changed && hasChild) throw new SemoException.ValidationException("다음 회차가 이미 생성되었습니다. 가장 최근 회차에서 반복 설정을 변경해주세요.");
+        LocalDate anchor = recurrenceAnchorDate(dueAt, workStartAt);
+        next.anchorRecurrence(changed || previous.getRecurrenceAnchorDay() == null ? (anchor == null ? null : anchor.getDayOfMonth()) : previous.getRecurrenceAnchorDay());
+        next.scheduleNextOccurrence(!hasChild && "CALENDAR".equals(next.getRecurrenceMode()) && !RECURRENCE_NONE.equals(next.getRecurrenceFrequency())
+                ? nextCalendarDate(next) : null);
+    }
+
+    public LocalDateTime nextCalendarDate(TodoItem item) {
+        LocalDate anchor = recurrenceAnchorDate(item.getDueAt(), item.getWorkStartAt());
+        if (anchor == null || RECURRENCE_NONE.equals(normalizedRecurrenceFrequency(item))) return null;
+        LocalDate next = RECURRENCE_WEEKLY.equals(item.getRecurrenceFrequency()) ? anchor.plusWeeks(normalizedRecurrenceInterval(item)) : anchor.plusMonths(normalizedRecurrenceInterval(item));
+        if (RECURRENCE_MONTHLY.equals(item.getRecurrenceFrequency())) next = next.withDayOfMonth(Math.min(item.getRecurrenceAnchorDay() == null ? anchor.getDayOfMonth() : item.getRecurrenceAnchorDay(), next.lengthOfMonth()));
+        return item.getRecurrenceEndDate() != null && next.isAfter(item.getRecurrenceEndDate()) ? null : next.atStartOfDay();
+    }
 
     public void validateRecurrence(
             String recurrenceFrequency,
@@ -69,9 +99,19 @@ public class ClubTodoRecurrenceService {
     @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.MANDATORY)
     public TodoItem createNextTodo(TodoItem completed, Long actorClubProfileId) {
         String recurrenceFrequency = normalizedRecurrenceFrequency(completed);
-        if (!STATUS_COMPLETED.equals(completed.getStatusCode()) || RECURRENCE_NONE.equals(recurrenceFrequency)) {
+        if ("CALENDAR".equals(completed.getRecurrenceMode()) || !STATUS_COMPLETED.equals(completed.getStatusCode()) || RECURRENCE_NONE.equals(recurrenceFrequency)) {
             return null;
         }
+        return createOccurrence(completed, actorClubProfileId, false);
+    }
+
+    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.MANDATORY)
+    public TodoItem createCalendarOccurrence(TodoItem current) {
+        return createOccurrence(current, current.getCreatedByClubProfileId(), true);
+    }
+
+    private TodoItem createOccurrence(TodoItem completed, Long actorClubProfileId, boolean calendar) {
+        String recurrenceFrequency = normalizedRecurrenceFrequency(completed);
         TodoItem existing = todoItemRepository.findByRecurrenceSourceTodoItemId(completed.getTodoItemId())
                 .orElse(null);
         if (existing != null) {
@@ -97,11 +137,23 @@ public class ClubTodoRecurrenceService {
             return null;
         }
 
+        if (calendar) {
+            LocalDateTime occurrence = nextCalendarDate(completed);
+            if (occurrence == null) { completed.scheduleNextOccurrence(null); return null; }
+            long days = java.time.temporal.ChronoUnit.DAYS.between(recurrenceAnchorDate(completed.getDueAt(), completed.getWorkStartAt()), occurrence.toLocalDate());
+            nextDueAt = completed.getDueAt() == null ? null : completed.getDueAt().plusDays(days);
+            nextWorkStartAt = completed.getWorkStartAt() == null ? null : completed.getWorkStartAt().plusDays(days);
+            nextWorkEndAt = completed.getWorkEndAt() == null ? null : completed.getWorkEndAt().plusDays(days);
+        }
         List<TodoItemAssignee> currentAssignees = todoItemAssigneeRepository
                 .findByTodoItemIdOrderByTodoItemAssigneeIdAsc(completed.getTodoItemId());
-        List<Long> nextAssigneeIds = ASSIGNMENT_MODE_DIRECT_ASSIGN.equals(completed.getAssignmentMode())
+        List<Long> nextAssigneeIds = completed.getResponsiblePositionId() == null && ASSIGNMENT_MODE_DIRECT_ASSIGN.equals(completed.getAssignmentMode())
                 ? resolveAssigneeIds(completed, currentAssignees)
                 : List.of();
+        if (calendar && !nextAssigneeIds.isEmpty()) {
+            var active = profiles.findMemberDisplays(completed.getClubId(), nextAssigneeIds).stream().filter(row -> row.active()).map(row -> row.clubProfileId()).collect(java.util.stream.Collectors.toSet());
+            nextAssigneeIds = nextAssigneeIds.stream().filter(active::contains).toList();
+        }
         Long primaryAssigneeId = nextAssigneeIds.isEmpty() ? null : nextAssigneeIds.getFirst();
         TodoItem next = todoItemRepository.save(TodoItem.builder()
                 .clubId(completed.getClubId())
@@ -122,6 +174,8 @@ public class ClubTodoRecurrenceService {
                 .workEndAt(nextWorkEndAt)
                 .linkedScheduleEventId(null)
                 .linkedDecisionRecordId(completed.getLinkedDecisionRecordId())
+                .recurrenceMode(normalizeMode(completed.getRecurrenceMode()))
+                .recurrenceAnchorDay(completed.getRecurrenceAnchorDay())
                 .recurrenceFrequency(recurrenceFrequency)
                 .recurrenceInterval(recurrenceInterval)
                 .recurrenceEndDate(completed.getRecurrenceEndDate())
@@ -129,9 +183,13 @@ public class ClubTodoRecurrenceService {
                 .completedByClubProfileId(null)
                 .completedAt(null)
                 .build());
+        if (calendar) {
+            completed.scheduleNextOccurrence(null);
+            next.scheduleNextOccurrence(nextCalendarDate(next));
+        }
         replaceAssignees(next.getTodoItemId(), nextAssigneeIds, actorClubProfileId);
         cloneChecklist(completed.getTodoItemId(), next.getTodoItemId());
-        notifyAssignees(next, nextAssigneeIds);
+        notifyAssignees(next, next.getResponsiblePositionId() == null ? nextAssigneeIds : positions.findActiveProfileIds(next.getClubId(), next.getResponsiblePositionId()));
         return next;
     }
 

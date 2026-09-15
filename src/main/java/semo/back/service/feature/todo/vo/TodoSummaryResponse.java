@@ -50,6 +50,8 @@ public record TodoSummaryResponse(
         String myApplicationStatusLabel,
         int applicationCount,
         Long responsiblePositionId,
-        String responsiblePositionName
+        String responsiblePositionName,
+        String recurrenceMode,
+        String nextOccurrenceAt
 ) {
 }

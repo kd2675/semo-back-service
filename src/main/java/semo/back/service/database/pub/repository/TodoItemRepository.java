@@ -13,6 +13,14 @@ import java.util.List;
 import java.util.Optional;
 
 public interface TodoItemRepository extends JpaRepository<TodoItem, Long> {
+    @Query("""
+        select t from TodoItem t where t.recurrenceMode = 'CALENDAR' and t.recurrenceFrequency <> 'NONE'
+        and t.nextOccurrenceAt <= :now and t.statusCode <> 'CANCELED'
+        and exists (select f.clubFeatureId from ClubFeature f where f.clubId = t.clubId and f.featureKey = 'TODO' and f.enabled = true)
+        order by t.nextOccurrenceAt, t.todoItemId
+        """)
+    List<TodoItem> findCalendarDue(LocalDateTime now, Pageable pageable);
+
     @Query("select t from TodoItem t where t.clubId = :clubId and t.responsiblePositionId = :positionId order by case when t.statusCode in ('COMPLETED', 'CANCELED') then 1 else 0 end, case when t.dueAt is null then 1 else 0 end, t.dueAt, t.todoItemId desc")
     List<TodoItem> findPositionWork(Long clubId, Long positionId, Pageable pageable);
 

@@ -259,7 +259,7 @@ public class ClubTodoService {
     @RecordClubActivity(subject = "할 일")
     public TodoActionResponse claimTodo(Long clubId, Long todoItemId, String userKey) {
         applyTodo(clubId, todoItemId, userKey, null);
-        TodoItem current = requireTodoItem(clubId, todoItemId);
+        TodoItem current = requireTodoItemForUpdate(clubId, todoItemId);
         Map<Long, ClubProfile> profileById = clubTodoViewSupport.resolveClubProfiles(
                 List.of(List.of(current)),
                 List.of()
@@ -573,6 +573,7 @@ public class ClubTodoService {
         String recurrenceFrequency = clubTodoCommandSupport.normalizeRecurrenceFrequency(
                 request.recurrenceFrequency()
         );
+        String recurrenceMode = clubTodoRecurrenceService.normalizeMode(request.recurrenceMode());
         int recurrenceInterval = clubTodoCommandSupport.normalizeRecurrenceInterval(
                 recurrenceFrequency,
                 request.recurrenceInterval()
@@ -623,6 +624,7 @@ public class ClubTodoService {
                 .workEndAt(workEndAt)
                 .linkedScheduleEventId(request.linkedScheduleEventId())
                 .linkedDecisionRecordId(request.linkedDecisionRecordId())
+                .recurrenceMode(recurrenceMode)
                 .recurrenceFrequency(recurrenceFrequency)
                 .recurrenceInterval(recurrenceInterval)
                 .recurrenceEndDate(recurrenceEndDate)
@@ -630,6 +632,7 @@ public class ClubTodoService {
                 .completedByClubProfileId(null)
                 .completedAt(null)
                 .build());
+        clubTodoRecurrenceService.configure(saved, null, dueAt, workStartAt);
         List<TodoItemAssignee> assignees = replaceAssignees(
                 saved.getTodoItemId(),
                 assignedClubProfileIds,
@@ -664,7 +667,7 @@ public class ClubTodoService {
     public TodoSummaryResponse updateTodo(Long clubId, Long todoItemId, String userKey, UpdateClubTodoRequest request) {
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
         requireTodoFeature(clubId);
-        TodoItem current = requireTodoItem(clubId, todoItemId);
+        TodoItem current = requireTodoItemForUpdate(clubId, todoItemId);
         boolean canCreate = clubTodoPermissionService.canCreateTodo(access);
         boolean canAssign = clubTodoPermissionService.canAssignTodo(access);
         if (!canCreate && !canAssign) {
@@ -695,6 +698,7 @@ public class ClubTodoService {
         String recurrenceFrequency = clubTodoCommandSupport.normalizeRecurrenceFrequency(
                 request.recurrenceFrequency()
         );
+        String recurrenceMode = clubTodoRecurrenceService.normalizeMode(request.recurrenceMode() == null ? current.getRecurrenceMode() : request.recurrenceMode());
         int recurrenceInterval = clubTodoCommandSupport.normalizeRecurrenceInterval(
                 recurrenceFrequency,
                 request.recurrenceInterval()
@@ -730,7 +734,8 @@ public class ClubTodoService {
             throw new SemoException.ValidationException("모집 인원은 현재 선정 인원보다 적게 줄일 수 없습니다.");
         }
         Long primaryAssigneeId = assignedClubProfileIds.isEmpty() ? null : assignedClubProfileIds.getFirst();
-        boolean metadataChanged = !Objects.equals(current.getTitle(), title)
+        boolean metadataChanged = !Objects.equals(clubTodoRecurrenceService.normalizeMode(current.getRecurrenceMode()), recurrenceMode)
+                || !Objects.equals(current.getTitle(), title)
                 || !Objects.equals(current.getDescription(), description)
                 || !Objects.equals(current.getTodoType(), todoType)
                 || !Objects.equals(current.getDueAt(), dueAt)
@@ -765,7 +770,7 @@ public class ClubTodoService {
                 ? access.clubProfile().getClubProfileId()
                 : current.getAssignedByClubProfileId();
 
-        TodoItem updated = todoItemRepository.save(TodoItem.builder()
+        TodoItem draft = TodoItem.builder()
                 .todoItemId(current.getTodoItemId())
                 .clubId(current.getClubId())
                 .responsiblePositionId(current.getResponsiblePositionId())
@@ -785,13 +790,16 @@ public class ClubTodoService {
                 .workEndAt(workEndAt)
                 .linkedScheduleEventId(request.linkedScheduleEventId())
                 .linkedDecisionRecordId(request.linkedDecisionRecordId())
+                .recurrenceMode(recurrenceMode)
                 .recurrenceFrequency(recurrenceFrequency)
                 .recurrenceInterval(recurrenceInterval)
                 .recurrenceEndDate(recurrenceEndDate)
                 .recurrenceSourceTodoItemId(current.getRecurrenceSourceTodoItemId())
                 .completedByClubProfileId(null)
                 .completedAt(null)
-                .build());
+                .build();
+        clubTodoRecurrenceService.configure(draft, current, dueAt, workStartAt);
+        TodoItem updated = todoItemRepository.save(draft);
         List<TodoItemAssignee> updatedAssignees = assignmentChanged
                 ? replaceAssignees(
                         updated.getTodoItemId(),
@@ -853,7 +861,7 @@ public class ClubTodoService {
         String nextStatus = clubTodoCommandSupport.normalizeStatusCode(request.statusCode());
         clubTodoCommandSupport.validateStatusTransition(current, nextStatus);
 
-        if (STATUS_REOPEN.equals(nextStatus)
+        if (STATUS_REOPEN.equals(nextStatus) && !"CALENDAR".equals(current.getRecurrenceMode())
                 && todoItemRepository.findByRecurrenceSourceTodoItemId(current.getTodoItemId()).isPresent()) {
             throw new SemoException.ValidationException("이미 다음 반복 업무가 생성되어 이전 회차를 다시 열 수 없습니다.");
         }
@@ -861,6 +869,9 @@ public class ClubTodoService {
         TodoItem updated;
         if (STATUS_REOPEN.equals(nextStatus)) {
             updated = saveAsOpen(current);
+            if ("CALENDAR".equals(updated.getRecurrenceMode()) && todoItemRepository.findByRecurrenceSourceTodoItemId(updated.getTodoItemId()).isEmpty()) {
+                updated.scheduleNextOccurrence(clubTodoRecurrenceService.nextCalendarDate(updated));
+            }
             if (ASSIGNMENT_MODE_OPEN_SUPPORT.equals(current.getAssignmentMode())) {
                 clubTodoApplicationService.rejectSelected(
                         current.getTodoItemId(),
@@ -914,7 +925,7 @@ public class ClubTodoService {
             throw new SemoException.ForbiddenException("할 일을 삭제할 권한이 없습니다.");
         }
 
-        TodoItem current = requireTodoItem(clubId, todoItemId);
+        TodoItem current = requireTodoItemForUpdate(clubId, todoItemId);
         saveWithStatus(current, STATUS_CANCELED, access.clubProfile().getClubProfileId());
         clubTodoApplicationService.rejectActive(
                 current.getTodoItemId(),
@@ -942,6 +953,18 @@ public class ClubTodoService {
     private TodoItem requireTodoItem(Long clubId, Long todoItemId) {
         return todoItemRepository.findByTodoItemIdAndClubId(todoItemId, clubId)
                 .orElseThrow(() -> new SemoException.ResourceNotFoundException("TodoItem", "todoItemId", todoItemId));
+    }
+
+    @Transactional(transactionManager = "pubTransactionManager")
+    @RecordClubActivity(subject = "할 일관리")
+    public void stopRecurrence(Long clubId, Long todoItemId, String userKey) {
+        var access = clubAccessResolver.requireActiveMember(clubId, userKey);
+        requireTodoFeature(clubId);
+        if (!clubTodoPermissionService.canCreateTodo(access)) throw new SemoException.ForbiddenException("반복 설정을 변경할 권한이 없습니다.");
+        var todo = requireTodoItemForUpdate(clubId, todoItemId);
+        if (todoItemRepository.findByRecurrenceSourceTodoItemId(todoItemId).isPresent()) throw new SemoException.ValidationException("다음 회차가 이미 생성되었습니다. 가장 최근 회차에서 반복을 중단해주세요.");
+        todo.stopRecurrence();
+        ClubActivityContextHolder.setDetails("업무 '" + todo.getTitle() + "'의 이후 반복 생성을 중단했습니다.", "반복 생성 중단에 실패했습니다.");
     }
 
     private TodoItem requireTodoItemForUpdate(Long clubId, Long todoItemId) {
@@ -1242,6 +1265,9 @@ public class ClubTodoService {
                 .workEndAt(current.getWorkEndAt())
                 .linkedScheduleEventId(current.getLinkedScheduleEventId())
                 .linkedDecisionRecordId(current.getLinkedDecisionRecordId())
+                .recurrenceMode(current.getRecurrenceMode())
+                .recurrenceAnchorDay(current.getRecurrenceAnchorDay())
+                .nextOccurrenceAt(STATUS_CANCELED.equals(nextStatus) ? null : current.getNextOccurrenceAt())
                 .recurrenceFrequency(current.getRecurrenceFrequency())
                 .recurrenceInterval(current.getRecurrenceInterval())
                 .recurrenceEndDate(current.getRecurrenceEndDate())
@@ -1276,6 +1302,9 @@ public class ClubTodoService {
                 .workEndAt(current.getWorkEndAt())
                 .linkedScheduleEventId(current.getLinkedScheduleEventId())
                 .linkedDecisionRecordId(current.getLinkedDecisionRecordId())
+                .recurrenceMode(current.getRecurrenceMode())
+                .recurrenceAnchorDay(current.getRecurrenceAnchorDay())
+                .nextOccurrenceAt(current.getNextOccurrenceAt())
                 .recurrenceFrequency(current.getRecurrenceFrequency())
                 .recurrenceInterval(current.getRecurrenceInterval())
                 .recurrenceEndDate(current.getRecurrenceEndDate())

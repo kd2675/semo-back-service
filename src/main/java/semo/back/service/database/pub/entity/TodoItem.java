@@ -17,7 +17,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "todo_item")
+@Table(name = "todo_item", uniqueConstraints = @jakarta.persistence.UniqueConstraint(name = "uk_todo_item_recurrence_source", columnNames = "recurrence_source_todo_item_id"))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor
@@ -99,6 +99,20 @@ public class TodoItem extends CommonDateEntity {
     @Builder.Default
     @Column(name = "recurrence_interval", nullable = false)
     private Integer recurrenceInterval = 1;
+
+    @Builder.Default
+    @Column(name = "recurrence_mode", nullable = false, length = 24)
+    private String recurrenceMode = "AFTER_COMPLETION";
+
+    @Column(name = "recurrence_anchor_day")
+    private Integer recurrenceAnchorDay;
+
+    @Column(name = "next_occurrence_at")
+    private LocalDateTime nextOccurrenceAt;
+
+    public void anchorRecurrence(Integer day) { recurrenceAnchorDay = day; }
+    public void scheduleNextOccurrence(LocalDateTime value) { nextOccurrenceAt = value; }
+    public void stopRecurrence() { recurrenceFrequency = "NONE"; nextOccurrenceAt = null; }
 
     @Column(name = "recurrence_end_date")
     private LocalDate recurrenceEndDate;

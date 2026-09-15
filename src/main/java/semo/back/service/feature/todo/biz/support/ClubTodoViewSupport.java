@@ -246,7 +246,9 @@ public class ClubTodoViewSupport {
                 toApplicationStatusLabel(myApplicationStatus),
                 applicationCountByTodoItemId.getOrDefault(item.getTodoItemId(), 0),
                 item.getResponsiblePositionId(),
-                item.getResponsiblePositionName()
+                item.getResponsiblePositionName(),
+                item.getRecurrenceMode() == null ? "AFTER_COMPLETION" : item.getRecurrenceMode(),
+                formatDateTime(item.getNextOccurrenceAt())
         );
     }
 

@@ -461,6 +461,9 @@ CREATE TABLE IF NOT EXISTS todo_item (
     recurrence_interval INT NOT NULL DEFAULT 1,
     recurrence_end_date DATE NULL,
     recurrence_source_todo_item_id BIGINT NULL,
+    recurrence_mode VARCHAR(24) NOT NULL DEFAULT 'AFTER_COMPLETION',
+    recurrence_anchor_day INT NULL,
+    next_occurrence_at DATETIME NULL,
     completed_by_club_profile_id BIGINT NULL,
     completed_at DATETIME NULL,
     create_date DATETIME NOT NULL,
@@ -485,6 +488,9 @@ CREATE INDEX idx_todo_item_priority
 
 CREATE INDEX idx_todo_item_recurrence
     ON todo_item (club_id, recurrence_frequency, recurrence_end_date, todo_item_id);
+
+CREATE INDEX idx_todo_calendar_due
+    ON todo_item (recurrence_mode, next_occurrence_at, todo_item_id);
 
 CREATE TABLE IF NOT EXISTS todo_item_assignee (
     todo_item_assignee_id BIGINT AUTO_INCREMENT PRIMARY KEY,
