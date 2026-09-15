@@ -48,6 +48,9 @@ public class ClubScheduleCommandSupport {
         }
 
         boolean participationEnabled = Boolean.TRUE.equals(request.participationEnabled());
+        if (participationEnabled && request.attendeeLimit() != null && request.attendeeLimit() < 1) {
+            throw new SemoException.ValidationException("정원은 1명 이상이거나 제한 없음이어야 합니다.");
+        }
         boolean feeRequired = Boolean.TRUE.equals(request.feeRequired());
         boolean feeAmountUndecided = feeRequired && Boolean.TRUE.equals(request.feeAmountUndecided());
         Integer feeAmount = feeRequired && !feeAmountUndecided ? request.feeAmount() : null;

@@ -886,6 +886,8 @@ CREATE TABLE IF NOT EXISTS club_event_participant (
     event_id BIGINT NOT NULL,
     club_profile_id BIGINT NOT NULL,
     participation_status VARCHAR(20) NOT NULL DEFAULT 'GOING',
+    waitlist_order BIGINT NULL,
+    waitlisted_at DATETIME(6) NULL,
     attendance_status VARCHAR(20) NULL,
     checked_in_at DATETIME NULL,
     verified_by_club_profile_id BIGINT NULL,
@@ -903,6 +905,9 @@ CREATE INDEX idx_club_event_participant_profile
 
 CREATE INDEX idx_club_event_participant_attendance
     ON club_event_participant (event_id, attendance_status);
+
+CREATE INDEX idx_club_event_participant_waitlist
+    ON club_event_participant (event_id, participation_status, waitlist_order);
 
 CREATE TABLE IF NOT EXISTS club_schedule_vote (
     creator_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',

@@ -199,7 +199,10 @@ public class ClubScheduleResponseAssembler {
                 attendance.excusedCount(),
                 attendance.unmarkedCount(),
                 actionPermission.canEdit(),
-                actionPermission.canDelete()
+                actionPermission.canDelete(),
+                semo.back.service.feature.schedule.biz.support.ScheduleWaitlistState.of(participants, access.clubProfile().getClubProfileId()).waitingCount(),
+                semo.back.service.feature.schedule.biz.support.ScheduleWaitlistState.of(participants, access.clubProfile().getClubProfileId()).myWaitlistPosition(),
+                semo.back.service.feature.schedule.biz.support.ScheduleWaitlistState.open(event)
         );
     }
 
@@ -327,7 +330,10 @@ public class ClubScheduleResponseAssembler {
                 participation.goingCount(),
                 participation.notGoingCount(),
                 actionPermission.canEdit(),
-                actionPermission.canDelete()
+                actionPermission.canDelete(),
+                semo.back.service.feature.schedule.biz.support.ScheduleWaitlistState.of(participants, access.clubProfile().getClubProfileId()).waitingCount(),
+                semo.back.service.feature.schedule.biz.support.ScheduleWaitlistState.of(participants, access.clubProfile().getClubProfileId()).myWaitlistPosition(),
+                semo.back.service.feature.schedule.biz.support.ScheduleWaitlistState.open(event)
         );
     }
 

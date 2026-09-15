@@ -95,7 +95,8 @@ public class ProfilePushService {
                     && notification.getCreateDate().isAfter(LocalDateTime.now(ZoneId.of("Asia/Seoul")).minusDays(1))) {
                 try {
                     validateEndpoint(subscription.getEndpoint());
-                    int status = transport.send(subscription);
+                    int status = "SCHEDULE_WAITLIST_PROMOTED".equals(notification.getNotificationType())
+                            ? transport.send(subscription, notification) : transport.send(subscription);
                     if (status == 404 || status == 410) { remove(subscription); return; }
                     if (status < 200 || status >= 300) { log.warn("Push delivery rejected: subscriptionId={}, status={}", id, status); subscription.retryAt(now.plusMinutes(15)); return; }
                 } catch (InterruptedException error) { Thread.currentThread().interrupt(); subscription.retryAt(now.plusMinutes(15)); return; }

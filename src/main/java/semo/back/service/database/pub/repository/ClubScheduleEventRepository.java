@@ -11,6 +11,15 @@ import java.util.Optional;
 import org.springframework.data.domain.Pageable;
 
 public interface ClubScheduleEventRepository extends JpaRepository<ClubScheduleEvent, Long> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select e from ClubScheduleEvent e where e.eventId = :eventId and e.clubId = :clubId")
+    Optional<ClubScheduleEvent> findForUpdate(Long eventId, Long clubId);
+
+    @Query("select e from ClubScheduleEvent e where e.eventId > :afterId and exists (select p.clubEventParticipantId from ClubEventParticipant p where p.eventId = e.eventId and p.participationStatus = 'WAITLISTED') order by e.eventId")
+    List<ClubScheduleEvent> findWaitingEvents(Long afterId, Pageable pageable);
+
+    @Query("select e from ClubScheduleEvent e join ClubEventParticipant p on p.eventId = e.eventId where e.clubId = :clubId and e.eventStatus <> 'CANCELLED' and e.participationEnabled = true and p.clubProfileId = :profileId and p.participationStatus = 'WAITLISTED' and e.startAt < :endAt and coalesce(e.endAt, e.startAt) >= :startAt order by e.startAt, e.eventId")
+    List<ClubScheduleEvent> findMyWaitingEvents(Long clubId, Long profileId, LocalDateTime startAt, LocalDateTime endAt);
     boolean existsByClubIdAndEventStatusNot(Long clubId, String eventStatus);
     Optional<ClubScheduleEvent> findByEventIdAndClubId(Long eventId, Long clubId);
 

@@ -57,6 +57,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ClubScheduleService {
+    private final ClubScheduleWaitlistService waitlist;
     private final semo.back.service.feature.publiccontent.biz.ClubPublicContentService publicContent;
     private static final String FEATURE_POLL = "POLL";
     private static final String FEATURE_SCHEDULE_MANAGE = "SCHEDULE_MANAGE";
@@ -107,6 +108,12 @@ public class ClubScheduleService {
                 .toList();
 
         var moreCalendarIds = new java.util.concurrent.atomic.AtomicLong();
+        if (enabledFeatureKeys.contains(FEATURE_SCHEDULE_MANAGE)) {
+            var existingEventIds = items.stream().map(ClubCalendarFeedItemResponse::event).filter(Objects::nonNull).map(ScheduleEventSummaryResponse::eventId).collect(java.util.stream.Collectors.toSet());
+            var waitingEvents = clubScheduleEventRepository.findMyWaitingEvents(clubId, access.clubProfile().getClubProfileId(), monthStartAt, monthEndExclusive).stream().filter(event -> !existingEventIds.contains(event.getEventId())).toList();
+            items = java.util.stream.Stream.concat(items.stream(), getEventSummariesForHome(access, waitingEvents).stream()
+                    .map(event -> new ClubCalendarFeedItemResponse(-moreCalendarIds.incrementAndGet(), "SCHEDULE_EVENT", null, event, null, null))).toList();
+        }
         items = java.util.stream.Stream.concat(items.stream(), publicContent.calendar(clubId, userKey, monthStartDate, monthEndDate).stream()
                 .map(content -> new ClubCalendarFeedItemResponse(-moreCalendarIds.incrementAndGet(), "MORE", null, null, null, null, content))).toList();
 
@@ -226,9 +233,10 @@ public class ClubScheduleService {
     ) {
         requireScheduleFeature(clubId);
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
-        ClubScheduleEvent current = getEvent(clubId, eventId);
+        ClubScheduleEvent current = waitlist.lock(clubId, eventId);
         requireEventEditPermission(access, current.getAuthorClubProfileId());
         ClubScheduleCommandSupport.EventDraft draft = clubScheduleCommandSupport.toEventDraft(request);
+        waitlist.validateCapacityChange(current, draft.attendeeLimit());
         ClubActivityContextHolder.setDetails(
                 "일정 '" + current.getTitle() + "'을 수정했습니다.",
                 "일정 '" + current.getTitle() + "' 수정에 실패했습니다."
@@ -262,6 +270,7 @@ public class ClubScheduleService {
                 .visibilityStatus(current.getVisibilityStatus())
                 .eventStatus(EVENT_STATUS)
                 .build());
+        waitlist.reconcileLocked(updated);
         syncEventShares(updated);
 
         return clubScheduleResponseAssembler.toEventUpsert(updated);
@@ -273,12 +282,13 @@ public class ClubScheduleService {
     public void deleteScheduleEvent(Long clubId, Long eventId, String userKey) {
         requireScheduleFeature(clubId);
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
-        ClubScheduleEvent current = getEvent(clubId, eventId);
+        ClubScheduleEvent current = waitlist.lock(clubId, eventId);
         requireEventDeletePermission(access, current.getAuthorClubProfileId());
         ClubActivityContextHolder.setDetails(
                 "일정 '" + current.getTitle() + "'을 삭제했습니다.",
                 "일정 '" + current.getTitle() + "' 삭제에 실패했습니다."
         );
+        waitlist.closeForDeletion(current);
         clubEventParticipantRepository.deleteByEventId(current.getEventId());
         clubContentShareService.removeAllShares(clubId, ClubContentShareService.CONTENT_SCHEDULE_EVENT, eventId);
         clubScheduleEventRepository.delete(current);
@@ -313,34 +323,11 @@ public class ClubScheduleService {
     ) {
         requireScheduleFeature(clubId);
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
-        ClubScheduleEvent event = getEvent(clubId, eventId);
-        if (!event.isParticipationEnabled()) {
-            throw new SemoException.ValidationException("이 일정은 참석 응답을 받지 않습니다.");
-        }
-        String participationStatus = clubScheduleCommandSupport.normalizeParticipationStatus(request);
-        ClubActivityContextHolder.setDetails(
-                "일정 '" + event.getTitle() + "'에 " + clubScheduleCommandSupport.toParticipationActivityLabel(participationStatus) + ".",
-                "일정 참석 상태 변경에 실패했습니다."
-        );
-
-        ClubEventParticipant current = clubEventParticipantRepository
-                .findForUpdateByEventIdAndClubProfileId(eventId, access.clubProfile().getClubProfileId())
-                .orElse(null);
-        boolean preserveAttendance = PARTICIPATION_GOING.equals(participationStatus);
-
-        clubEventParticipantRepository.save(ClubEventParticipant.builder()
-                .clubEventParticipantId(current == null ? null : current.getClubEventParticipantId())
-                .eventId(eventId)
-                .clubProfileId(access.clubProfile().getClubProfileId())
-                .participationStatus(participationStatus)
-                .checkedInAt(preserveAttendance && current != null ? current.getCheckedInAt() : null)
-                .attendanceStatus(preserveAttendance && current != null ? current.getAttendanceStatus() : null)
-                .verifiedByClubProfileId(preserveAttendance && current != null
-                        ? current.getVerifiedByClubProfileId()
-                        : null)
-                .attendanceNote(preserveAttendance && current != null ? current.getAttendanceNote() : null)
-                .build());
-
+        ClubScheduleEvent event = waitlist.lock(clubId, eventId);
+        String requested = clubScheduleCommandSupport.normalizeParticipationStatus(request);
+        String result = waitlist.respond(event, access.clubProfile().getClubProfileId(), requested);
+        ClubActivityContextHolder.setDetails("일정 '" + event.getTitle() + "'에 "
+                + ("WAITLISTED".equals(result) ? "대기 신청했습니다." : clubScheduleCommandSupport.toParticipationActivityLabel(result)), "일정 참석 상태 변경에 실패했습니다.");
         return clubScheduleResponseAssembler.toEventDetail(access, event);
     }
 

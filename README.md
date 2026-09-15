@@ -627,3 +627,5 @@
 업무 생성/수정의 `recurrenceMode`는 기존 완료 후 생성 `AFTER_COMPLETION`과 날짜 기준 `CALENDAR`를 구분합니다. 날짜 기준은 시작일(없으면 마감일)의 한국 날짜에 생성하며 이전 미완료 회차도 보존합니다. `ClubTodoCalendarWorker`는 기본 60초마다 처리하고, `semo.todo.recurrence.initial-delay-ms`/`poll-ms`로 기동 지연과 간격을 조정합니다. 테스트 프로필에서는 자동 스케줄러를 실행하지 않고 서비스를 직접 검증합니다. 최근 회차의 반복 중단은 `PUT /api/semo/v1/clubs/{clubId}/admin/more/todos/{todoItemId}/recurrence/stop`입니다.
 
 기존 DB는 `src/main/resources/db/ddl/semo_todo_recurrence_mode_apply.sql`의 누락 컬럼·인덱스를 적용한 뒤 재시작합니다. 전체 DDL은 기존 DB에 실행하지 않습니다. 회차 생성·수정·중단과 UI 기준은 프론트 `SEMO_MORE_FEATURE_GUIDE.md`의 반복 업무 생성 방식 절을 따릅니다.
+
+일정 정원·선착순 대기: 참석 요청은 일정 행 잠금 안에서 `GOING` 또는 `WAITLISTED`로 결정하며 취소·정원 확대 시 기존 대기자부터 자동 확정합니다. 상세·목록 응답의 `waitingCount`, `myWaitlistPosition`, `participationOpen`이 화면 기준입니다. 기존 DB에는 `src/main/resources/db/ddl/semo_schedule_waitlist_apply.sql` 적용 후 재시작이 필요합니다. 승급 앱 알림은 같은 트랜잭션에 저장하고 기존 Web Push 전달 경로를 사용합니다. VAPID·기기 등록·수신 설정·조용한 시간을 따릅니다. 제품 기준과 예외는 프론트 `SEMO_MORE_FEATURE_GUIDE.md`의 일정 정원·선착순 대기 계약을 확인합니다.

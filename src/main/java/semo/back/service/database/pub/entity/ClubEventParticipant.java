@@ -16,7 +16,7 @@ import lombok.NoArgsConstructor;
 import semo.back.service.common.jpa.CommonDateEntity;
 
 @Entity
-@Table(name = "club_event_participant")
+@Table(name = "club_event_participant", uniqueConstraints = @jakarta.persistence.UniqueConstraint(name = "uk_club_event_participant_event_profile", columnNames = {"event_id", "club_profile_id"}))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor
@@ -35,6 +35,20 @@ public class ClubEventParticipant extends CommonDateEntity {
 
     @Column(name = "participation_status", nullable = false, length = 20)
     private String participationStatus;
+
+    @Column(name = "waitlist_order")
+    private Long waitlistOrder;
+
+    @Column(name = "waitlisted_at")
+    private LocalDateTime waitlistedAt;
+
+    public void respond(String status, Long order, LocalDateTime queuedAt) {
+        participationStatus = status;
+        if (order != null) { waitlistOrder = order; waitlistedAt = queuedAt; }
+        if (!"GOING".equals(status)) {
+            checkedInAt = null; attendanceStatus = null; verifiedByClubProfileId = null; attendanceNote = null;
+        }
+    }
 
     @Column(name = "checked_in_at")
     private LocalDateTime checkedInAt;

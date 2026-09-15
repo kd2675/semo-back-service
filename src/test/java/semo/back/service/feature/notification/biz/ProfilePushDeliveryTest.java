@@ -77,4 +77,16 @@ class ProfilePushDeliveryTest {
         service.deliver(1L);
         verify(receipts).save(any());
     }
+    @Test void delivery_waitlistPromotion_sendsEventPayloadAndRecordsReceipt() throws Exception {
+        ClubNotification notification = mock(ClubNotification.class);
+        when(notification.getClubId()).thenReturn(3L);
+        when(notification.getNotificationType()).thenReturn("SCHEDULE_WAITLIST_PROMOTED");
+        when(notification.getCreateDate()).thenReturn(LocalDateTime.now(ZoneId.of("Asia/Seoul")));
+        when(notifications.pendingPush(eq(2L), eq(0L), eq(1L), any())).thenReturn(List.of(notification));
+        when(preferences.allows(2L, 3L)).thenReturn(true);
+        when(transport.send(subscription, notification)).thenReturn(201);
+        service.deliver(1L);
+        verify(receipts).save(any());
+    }
+
 }

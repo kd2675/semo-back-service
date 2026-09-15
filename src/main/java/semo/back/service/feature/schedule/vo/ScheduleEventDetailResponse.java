@@ -39,6 +39,9 @@ public record ScheduleEventDetailResponse(
         int excusedCount,
         int unmarkedCount,
         boolean canEdit,
-        boolean canDelete
+        boolean canDelete,
+        int waitingCount,
+        Integer myWaitlistPosition,
+        boolean participationOpen
 ) {
 }

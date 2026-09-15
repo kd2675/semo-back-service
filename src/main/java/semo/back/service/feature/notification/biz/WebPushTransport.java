@@ -33,9 +33,21 @@ public class WebPushTransport {
     public boolean configured() { return service != null; }
     public String publicKey() { return configured() ? publicKey : ""; }
     public int send(ProfilePushSubscription subscription) throws Exception {
+        return sendPayload(subscription, "{\"title\":\"세모동\",\"body\":\"새 소식이 도착했어요. 알림함에서 확인해주세요.\",\"url\":\"/notifications\"}");
+    }
+    public int send(ProfilePushSubscription subscription, semo.back.service.database.pub.entity.ClubNotification source) throws Exception {
+        return sendPayload(subscription, promotionPayload(source));
+    }
+    static String promotionPayload(semo.back.service.database.pub.entity.ClubNotification source) {
+        if (source.getClubId() == null || source.getClubId() < 1 || source.getResourceId() == null || source.getResourceId() < 1)
+            return "{\"url\":\"/notifications\"}";
+        return "{\"type\":\"SCHEDULE_WAITLIST_PROMOTED\",\"notificationId\":" + source.getClubNotificationId()
+                + ",\"url\":\"/clubs/" + source.getClubId() + "/schedule/" + source.getResourceId() + "\"}";
+    }
+    private int sendPayload(ProfilePushSubscription subscription, String payload) throws Exception {
         // Never expose private club titles on a lock screen or a signed-out shared device.
         var notification = new Notification(subscription.getEndpoint(), subscription.getP256dh(), subscription.getAuthKey(),
-                "{\"title\":\"세모동\",\"body\":\"새 소식이 도착했어요. 알림함에서 확인해주세요.\",\"url\":\"/notifications\"}");
+                payload);
         var prepared = service.prepare(notification);
         var request = HttpRequest.newBuilder(URI.create(subscription.getEndpoint())).timeout(Duration.ofSeconds(8));
         prepared.getHeaders().forEach(request::header);

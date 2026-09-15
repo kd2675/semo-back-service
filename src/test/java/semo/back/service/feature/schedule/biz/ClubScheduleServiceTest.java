@@ -428,6 +428,10 @@ class ClubScheduleServiceTest {
         assertThat(summary.nextEvent().eventId()).isEqualTo(createdEvent.eventId());
         assertThat(summary.nextEvent().attendanceStatus()).isEqualTo("PRESENT");
 
+        assertThatThrownBy(() -> clubScheduleService.updateScheduleEventParticipation(clubId, createdEvent.eventId(),
+                "schedule-attendance-owner-001", new UpdateScheduleEventParticipationRequest("NOT_GOING"))).hasMessageContaining("출석 확인");
+        clubScheduleAttendanceService.updateEventAttendance(clubId, createdEvent.eventId(), ownerClubProfileId,
+                "schedule-attendance-owner-001", new UpdateScheduleEventAttendanceRequest("UNMARKED", null));
         var notGoing = clubScheduleService.updateScheduleEventParticipation(
                 clubId,
                 createdEvent.eventId(),

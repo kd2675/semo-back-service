@@ -217,7 +217,10 @@ public class ClubScheduleSummaryAssembler {
                 participation.goingCount(),
                 participation.notGoingCount(),
                 actionPermission.canEdit(),
-                actionPermission.canDelete()
+                actionPermission.canDelete(),
+                semo.back.service.feature.schedule.biz.support.ScheduleWaitlistState.of(participants, access.clubProfile().getClubProfileId()).waitingCount(),
+                semo.back.service.feature.schedule.biz.support.ScheduleWaitlistState.of(participants, access.clubProfile().getClubProfileId()).myWaitlistPosition(),
+                semo.back.service.feature.schedule.biz.support.ScheduleWaitlistState.open(event)
         );
     }
 

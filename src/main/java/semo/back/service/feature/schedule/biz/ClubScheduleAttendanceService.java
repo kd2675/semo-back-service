@@ -47,6 +47,7 @@ import semo.back.service.feature.schedule.vo.UpdateScheduleEventAttendanceReques
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ClubScheduleAttendanceService {
+    private final ClubScheduleWaitlistService waitlist;
     private static final String FEATURE_ATTENDANCE = "ATTENDANCE";
     private static final String FEATURE_SCHEDULE = "SCHEDULE_MANAGE";
     private static final String PARTICIPATION_GOING = "GOING";
@@ -131,7 +132,10 @@ public class ClubScheduleAttendanceService {
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
         requireAttendanceFeatures(clubId);
         requireAttendanceManagementPermission(access);
-        ClubScheduleEvent event = getEvent(clubId, eventId);
+        ClubScheduleEvent event = waitlist.lock(clubId, eventId);
+        if (!event.isParticipationEnabled()) {
+            throw new SemoException.ResourceNotFoundException("ClubScheduleEvent", "eventId", eventId);
+        }
         String attendanceStatus = normalizeAttendanceStatus(request);
         String note = normalizeNote(request == null ? null : request.note());
         ClubAccessResolver.ClubMemberSnapshot target = clubAccessResolver.getActiveMemberSnapshots(clubId).stream()
@@ -166,6 +170,7 @@ public class ClubScheduleAttendanceService {
             throw new SemoException.ValidationException("참석 예정인 멤버만 결석 또는 사유 인정으로 처리할 수 있습니다.");
         }
 
+        if (arrived) waitlist.requireAvailableForAttendance(event, current);
         LocalDateTime checkedInAt = resolveCheckedInAt(arrived, current);
         ClubActivityContextHolder.setDetails(
                 "일정 '" + event.getTitle() + "'의 " + target.clubProfile().getDisplayName()
@@ -220,6 +225,8 @@ public class ClubScheduleAttendanceService {
                 .eventId(eventId)
                 .clubProfileId(clubProfileId)
                 .participationStatus(participationStatus)
+                .waitlistOrder(current == null ? null : current.getWaitlistOrder())
+                .waitlistedAt(current == null ? null : current.getWaitlistedAt())
                 .checkedInAt(checkedInAt)
                 .attendanceStatus(attendanceStatus)
                 .verifiedByClubProfileId(verifiedByClubProfileId)
