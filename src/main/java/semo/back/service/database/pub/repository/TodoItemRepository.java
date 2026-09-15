@@ -212,6 +212,7 @@ public interface TodoItemRepository extends JpaRepository<TodoItem, Long> {
                         and t.dueAt < :now
                         and t.statusCode not in :terminalStatuses
                     )
+                    or (:statusFilter = 'UNFINISHED' and t.statusCode not in :terminalStatuses)
                     or t.statusCode = :statusFilter
                   )
               and (
@@ -220,7 +221,8 @@ public interface TodoItemRepository extends JpaRepository<TodoItem, Long> {
                     or (
                         :assignmentFilter = 'ASSIGNED'
                         and (
-                            t.assignedClubProfileId is not null
+                            t.responsiblePositionId is not null
+                            or t.assignedClubProfileId is not null
                             or exists (
                                 select assignee.todoItemAssigneeId
                                 from TodoItemAssignee assignee
@@ -230,6 +232,7 @@ public interface TodoItemRepository extends JpaRepository<TodoItem, Long> {
                     )
                     or (
                         :assignmentFilter = 'UNASSIGNED'
+                        and t.responsiblePositionId is null
                         and t.assignedClubProfileId is null
                         and not exists (
                             select assignee.todoItemAssigneeId
@@ -250,6 +253,21 @@ public interface TodoItemRepository extends JpaRepository<TodoItem, Long> {
                           and application.applicationStatus = :applicationFilter
                     )
                   )
+              and (lower(t.title) like :searchPattern escape '!' or lower(t.description) like :searchPattern escape '!')
+              and (:assignmentModeFilter = 'ALL' or t.assignmentMode = :assignmentModeFilter)
+              and (:assigneeProfileId is null
+                   or t.assignedClubProfileId = :assigneeProfileId
+                   or exists (select a.todoItemAssigneeId from TodoItemAssignee a
+                              where a.todoItemId = t.todoItemId and a.clubProfileId = :assigneeProfileId)
+                   or exists (select a.clubMemberPositionId from ClubMemberPosition a
+                              join ClubProfile cp on cp.clubMemberId = a.clubMemberId
+                              join ClubPosition pos on pos.clubPositionId = a.clubPositionId and pos.active = true and pos.clubId = t.clubId
+                              where a.clubPositionId = t.responsiblePositionId and cp.clubProfileId = :assigneeProfileId))
+              and (:dueFilter = 'ALL'
+                   or (:dueFilter = 'NO_DUE' and t.dueAt is null)
+                   or (:dueFilter = 'TODAY' and t.dueAt >= :dayStart and t.dueAt < :nextDayStart)
+                   or (:dueFilter = 'NEXT_7_DAYS' and t.dueAt >= :dayStart and t.dueAt < :weekEnd)
+                   or (:dueFilter = 'OVERDUE' and t.dueAt < :now and t.statusCode not in :terminalStatuses))
             order by t.todoItemId desc
             """)
     List<TodoItem> findAdminFeed(
@@ -260,6 +278,13 @@ public interface TodoItemRepository extends JpaRepository<TodoItem, Long> {
             Long cursorTodoItemId,
             LocalDateTime now,
             Collection<String> terminalStatuses,
+            String searchPattern,
+            String dueFilter,
+            String assignmentModeFilter,
+            Long assigneeProfileId,
+            LocalDateTime dayStart,
+            LocalDateTime nextDayStart,
+            LocalDateTime weekEnd,
             Pageable pageable
     );
 }

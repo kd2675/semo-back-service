@@ -29,6 +29,8 @@ public class ClubTodoCommandSupport {
             STATUS_OPEN,
             STATUS_IN_PROGRESS,
             STATUS_COMPLETED,
+            STATUS_CANCELED,
+            "UNFINISHED",
             "OVERDUE"
     );
     private static final Set<String> ALLOWED_STATUS_ACTIONS = Set.of(

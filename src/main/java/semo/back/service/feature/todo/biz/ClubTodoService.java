@@ -31,6 +31,7 @@ import semo.back.service.feature.todo.biz.policy.ClubTodoAssignmentPolicy;
 import semo.back.service.feature.todo.biz.support.ClubTodoCommandSupport;
 import semo.back.service.feature.todo.biz.support.ClubTodoRecurrenceService;
 import semo.back.service.feature.todo.biz.support.ClubTodoViewSupport;
+import semo.back.service.feature.todo.vo.AdminTodoFilters;
 import semo.back.service.feature.todo.vo.ClubAdminTodoResponse;
 import semo.back.service.feature.todo.vo.ClubTodoResponse;
 import semo.back.service.feature.todo.vo.CreateClubTodoRequest;
@@ -339,6 +340,15 @@ public class ClubTodoService {
             Long includeScheduleEventId,
             Long includeDecisionRecordId
     ) {
+        return getAdminTodos(clubId, userKey, statusFilter, assignmentFilter, applicationFilter,
+                cursorTodoItemId, size, includeScheduleEventId, includeDecisionRecordId, AdminTodoFilters.empty());
+    }
+
+    public ClubAdminTodoResponse getAdminTodos(
+            Long clubId, String userKey, String statusFilter, String assignmentFilter, String applicationFilter,
+            Long cursorTodoItemId, Integer size, Long includeScheduleEventId, Long includeDecisionRecordId,
+            AdminTodoFilters filters
+    ) {
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
         requireTodoFeature(clubId);
         requireAdminTodoView(access);
@@ -357,6 +367,8 @@ public class ClubTodoService {
         String normalizedAssignmentFilter = clubTodoCommandSupport.normalizeAssignmentFilter(assignmentFilter);
         String normalizedApplicationFilter = clubTodoCommandSupport.normalizeApplicationFilter(applicationFilter);
         LocalDateTime now = LocalDateTime.now();
+        AdminTodoFilters normalizedFilters = filters.normalized();
+        LocalDateTime dayStart = now.toLocalDate().atStartOfDay();
         List<TodoItem> feed = todoItemRepository.findAdminFeed(
                 clubId,
                 normalizedStatusFilter,
@@ -365,6 +377,9 @@ public class ClubTodoService {
                 cursorTodoItemId,
                 now,
                 Set.of(STATUS_COMPLETED, STATUS_CANCELED),
+                normalizedFilters.searchPattern(), normalizedFilters.dueFilter(),
+                normalizedFilters.assignmentModeFilter(), normalizedFilters.assigneeProfileId(),
+                dayStart, dayStart.plusDays(1), dayStart.plusDays(7),
                 PageRequest.of(0, pageSize + 1)
         );
         boolean hasNext = feed.size() > pageSize;

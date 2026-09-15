@@ -33,6 +33,8 @@ import semo.back.service.feature.clubfeature.biz.ClubFeatureService;
 import semo.back.service.feature.clubfeature.vo.UpdateClubFeaturesRequest;
 import semo.back.service.feature.profile.biz.ProfileUserService;
 import semo.back.service.feature.todo.vo.CreateClubTodoRequest;
+import semo.back.service.feature.todo.vo.AdminTodoFilters;
+import semo.back.service.feature.todo.vo.TodoSummaryResponse;
 import semo.back.service.feature.todo.vo.CreateTodoChecklistItemRequest;
 import semo.back.service.feature.todo.vo.CreateTodoCommentRequest;
 import semo.back.service.feature.todo.vo.CreateTodoApplicationRequest;
@@ -1602,6 +1604,104 @@ class ClubTodoServiceTest {
                 .avatarFileName(null)
                 .build());
         return clubProfile.getClubProfileId();
+    }
+
+    private TodoItem filterTodo(Long clubId, String title, String status, String mode, LocalDateTime dueAt, Long assignee) {
+        return todoItemRepository.save(TodoItem.builder().clubId(clubId)
+                .createdByClubProfileId(findClubProfileId(clubId, "filter-owner"))
+                .title(title).description("필터 검증 본문").statusCode(status).todoType("OPERATIONS")
+                .assignmentMode(mode).dueAt(dueAt).assignedClubProfileId(assignee).build());
+    }
+
+    @Test
+    void getAdminTodos_combinedFilters_appliesBeforeCursorPagination() {
+        Long clubId = createEnabledClub("filter-owner", "운영자", "필터 모임");
+        Long member = addActiveMember(clubId, "filter-member", "담당자");
+        var day = LocalDate.now().atStartOfDay();
+        var older = filterTodo(clubId, "정산 준비", "OPEN", "DIRECT_ASSIGN", day.plusHours(14), member);
+        var newer = filterTodo(clubId, "정산 확인", "IN_PROGRESS", "DIRECT_ASSIGN", day.plusHours(16), member);
+        for (int i = 0; i < 15; i++) filterTodo(clubId, "다른 업무", "OPEN", "DIRECT_ASSIGN", day.plusHours(18), member);
+        filterTodo(clubId, "정산 완료", "COMPLETED", "DIRECT_ASSIGN", day.plusHours(18), member);
+        filterTodo(clubId, "정산 다른 날", "OPEN", "DIRECT_ASSIGN", day.plusDays(8), member);
+        var filters = new AdminTodoFilters("정산", "TODAY", "DIRECT_ASSIGN", member);
+        var first = clubTodoService.getAdminTodos(clubId, "filter-owner", "UNFINISHED", "ASSIGNED", null, null, 1, null, null, filters);
+        var second = clubTodoService.getAdminTodos(clubId, "filter-owner", "UNFINISHED", "ASSIGNED", null, first.nextCursorTodoItemId(), 1, null, null, filters);
+        assertThat(List.of(first.items().getFirst().todoItemId(), first.hasNext(), second.items().getFirst().todoItemId(), second.hasNext()))
+                .containsExactly(newer.getTodoItemId(), true, older.getTodoItemId(), false);
+    }
+
+    @Test
+    void getAdminTodos_literalWildcards_doesNotBroadenSearch() {
+        Long clubId = createEnabledClub("filter-owner", "운영자", "필터 모임");
+        var wanted = filterTodo(clubId, "100%_확인!", "OPEN", "DIRECT_ASSIGN", null, null);
+        filterTodo(clubId, "100회 확인", "OPEN", "DIRECT_ASSIGN", null, null);
+        var result = clubTodoService.getAdminTodos(clubId, "filter-owner", null, null, null, null, null, null, null,
+                new AdminTodoFilters("100%_확인!", null, null, null));
+        assertThat(result.items()).extracting(TodoSummaryResponse::todoItemId).containsExactly(wanted.getTodoItemId());
+    }
+
+    @Test
+    void getAdminTodos_sevenDays_excludesOutsideRangeAndIncludesCompleted() {
+        Long clubId = createEnabledClub("filter-owner", "운영자", "필터 모임");
+        var day = LocalDate.now().atStartOfDay();
+        filterTodo(clubId, "이전 날", "OPEN", "DIRECT_ASSIGN", day.minusSeconds(1), null);
+        var start = filterTodo(clubId, "오늘", "COMPLETED", "DIRECT_ASSIGN", day, null);
+        var end = filterTodo(clubId, "7일째", "OPEN", "DIRECT_ASSIGN", day.plusDays(7).minusSeconds(1), null);
+        filterTodo(clubId, "8일째", "OPEN", "DIRECT_ASSIGN", day.plusDays(7), null);
+        filterTodo(clubId, "기한 없음", "OPEN", "DIRECT_ASSIGN", null, null);
+        var result = clubTodoService.getAdminTodos(clubId, "filter-owner", null, null, null, null, null, null, null,
+                new AdminTodoFilters(null, "NEXT_7_DAYS", null, null));
+        assertThat(result.items()).extracting(TodoSummaryResponse::todoItemId).containsExactly(end.getTodoItemId(), start.getTodoItemId());
+    }
+
+    @Test
+    void getAdminTodos_overdue_excludesTerminalAndUndated() {
+        Long clubId = createEnabledClub("filter-owner", "운영자", "필터 모임");
+        var past = LocalDateTime.now().minusDays(1);
+        var overdue = filterTodo(clubId, "지연", "IN_PROGRESS", "DIRECT_ASSIGN", past, null);
+        filterTodo(clubId, "완료", "COMPLETED", "DIRECT_ASSIGN", past, null);
+        filterTodo(clubId, "취소", "CANCELED", "DIRECT_ASSIGN", past, null);
+        filterTodo(clubId, "미정", "OPEN", "DIRECT_ASSIGN", null, null);
+        var result = clubTodoService.getAdminTodos(clubId, "filter-owner", null, null, null, null, null, null, null,
+                new AdminTodoFilters(null, "OVERDUE", null, null));
+        assertThat(result.items()).extracting(TodoSummaryResponse::todoItemId).containsExactly(overdue.getTodoItemId());
+    }
+
+    @Test
+    void getAdminTodos_positionAssignment_countsAsAssignedAndMatchesCurrentHolder() {
+        Long clubId = createEnabledClubWithRoleManagement("filter-owner", "운영자", "필터 모임");
+        Long member = addActiveMember(clubId, "filter-member", "총무");
+        grantPermission(clubId, member, "TODO_VIEW", "filter-owner");
+        var position = clubMemberPositionRepository.findByClubMemberId(clubProfileRepository.findById(member).orElseThrow().getClubMemberId()).getFirst();
+        var assigned = filterTodo(clubId, "직책 정산", "OPEN", "DIRECT_ASSIGN", null, null);
+        assigned.assignToPosition(position.getClubPositionId(), "총무");
+        todoItemRepository.save(assigned);
+        var unassigned = filterTodo(clubId, "담당 미정", "OPEN", "OPEN_SUPPORT", null, null);
+        var byMember = clubTodoService.getAdminTodos(clubId, "filter-owner", null, "ASSIGNED", null, null, null, null, null,
+                new AdminTodoFilters(null, "NO_DUE", "DIRECT_ASSIGN", member));
+        var noAssignee = clubTodoService.getAdminTodos(clubId, "filter-owner", null, "UNASSIGNED", null, null, null, null, null,
+                new AdminTodoFilters(null, null, "OPEN_SUPPORT", null));
+        assertThat(List.of(byMember.items().stream().map(TodoSummaryResponse::todoItemId).toList(), noAssignee.items().stream().map(TodoSummaryResponse::todoItemId).toList()))
+                .containsExactly(List.of(assigned.getTodoItemId()), List.of(unassigned.getTodoItemId()));
+    }
+
+    @Test
+    void getAdminTodos_otherClubAssignee_doesNotExposeOtherClubTasks() {
+        Long clubId = createEnabledClub("filter-owner", "운영자", "필터 모임");
+        filterTodo(clubId, "우리 업무", "OPEN", "DIRECT_ASSIGN", null, null);
+        Long otherClub = createEnabledClub("other-owner", "다른 운영자", "다른 모임");
+        Long otherMember = addActiveMember(otherClub, "other-member", "다른 담당자");
+        clubTodoService.createTodo(otherClub, "other-owner", new CreateClubTodoRequest("비공개 업무", null, "OPERATIONS", "DIRECT_ASSIGN", otherMember, null));
+        var result = clubTodoService.getAdminTodos(clubId, "filter-owner", null, null, null, null, null, null, null,
+                new AdminTodoFilters(null, null, null, otherMember));
+        assertThat(result.items()).isEmpty();
+    }
+
+    @Test
+    void getAdminTodos_invalidFilter_rejectsInsteadOfSilentlyBroadening() {
+        Long clubId = createEnabledClub("filter-owner", "운영자", "필터 모임");
+        assertThatThrownBy(() -> clubTodoService.getAdminTodos(clubId, "filter-owner", null, null, null, null, null, null, null,
+                new AdminTodoFilters(null, "INVALID", null, null))).hasMessageContaining("마감일 필터");
     }
 
     private void grantPermission(Long clubId, Long memberClubProfileId, String permissionKey, String ownerUserKey) {

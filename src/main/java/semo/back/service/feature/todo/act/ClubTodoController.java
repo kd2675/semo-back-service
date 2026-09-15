@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.feature.todo.biz.ClubTodoService;
+import semo.back.service.feature.todo.vo.AdminTodoFilters;
 import semo.back.service.feature.todo.vo.ClubAdminTodoResponse;
 import semo.back.service.feature.todo.vo.ClubTodoResponse;
 import semo.back.service.feature.todo.vo.CreateClubTodoRequest;
@@ -91,6 +92,10 @@ public class ClubTodoController {
             @RequestParam(required = false) String statusFilter,
             @RequestParam(required = false) String assignmentFilter,
             @RequestParam(required = false) String applicationFilter,
+            @RequestParam(required = false) String query,
+            @RequestParam(required = false) String dueFilter,
+            @RequestParam(required = false) String assignmentModeFilter,
+            @RequestParam(required = false) Long assigneeProfileId,
             @RequestParam(required = false) Long cursorTodoItemId,
             @RequestParam(required = false) Integer size,
             @RequestParam(required = false) Long includeScheduleEventId,
@@ -107,7 +112,8 @@ public class ClubTodoController {
                         cursorTodoItemId,
                         size,
                         includeScheduleEventId,
-                        includeDecisionRecordId
+                        includeDecisionRecordId,
+                        new AdminTodoFilters(query, dueFilter, assignmentModeFilter, assigneeProfileId)
                 ),
                 "할 일 운영 조회 성공"
         );
