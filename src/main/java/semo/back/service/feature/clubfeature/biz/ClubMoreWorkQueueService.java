@@ -93,6 +93,8 @@ public class ClubMoreWorkQueueService {
     private final SponsorshipObligationRepository sponsorshipObligationRepository;
     private final SpaceReservationRepository spaceReservationRepository;
     private final DocumentRecordRepository documentRecordRepository;
+    private final semo.back.service.database.pub.repository.ClubRuleRepository ruleRepository;
+    private final semo.back.service.database.pub.repository.ClubRuleVersionRepository ruleVersionRepository;
     private final LostFoundClaimRepository lostFoundClaimRepository;
     private final GroupBuyCampaignRepository groupBuyCampaignRepository;
     private final GroupBuyOrderRepository groupBuyOrderRepository;
@@ -165,6 +167,9 @@ public class ClubMoreWorkQueueService {
                 case "ACTIVITY_QUALIFICATION" -> qualificationCounts(clubId, clubProfileId, adminAccessible);
                 case "EQUIPMENT_RENTAL" -> equipmentCounts(clubId, clubProfileId, now, adminAccessible);
                 case "SPACE_RESERVATION" -> reservationCounts(clubId, clubProfileId, now, adminAccessible);
+                case "CLUB_RULES" -> FeatureQueueCounts.of(
+                        ruleVersionRepository.countPending(clubId, clubProfileId, LocalDate.now(ZoneId.of("Asia/Seoul"))), 0,
+                        adminAccessible ? ruleRepository.countByClubIdAndArchivedAtIsNullAndDraftPendingTrue(clubId) : 0, 0);
                 case "DOCUMENT_LIBRARY" -> adminOnlyCounts(adminAccessible
                         ? documentRecordRepository.countByClubIdAndDraftPendingTrueAndStatusCodeNot(clubId, "ARCHIVED") : 0);
                 case "GROUP_BUY" -> groupBuyCounts(clubId, clubProfileId, now, adminAccessible);

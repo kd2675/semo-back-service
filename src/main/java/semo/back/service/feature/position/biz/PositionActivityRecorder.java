@@ -90,6 +90,7 @@ public class PositionActivityRecorder {
             case "할 일", "할 일관리" -> "TODO";
             case "재정관리" -> "FINANCE";
             case "회의록·결정" -> "DECISION_LOG";
+            case "모임 회칙" -> "CLUB_RULES";
             case "문서자료실" -> "DOCUMENT_LIBRARY";
             case "대진표" -> "BRACKET";
             case "대회관리" -> "TOURNAMENT_RECORD";

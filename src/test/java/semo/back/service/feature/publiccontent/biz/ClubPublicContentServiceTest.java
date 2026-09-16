@@ -110,6 +110,12 @@ class ClubPublicContentServiceTest {
     }
 
     @Test void board_allPublicSources_areDiscoverableAndPageable() {
+        var rule = ClubRule.builder().clubId(clubId).requestKey(UUID.randomUUID().toString()).draftTitle("회칙")
+            .draftContent("본문").draftReason("제정").draftEffectiveDate(date.toLocalDate()).lastVersion(1).updatedByClubProfileId(profileId).build();
+        em.persist(rule); em.flush();
+        em.persist(ClubRuleVersion.builder().clubId(clubId).ruleId(rule.getRuleId()).versionNumber(1)
+            .title("회칙").content("본문").changeReason("제정").effectiveDate(date.toLocalDate())
+            .publishedByClubProfileId(profileId).publisherName("운영자").build());
         List.of(
             tournament(false),
             BracketRecord.builder().clubId(clubId).authorClubProfileId(profileId).title("대진표").bracketType("SINGLE_ELIMINATION").participantType("INDIVIDUAL").sourceType("MANUAL").approvalStatus("APPROVED").build(),

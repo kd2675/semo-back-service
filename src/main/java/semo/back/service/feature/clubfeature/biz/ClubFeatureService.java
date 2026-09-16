@@ -291,6 +291,7 @@ public class ClubFeatureService {
             case "ACTIVITY_QUALIFICATION" -> "/clubs/%d/more/qualifications".formatted(clubId);
             case "EQUIPMENT_RENTAL" -> "/clubs/%d/more/equipment".formatted(clubId);
             case "SPACE_RESERVATION" -> "/clubs/%d/more/reservations".formatted(clubId);
+            case "CLUB_RULES" -> "/clubs/%d/more/rules".formatted(clubId);
             case "DOCUMENT_LIBRARY" -> "/clubs/%d/more/documents".formatted(clubId);
             case "GROUP_BUY" -> "/clubs/%d/more/group-buy".formatted(clubId);
             case "LOST_FOUND" -> "/clubs/%d/more/lost-found".formatted(clubId);
@@ -325,6 +326,7 @@ public class ClubFeatureService {
             case "ACTIVITY_QUALIFICATION" -> "/clubs/%d/admin/more/qualifications".formatted(clubId);
             case "EQUIPMENT_RENTAL" -> "/clubs/%d/admin/more/equipment".formatted(clubId);
             case "SPACE_RESERVATION" -> "/clubs/%d/admin/more/reservations".formatted(clubId);
+            case "CLUB_RULES" -> "/clubs/%d/admin/more/rules".formatted(clubId);
             case "DOCUMENT_LIBRARY" -> "/clubs/%d/admin/more/documents".formatted(clubId);
             case "GROUP_BUY" -> "/clubs/%d/admin/more/group-buy".formatted(clubId);
             case "LOST_FOUND" -> "/clubs/%d/admin/more/lost-found".formatted(clubId);

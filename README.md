@@ -629,3 +629,12 @@
 기존 DB는 `src/main/resources/db/ddl/semo_todo_recurrence_mode_apply.sql`의 누락 컬럼·인덱스를 적용한 뒤 재시작합니다. 전체 DDL은 기존 DB에 실행하지 않습니다. 회차 생성·수정·중단과 UI 기준은 프론트 `SEMO_MORE_FEATURE_GUIDE.md`의 반복 업무 생성 방식 절을 따릅니다.
 
 일정 정원·선착순 대기: 참석 요청은 일정 행 잠금 안에서 `GOING` 또는 `WAITLISTED`로 결정하며 취소·정원 확대 시 기존 대기자부터 자동 확정합니다. 상세·목록 응답의 `waitingCount`, `myWaitlistPosition`, `participationOpen`이 화면 기준입니다. 기존 DB에는 `src/main/resources/db/ddl/semo_schedule_waitlist_apply.sql` 적용 후 재시작이 필요합니다. 승급 앱 알림은 같은 트랜잭션에 저장하고 기존 Web Push 전달 경로를 사용합니다. VAPID·기기 등록·수신 설정·조용한 시간을 따릅니다. 제품 기준과 예외는 프론트 `SEMO_MORE_FEATURE_GUIDE.md`의 일정 정원·선착순 대기 계약을 확인합니다.
+
+### 모임 회칙 (CLUB_RULES)
+
+모임의 회원 자격·회비·임원과 임기·운영 수칙을 제정하고 개정 이력을 보존합니다. 사용자 More에서는 현재·시행 예정·이전 회칙 열람과 본인 확인, 운영자 More에서는 초안·발행·시행 예고 취소·적용 종료·회원 확인 현황을 제공합니다. 발행본은 게시판과 시행일의 캘린더에 연결됩니다. 기능 활성화와 `RULE_VIEW`/`RULE_MANAGE` 직책 권한은 기존 기능 설정을 사용합니다.
+
+- 화면: `/clubs/{clubId}/more/rules`, `/clubs/{clubId}/admin/more/rules`
+- API: `/api/semo/v1/clubs/{clubId}/more/rules`, `/api/semo/v1/clubs/{clubId}/admin/more/rules`
+- 배포: 백엔드 `src/main/resources/db/ddl/semo_rules_apply.sql` 후 `src/main/resources/db/seed/semo_rules_seed.sql`. 대상 SEMO 스키마에서 실행하며 초기에는 기능이 꺼져 있습니다. 기존 데이터와 권한은 보존합니다.
+- 단일 상세 계약: [SEMO_MORE_FEATURE_GUIDE.md](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md)의 모임 회칙 계약. 확인은 회칙 열람 기록이며 개정 찬반 투표를 대신하지 않습니다.

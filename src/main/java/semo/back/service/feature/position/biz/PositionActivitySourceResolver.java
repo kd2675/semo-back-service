@@ -12,6 +12,8 @@ import semo.back.service.feature.clubfeature.biz.ClubFeatureService;
 @RequiredArgsConstructor
 public class PositionActivitySourceResolver {
     private final TodoItemRepository todos;
+    private final ClubRuleRepository rules;
+    private final ClubRuleVersionRepository ruleVersions;
     private final DocumentRecordRepository documents;
     private final DocumentVersionRepository versions;
     private final DecisionRecordRepository decisions;
@@ -37,6 +39,13 @@ public class PositionActivitySourceResolver {
                 // Feature-wide operator activity must not expose someone else's personal task to a successor.
                 if (todo == null || !positionId.equals(todo.getResponsiblePositionId())) yield null;
                 yield new Source("업무 내용과 처리 기록", base + (admin ? "roles/activity" : "roles") + "?positionId=" + positionId + "&todoId=" + id);
+            }
+            case "RULE" -> {
+                if (!features.isFeatureEnabled(clubId, "CLUB_RULES")) yield null;
+                var rule = rules.findByRuleIdAndClubId(id, clubId).orElse(null);
+                if (rule == null || (admin ? !canRead(access, ClubCapability.RULE_VIEW, ClubCapability.RULE_MANAGE) : rule.getLastVersion() == 0)) yield null;
+                if (version != null && ruleVersions.findByRuleIdAndClubIdAndVersionNumber(id, clubId, version).isEmpty()) yield null;
+                yield new Source(version == null ? "회칙과 개정 이력" : "당시 회칙 제" + version + "판", base + "rules/" + id + (version == null ? "" : "?version=" + version));
             }
             case "DOCUMENT" -> {
                 if (!features.isFeatureEnabled(clubId, "DOCUMENT_LIBRARY")) yield null;

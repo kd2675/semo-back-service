@@ -39,6 +39,7 @@ public final class TestCatalogSeeder {
                 "CONSUMABLE_VIEW|CONSUMABLE_STOCK|소모품 재고 조회|CLUB", "CONSUMABLE_MANAGE|CONSUMABLE_STOCK|소모품 재고 관리|CLUB",
                 "EQUIPMENT_VIEW|EQUIPMENT_RENTAL|공용물품 대여 조회|CLUB", "EQUIPMENT_MANAGE|EQUIPMENT_RENTAL|공용물품 대여 관리|CLUB",
                 "RESERVATION_VIEW|SPACE_RESERVATION|공간 예약 조회|CLUB", "RESERVATION_MANAGE|SPACE_RESERVATION|공간 예약 관리|CLUB",
+                "RULE_VIEW|CLUB_RULES|회칙 조회|CLUB", "RULE_MANAGE|CLUB_RULES|회칙 관리|CLUB",
                 "DOCUMENT_VIEW|DOCUMENT_LIBRARY|문서 자료실 조회|CLUB", "DOCUMENT_MANAGE|DOCUMENT_LIBRARY|문서 자료실 관리|CLUB",
                 "GROUP_BUY_VIEW|GROUP_BUY|공동구매 조회|CLUB", "GROUP_BUY_MANAGE|GROUP_BUY|공동구매 관리|CLUB",
                 "LOST_FOUND_VIEW|LOST_FOUND|분실물 찾기 조회|CLUB", "LOST_FOUND_MANAGE|LOST_FOUND|분실물 찾기 관리|CLUB"
@@ -53,6 +54,7 @@ public final class TestCatalogSeeder {
     public static void seedFeatureCatalogs(FeatureCatalogRepository featureCatalogRepository) {
         featureCatalogRepository.deleteAll();
         featureCatalogRepository.saveAll(List.of(
+                FeatureCatalog.builder().featureKey("CLUB_RULES").displayName("모임 회칙").description("회칙과 개정 이력").iconName("gavel").navigationScope("USER_AND_ADMIN").active(true).sortOrder(280).build(),
                 FeatureCatalog.builder()
                         .featureKey("JOIN_REQUEST")
                         .displayName("가입 신청")
