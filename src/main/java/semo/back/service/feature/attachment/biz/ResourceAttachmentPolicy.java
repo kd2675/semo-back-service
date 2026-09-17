@@ -36,6 +36,7 @@ public class ResourceAttachmentPolicy {
 
     private final semo.back.service.database.pub.repository.ClubMemberPositionRepository positionAssignees;
     private final semo.back.service.database.pub.repository.ClubMemberPositionRepository memberPositions;
+    private final semo.back.service.feature.album.biz.AlbumAccessPolicy albumPolicy;
     private final TodoItemRepository todoItemRepository;
     private final TodoItemAssigneeRepository todoItemAssigneeRepository;
     private final FinanceRequestRepository financeRequestRepository;
@@ -55,6 +56,7 @@ public class ResourceAttachmentPolicy {
             Long resourceId
     ) {
         return switch (resourceType) {
+            case "ALBUM_PHOTO" -> albumPolicy.attach(access, resourceId, false);
             case RESOURCE_TODO_ITEM -> {
                 TodoItem todo = requireTodo(access.club().getClubId(), resourceId);
                 boolean ownsTodo = access.clubProfile().getClubProfileId().equals(todo.getCreatedByClubProfileId())
@@ -120,6 +122,7 @@ public class ResourceAttachmentPolicy {
             Long resourceId
     ) {
         switch (resourceType) {
+            case "ALBUM_PHOTO" -> albumPolicy.viewAttachment(access, resourceId);
             case RESOURCE_TODO_ITEM -> {
                 TodoItem todo = requireTodo(access.club().getClubId(), resourceId);
                 boolean visible = access.clubProfile().getClubProfileId().equals(todo.getCreatedByClubProfileId())
@@ -181,6 +184,7 @@ public class ResourceAttachmentPolicy {
             ClubAccessResolver.ClubAccess access,
             ResourceAttachment attachment
     ) {
+        if ("ALBUM_PHOTO".equals(attachment.getResourceType())) throw new SemoException.ForbiddenException("사진 삭제는 앨범에서 처리해주세요.");
         if (!RESOURCE_DECISION_RECORD.equals(attachment.getResourceType())
                 && access.clubProfile().getClubProfileId().equals(attachment.getUploaderClubProfileId())) {
             return;
@@ -283,6 +287,7 @@ public class ResourceAttachmentPolicy {
 
     private void lockResource(Long clubId, String resourceType, Long resourceId) {
         switch (resourceType) {
+            case "ALBUM_PHOTO" -> albumPolicy.lock(clubId, resourceId);
             case RESOURCE_TODO_ITEM -> todoItemRepository.findForUpdate(resourceId, clubId)
                     .orElseThrow(() -> new SemoException.ResourceNotFoundException("TodoItem", "todoItemId", resourceId));
             case RESOURCE_FINANCE_REQUEST -> financeRequestRepository.findForUpdate(resourceId, clubId)

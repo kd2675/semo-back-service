@@ -39,6 +39,7 @@ public final class TestCatalogSeeder {
                 "CONSUMABLE_VIEW|CONSUMABLE_STOCK|소모품 재고 조회|CLUB", "CONSUMABLE_MANAGE|CONSUMABLE_STOCK|소모품 재고 관리|CLUB",
                 "EQUIPMENT_VIEW|EQUIPMENT_RENTAL|공용물품 대여 조회|CLUB", "EQUIPMENT_MANAGE|EQUIPMENT_RENTAL|공용물품 대여 관리|CLUB",
                 "RESERVATION_VIEW|SPACE_RESERVATION|공간 예약 조회|CLUB", "RESERVATION_MANAGE|SPACE_RESERVATION|공간 예약 관리|CLUB",
+                "ALBUM_VIEW|ACTIVITY_ALBUM|앨범 조회|CLUB", "ALBUM_MANAGE|ACTIVITY_ALBUM|앨범 관리|CLUB",
                 "COURSE_VIEW|TRAINING_COURSE|소개 조회|CLUB", "COURSE_MANAGE|TRAINING_COURSE|소개 편집·공개|CLUB",
                 "RULE_VIEW|CLUB_RULES|회칙 조회|CLUB", "RULE_MANAGE|CLUB_RULES|회칙 관리|CLUB",
                 "DOCUMENT_VIEW|DOCUMENT_LIBRARY|문서 자료실 조회|CLUB", "DOCUMENT_MANAGE|DOCUMENT_LIBRARY|문서 자료실 관리|CLUB",
@@ -55,6 +56,7 @@ public final class TestCatalogSeeder {
     public static void seedFeatureCatalogs(FeatureCatalogRepository featureCatalogRepository) {
         featureCatalogRepository.deleteAll();
         featureCatalogRepository.saveAll(List.of(
+                FeatureCatalog.builder().featureKey("ACTIVITY_ALBUM").displayName("활동 앨범").description("공동 사진과 공개 검토").iconName("photo_library").navigationScope("USER_AND_ADMIN").active(true).sortOrder(310).build(),
                 FeatureCatalog.builder().featureKey("TRAINING_COURSE").displayName("강의·레슨 안내").description("강의·레슨 소개와 강사 연락처 안내").iconName("school").navigationScope("USER_AND_ADMIN").active(true).sortOrder(290).build(),
                 FeatureCatalog.builder().featureKey("CLUB_RULES").displayName("모임 회칙").description("회칙과 개정 이력").iconName("gavel").navigationScope("USER_AND_ADMIN").active(true).sortOrder(280).build(),
                 FeatureCatalog.builder()

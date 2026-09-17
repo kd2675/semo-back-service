@@ -82,14 +82,15 @@ public class ResourceAttachmentService {
                 .findByFileNameAndDeletedFalse(predictedFinalFileName)
                 .orElse(null);
         if (retriedAttachment != null) {
+            resourceAttachmentPolicy.requireCanView(access, resourceType, resourceId);
             return requireSameAttachmentTarget(retriedAttachment, clubId, resourceType, resourceId, access);
         }
 
         String visibilityScope = resourceAttachmentPolicy.requireCanAttachForUpdate(access, resourceType, resourceId);
         long attachmentCount = resourceAttachmentRepository
                 .countByClubIdAndResourceTypeAndResourceIdAndDeletedFalse(clubId, resourceType, resourceId);
-        if (attachmentCount >= MAX_ATTACHMENTS_PER_RESOURCE) {
-            throw new SemoException.ValidationException("한 항목에는 첨부파일을 최대 10개까지 등록할 수 있습니다.");
+        if (attachmentCount >= ("ALBUM_PHOTO".equals(resourceType) ? 1 : MAX_ATTACHMENTS_PER_RESOURCE)) {
+            throw new SemoException.ValidationException("ALBUM_PHOTO".equals(resourceType) ? "이미 사진 파일이 등록되었습니다." : "한 항목에는 첨부파일을 최대 10개까지 등록할 수 있습니다.");
         }
         FinalizedAttachment finalized = attachmentFinalizeClient.finalizeAttachment(
                 request.tempFileName(),
@@ -107,6 +108,9 @@ public class ResourceAttachmentService {
         }
 
         try {
+            if ("ALBUM_PHOTO".equals(resourceType) && !java.util.Set.of("image/jpeg", "image/png").contains(finalized.contentType())) {
+                throw new SemoException.ValidationException("앨범에는 JPG·PNG 사진만 등록할 수 있습니다.");
+            }
             ResourceAttachment saved = resourceAttachmentRepository.saveAndFlush(ResourceAttachment.builder()
                     .clubId(clubId)
                     .resourceType(resourceType)
@@ -158,6 +162,24 @@ public class ResourceAttachmentService {
                 attachment.getContentType(),
                 attachment.getSizeBytes()
         );
+    }
+
+    public AttachmentDownload preparePreviewDownload(Long clubId, Long attachmentId, String userKey) {
+        var download = prepareAttachmentDownload(clubId, attachmentId, userKey);
+        requirePreview(download);
+        return download;
+    }
+
+    private void requirePreview(AttachmentDownload download) {
+        if (!download.fileName().startsWith("semo/attachments/album-photo/")
+                || !java.util.Set.of("image/jpeg", "image/png").contains(download.contentType())) {
+            throw new SemoException.ValidationException("활동 앨범 사진만 미리 볼 수 있습니다.");
+        }
+    }
+
+    public void writePreview(AttachmentDownload download, OutputStream outputStream) {
+        requirePreview(download);
+        attachmentFinalizeClient.writePreview(download.fileName(), outputStream);
     }
 
     public void writeAttachment(AttachmentDownload download, OutputStream outputStream) {

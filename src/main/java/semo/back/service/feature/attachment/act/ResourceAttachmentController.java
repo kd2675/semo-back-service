@@ -77,6 +77,14 @@ public class ResourceAttachmentController {
         );
     }
 
+    @GetMapping("/{attachmentId}/preview")
+    public ResponseEntity<StreamingResponseBody> preview(@PathVariable Long clubId, @PathVariable Long attachmentId, UserContext userContext) {
+        var download = resourceAttachmentService.preparePreviewDownload(clubId, attachmentId, requireUserKey(userContext));
+        return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "private, no-store")
+                .header("X-Content-Type-Options", "nosniff").contentType(MediaType.IMAGE_JPEG)
+                .body(output -> resourceAttachmentService.writePreview(download, output));
+    }
+
     @GetMapping("/{attachmentId}/download")
     public ResponseEntity<StreamingResponseBody> downloadAttachment(
             @PathVariable Long clubId,
@@ -94,7 +102,9 @@ public class ResourceAttachmentController {
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, contentDisposition.toString())
                 .header("X-Content-Type-Options", "nosniff")
-                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .header(HttpHeaders.CACHE_CONTROL, "private, no-store")
+                .contentType(java.util.Set.of("image/jpeg", "image/png").contains(download.contentType())
+                        ? MediaType.parseMediaType(download.contentType()) : MediaType.APPLICATION_OCTET_STREAM)
                 .contentLength(download.sizeBytes())
                 .body(outputStream -> resourceAttachmentService.writeAttachment(download, outputStream));
     }

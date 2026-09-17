@@ -92,10 +92,18 @@ public class AttachmentFinalizeClient {
     }
 
     public long writeAttachment(String fileName, OutputStream outputStream) {
+        return writeFile(fileName, outputStream, false);
+    }
+
+    public long writePreview(String fileName, OutputStream outputStream) {
+        return writeFile(fileName, outputStream, true);
+    }
+
+    private long writeFile(String fileName, OutputStream outputStream, boolean preview) {
         try {
             Long transferred = restClient.get()
                     .uri(uriBuilder -> uriBuilder
-                            .path("/internal/files/content")
+                            .path(preview ? "/internal/files/preview" : "/internal/files/content")
                             .queryParam("fileName", fileName)
                             .build())
                     .header(INTERNAL_TOKEN_HEADER, internalToken)

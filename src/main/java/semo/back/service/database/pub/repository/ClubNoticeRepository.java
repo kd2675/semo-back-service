@@ -10,6 +10,9 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ClubNoticeRepository extends JpaRepository<ClubNotice, Long> {
+    @Query("select n from ClubNotice n where n.clubId=:clubId and n.deleted=false and (n.sharedToBoard=true or n.sharedToCalendar=true) and (:includeWithoutPhoto=true or (n.imageFileName is not null and n.imageFileName<>'')) and (:search='' or lower(n.title) like :search escape '!') order by n.publishedAt desc,n.noticeId desc")
+    org.springframework.data.domain.Slice<ClubNotice> findAlbumSources(Long clubId,String search,boolean includeWithoutPhoto,Pageable page);
+
     boolean existsByClubIdAndDeletedFalse(Long clubId);
     Optional<ClubNotice> findByNoticeIdAndClubIdAndDeletedFalse(Long noticeId, Long clubId);
 

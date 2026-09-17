@@ -669,3 +669,5 @@
 운영자는 소개 작성과 강사 배정, 공개·숨김을 관리하고 배정된 강사는 `내 소개 관리`에서 내용을 편집합니다. 공개된 소개만 회원 목록과 게시판에 나타나며 캘린더에는 노출하지 않습니다. 화면/API 경로는 기존 `courses`를 유지합니다.
 
 신규 DB는 `semo_courses_apply.sql`과 `semo_courses_seed.sql`, 기존 DB는 `semo_course_directory_apply.sql`과 최신 seed를 적용합니다. 공개용 연락처는 빈 값으로 추가하며 기존 비공개 연락처·계좌를 노출하지 않습니다. 이전 신청·수강·금전 기록은 DB에서 보존합니다. 상세 기준은 프론트 `SEMO_MORE_FEATURE_GUIDE.md`의 강의·레슨 안내 계약입니다.
+
+- 활동 앨범 `feature/album`: `ACTIVITY_ALBUM` 카탈로그와 `ALBUM_VIEW`/`ALBUM_MANAGE` 권한, 회원/운영 API, 사진별 공개 검토·삭제 요청·운영 이력. 기존 DB에는 `semo_albums_apply.sql` 및 `semo_albums_seed.sql`을 적용합니다. 이미지 서버의 보호된 사진 첨부 지원도 함께 배포합니다. 단일 제품 계약은 프론트 `SEMO_MORE_FEATURE_GUIDE.md`를 따릅니다.

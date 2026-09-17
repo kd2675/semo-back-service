@@ -110,6 +110,8 @@ class ClubPublicContentServiceTest {
     }
 
     @Test void board_allPublicSources_areDiscoverableAndPageable() {
+        em.persist(ActivityAlbum.builder().clubId(clubId).requestKey(UUID.randomUUID().toString()).title("앨범").description("사진 기록").statusCode("PUBLISHED").revision(0L).build());
+        em.persist(CourseCohort.builder().clubId(clubId).title("강습").cohortLabel("1기").description("강습 안내").statusCode("OPEN").capacity(20).tuitionAmount(java.math.BigDecimal.ZERO).tuitionInstructions("").attendancePercent(80).recruitmentOpen(true).revision(0L).build());
         var rule = ClubRule.builder().clubId(clubId).requestKey(UUID.randomUUID().toString()).draftTitle("회칙")
             .draftContent("본문").draftReason("제정").draftEffectiveDate(date.toLocalDate()).lastVersion(1).updatedByClubProfileId(profileId).build();
         em.persist(rule); em.flush();

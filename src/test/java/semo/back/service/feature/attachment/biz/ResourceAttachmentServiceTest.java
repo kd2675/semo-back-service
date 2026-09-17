@@ -139,7 +139,8 @@ class ResourceAttachmentServiceTest {
         );
 
         assertThat(response.attachmentId()).isEqualTo(91L);
-        verifyNoInteractions(resourceAttachmentPolicy, attachmentFinalizeClient);
+        verify(resourceAttachmentPolicy).requireCanView(any(), any(), any());
+        verifyNoInteractions(attachmentFinalizeClient);
         verify(resourceAttachmentRepository, never())
                 .countByClubIdAndResourceTypeAndResourceIdAndDeletedFalse(any(), any(), any());
     }
