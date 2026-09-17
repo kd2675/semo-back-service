@@ -49,12 +49,24 @@ public class ClubPublicContentService {
                 sources.stream().map(s -> new PublicContentFeed.Kind(s.key(), s.label())).toList());
     }
 
+    /**
+     * 활성 더보기 기능 중 날짜가 있는 회원 공개 항목을 일정에 연결한다.
+     *
+     * 처리 규칙: 모임 접근과 활성 기능을 확인하고 시작·종료 구간이 조회 기간에 겹치는 원본만 반환한다.
+     */
     public List<PublicContentItem> calendar(Long clubId, String userKey, LocalDate start, LocalDate end) {
         accessResolver.requireActiveMember(clubId, userKey);
         Set<String> enabled = features.getEnabledFeatureKeys(clubId);
-        return query(clubId, PublicContentSource.ALL.stream().filter(s -> enabled.contains(s.key()) && !s.start().equals("null")).toList(), "", start, end, 0, null);
+        return query(clubId, PublicContentSource.ALL.stream().filter(s -> enabled.contains(s.key()) && !"TRAINING_COURSE".equals(s.key()) && !s.start().equals("null")).toList(), "", start, end, 0, null);
     }
 
+    /**
+     * 검증된 원본 정의들을 통합 조회해 콘텐츠별 회원 경로로 변환한다.
+     *
+     * 처리 규칙: 원본 목록의 SQL만 결합하고 모임 ID·검색어·기간은 매개변수로 전달하며 발행일·종류·ID 순으로 정렬한다.
+     *
+     * 주의: 호출자는 회원 접근과 기능 활성 범위를 먼저 제한해야 한다.
+     */
     private List<PublicContentItem> query(Long clubId, List<PublicContentSource> sources, String search,
             LocalDate start, LocalDate end, int offset, Integer limit) {
         if (sources.isEmpty()) return List.of();

@@ -11,6 +11,7 @@ import semo.back.service.feature.clubfeature.biz.ClubFeatureService;
 @Component
 @RequiredArgsConstructor
 public class PositionActivitySourceResolver {
+    private final CourseCohortRepository courses;
     private final TodoItemRepository todos;
     private final ClubRuleRepository rules;
     private final ClubRuleVersionRepository ruleVersions;
@@ -39,6 +40,12 @@ public class PositionActivitySourceResolver {
                 // Feature-wide operator activity must not expose someone else's personal task to a successor.
                 if (todo == null || !positionId.equals(todo.getResponsiblePositionId())) yield null;
                 yield new Source("업무 내용과 처리 기록", base + (admin ? "roles/activity" : "roles") + "?positionId=" + positionId + "&todoId=" + id);
+            }
+            case "COURSE" -> {
+                if (!features.isFeatureEnabled(clubId, "TRAINING_COURSE")) yield null;
+                var course = courses.findByCohortIdAndClubId(id, clubId).orElse(null);
+                if (course == null || (admin ? !canRead(access, ClubCapability.COURSE_VIEW, ClubCapability.COURSE_MANAGE) : !java.util.Set.of("PUBLISHED", "OPEN", "ACTIVE").contains(course.getStatusCode()))) yield null;
+                yield new Source("강의·레슨 안내", base + "courses/" + id);
             }
             case "RULE" -> {
                 if (!features.isFeatureEnabled(clubId, "CLUB_RULES")) yield null;

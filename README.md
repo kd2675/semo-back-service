@@ -660,3 +660,12 @@
 - API: `/api/semo/v1/clubs/{clubId}/more/rules`, `/api/semo/v1/clubs/{clubId}/admin/more/rules`
 - 배포: 백엔드 `src/main/resources/db/ddl/semo_rules_apply.sql` 후 `src/main/resources/db/seed/semo_rules_seed.sql`. 대상 SEMO 스키마에서 실행하며 초기에는 기능이 꺼져 있습니다. 기존 데이터와 권한은 보존합니다.
 - 단일 상세 계약: [SEMO_MORE_FEATURE_GUIDE.md](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md)의 모임 회칙 계약. 확인은 회칙 열람 기록이며 개정 찬반 투표를 대신하지 않습니다.
+
+
+### 강의·레슨 안내
+
+`TRAINING_COURSE`는 소개 전용 기능입니다. 제목·소개, 강사 이름·소개·공개 연락처와 선택적인 비용·입금처 안내를 보여주며 회원은 강사에게 직접 문의합니다. 신청·수강생 관리·입금 내역·시간표 기능은 제공하지 않습니다.
+
+운영자는 소개 작성과 강사 배정, 공개·숨김을 관리하고 배정된 강사는 `내 소개 관리`에서 내용을 편집합니다. 공개된 소개만 회원 목록과 게시판에 나타나며 캘린더에는 노출하지 않습니다. 화면/API 경로는 기존 `courses`를 유지합니다.
+
+신규 DB는 `semo_courses_apply.sql`과 `semo_courses_seed.sql`, 기존 DB는 `semo_course_directory_apply.sql`과 최신 seed를 적용합니다. 공개용 연락처는 빈 값으로 추가하며 기존 비공개 연락처·계좌를 노출하지 않습니다. 이전 신청·수강·금전 기록은 DB에서 보존합니다. 상세 기준은 프론트 `SEMO_MORE_FEATURE_GUIDE.md`의 강의·레슨 안내 계약입니다.
