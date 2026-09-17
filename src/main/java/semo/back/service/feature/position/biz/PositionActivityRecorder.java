@@ -24,6 +24,11 @@ public class PositionActivityRecorder {
     public record Role(Long id, Long historyId, String name) {}
     public record Context(Long clubId, Long actorId, String actorName, String feature, List<Role> roles, LocalDateTime occurredAt) {}
 
+    /**
+     * 작업 직전 담당자의 이름과 관련 직책·담당 기간을 포착한다.
+     *
+     * 처리 규칙: 활성 직책 중 대상 기능을 위임받은 직책을 선택하며 직책 지정 업무의 귀속 판단을 위해 TODO 작업은 별도로 후보에 포함한다.
+     */
     public Context capture(Long clubId, String userKey, String subject) {
         String feature = feature(subject);
         if (clubId == null || feature == null) return null;
@@ -36,7 +41,7 @@ public class PositionActivityRecorder {
             if (position == null || !position.isActive()) continue;
             boolean related = grants.findByClubPositionId(position.getClubPositionId()).stream()
                     .anyMatch(g -> g.getFeatureKey().equals(feature) && !"NONE".equals(g.getAccessLevel()));
-            // An explicitly assigned role task is attributed below even without a feature-wide operator grant.
+            // 직책 지정 업무는 기능 전체 운영 권한이 없어도 아래 기록 단계에서 해당 직책에 귀속한다.
             if (related || "TODO".equals(feature)) {
                 var history = histories.findOpenHistories(actor.actorClubMemberId(), position.getClubPositionId()).stream().findFirst().orElse(null);
                 relevant.add(new Role(position.getClubPositionId(), history == null ? null : history.getClubMemberPositionHistoryId(), position.getDisplayName()));
@@ -45,6 +50,13 @@ public class PositionActivityRecorder {
         return new Context(clubId, actor.actorClubProfileId(), actor.actorDisplayName(), feature, List.copyOf(relevant), LocalDateTime.now());
     }
 
+    /**
+     * 성공한 작업을 담당 직책의 연속 활동 기록에 귀속시킨다.
+     *
+     * 처리 규칙: 담당 직책이 명시된 업무는 해당 직책에 우선 기록하고, 그 외 작업은 포착한 기능 관련 직책별로 기록한다.
+     *
+     * 주의: 작업자가 현재 해당 직책을 맡지 않았어도 직책 지정 업무의 처리 기록은 그 직책에 남는다.
+     */
     public void record(Context context, String subject, String action, String detail, Long todoId) {
         if (context == null) return;
         var todo = todoId == null ? null : todos.findByTodoItemIdAndClubId(todoId, context.clubId()).orElse(null);
@@ -65,6 +77,11 @@ public class PositionActivityRecorder {
             append(context.clubId(), role.id(), role.historyId(), context.actorId(), context.actorName(), role.name(), context.feature(), action, subject, detail, todoId, context.occurredAt());
         }
     }
+    /**
+     * 당시 담당자·직책명과 원본 참조를 직책 활동 원장에 저장한다.
+     *
+     * 처리 규칙: 현재 요청의 사용자·운영자 사용 모드를 포함하며 원본 컨텍스트가 없으면 업무 ID를 참조로 사용한다.
+     */
     public void append(Long clubId, Long positionId, Long historyId, Long actorId, String actorName, String positionName,
             String feature, String action, String subject, String detail, Long todoId, LocalDateTime at) {
         var source = semo.back.service.feature.activity.biz.ClubActivityContextHolder.currentSnapshot().source();

@@ -29,13 +29,23 @@ public class PersonalAchievementService {
     private final PersonalAchievementRepository awards;
     private final PersonalAchievementProgressService progressService;
 
-    /** Display/selection of owned trophies never depends on re-reading their source ledgers. */
+    /**
+     * 이미 획득한 트로피를 영구 원장 기준으로 반환한다.
+     *
+     * 처리 규칙: 획득 순서로 조회하며 화면 표시·선택을 위해 원본 활동 원장을 다시 집계하지 않는다.
+     */
     public List<Challenge> ownedChallenges(Long profileId) {
         return awards.findByProfileIdOrderByEarnedAtAscPersonalAchievementIdAsc(profileId).stream()
                 .map(PersonalAchievementService::owned).toList();
     }
 
-    /** Only the five fields covered by activity-summary consent are queried. */
+    /**
+     * 활동 요약 공개 동의의 대상인 다섯 지표만 조회한다.
+     *
+     * 처리 규칙: 출석·활동 개월·봉사 분·인정·완료 업무 지표를 제한적으로 집계한다.
+     *
+     * 주의: 이 메소드는 동의 여부를 판정하지 않으므로 호출자가 공개 동의를 먼저 확인해야 한다.
+     */
     public ActivitySummary activitySummary(Long profileId) {
         var values = progressService.load(List.of(profileId), EnumSet.of(Metric.ATTENDANCE, Metric.ACTIVE_MONTHS,
                 Metric.VOLUNTEER_MINUTES, Metric.RECOGNITIONS, Metric.COMPLETED_TODOS),

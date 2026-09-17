@@ -34,7 +34,11 @@ public class ClubPositionAdminController {
     private final ClubPositionService clubPositionService;
     private final ClubPositionAssignmentService clubPositionAssignmentService;
 
-    /** Read-only permission delta for selected members; no assignment is made here. */
+    /**
+     * 선택 회원의 직책·권한 변경 미리보기를 반환한다.
+     *
+     * 처리 규칙: 읽기 전용 미리보기 서비스에 위임하며 이 요청에서 실제 직책을 배정하지 않는다.
+     */
     @PostMapping("/assignments/preview")
     public ResponseDataDTO<ClubPositionAssignmentPreviewResponse> previewAssignments(
             @PathVariable Long clubId, @Valid @RequestBody ClubPositionAssignmentRequest request, UserContext userContext
@@ -42,7 +46,11 @@ public class ClubPositionAdminController {
         return ResponseDataDTO.of(clubPositionAssignmentService.preview(clubId, requireUserKey(userContext), request), "직책 변경 미리보기 성공");
     }
 
-    /** Applies only a still-current preview, atomically across all selected members. */
+    /**
+     * 사용자가 확인한 직책 변경 미리보기를 적용한다.
+     *
+     * 처리 규칙: 현재 상태와 revision을 다시 검사하는 일괄 적용 서비스에 위임하여 선택 회원의 변경을 원자적으로 처리한다.
+     */
     @PutMapping("/assignments")
     public ResponseDataDTO<ClubPositionAssignmentPreviewResponse> applyAssignments(
             @PathVariable Long clubId, @Valid @RequestBody ClubPositionAssignmentRequest request, UserContext userContext

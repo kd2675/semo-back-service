@@ -19,6 +19,11 @@ public class ClubGrowthCoreProjectionService {
     private final ClubGrowthEvidenceRepository clubGrowthEvidenceRepository;
     private final ClubGrowthCorePolicy clubGrowthCorePolicy;
 
+    /**
+     * 모임 활동 근거를 현재 성장 상태로 다시 투영한다.
+     *
+     * 처리 규칙: 별도 트랜잭션에서 성장 행을 잠그거나 초기화하고 정책 평가 결과와 계산 시각을 저장한다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     public void refresh(Long clubId) {
         if (clubId == null) {

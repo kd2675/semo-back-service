@@ -112,6 +112,13 @@ public class ClubMentoringService {
         activity(); return toProgram(program, rights, states(List.of(program.getMentoringProgramId()), id(access)).get(program.getMentoringProgramId()));
     }
 
+    /**
+     * 멘토·멘티 등록과 관계 제안·수락·종결을 처리한다.
+     *
+     * 처리 규칙: 행위 권한과 재시도 키·버전을 확인하고 관계 수락 시 기한·양측 자격을 재검증하며 결과를 이력으로 저장한다.
+     *
+     * 주의: 진행 중인 관계가 남아 있으면 등록 철회나 프로그램 종료를 허용하지 않는다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     @RecordClubActivity(subject = "멘토링 처리")
     @RecordPersonalAchievements(value = {Metric.MENTORS, Metric.MENTEES})

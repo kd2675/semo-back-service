@@ -68,6 +68,11 @@ public class ClubReservationService {
         return toSpace(space);
     }
 
+    /**
+     * 공간과 시간 구간을 검증해 예약 신청을 등록한다.
+     *
+     * 처리 규칙: 공간 잠금 아래 본인의 중복 신청과 이미 승인된 예약의 시간 겹침을 확인한다.
+     */
     @Transactional(transactionManager = "pubTransactionManager")
     @RecordClubActivity(subject = "공간예약")
     public Booking requestBooking(Long clubId, String userKey, BookingRequest request) {
@@ -85,6 +90,13 @@ public class ClubReservationService {
         return toBooking(booking, space, access.clubProfile(), access);
     }
 
+    /**
+     * 예약 승인·이용 완료와 본인 취소를 상태별로 처리한다.
+     *
+     * 처리 규칙: 공간과 예약 행을 순서대로 잠그고 승인 시 시간 중복을 다시 검사하며 이용 완료는 종료 시각 이후에만 허용한다.
+     *
+     * 주의: 시작 시각이 지난 예약의 본인 취소는 거절하고 운영자 처리를 요구한다.
+     */
     @Transactional(transactionManager = "pubTransactionManager")
     @RecordClubActivity(subject = "공간예약")
     public Booking changeStatus(Long clubId, Long bookingId, String userKey, StatusRequest request, boolean selfCancel) {

@@ -41,6 +41,11 @@ public class TournamentFinanceLinkService {
         return clubFinancePermissionService.isFinanceEnabled(clubId);
     }
 
+    /**
+     * 유료 대회 신청에 대응하는 참가비 청구·납부 원장을 확보한다.
+     *
+     * 처리 규칙: 재정 기능이 활성화된 유료 대회만 처리하며 연결 납부 또는 신청 원본의 기존 청구를 재사용해 중복 발행을 피한다.
+     */
     @Transactional(transactionManager = "pubTransactionManager")
     public Long ensureTournamentFeePayment(
             TournamentRecord tournament,

@@ -31,6 +31,13 @@ public class ClubFinanceRecurrenceService {
     private final ClubFinanceSupport clubFinanceSupport;
     private final ClubNotificationPublisher clubNotificationPublisher;
 
+    /**
+     * 반복 회비의 다음 청구와 대상자별 미납 원장을 생성한다.
+     *
+     * 처리 규칙: 원본 청구의 다음 회차가 이미 있으면 중복 생성하지 않고 다음 납기·종료일·회계 기간·수납 계좌를 검증한다.
+     *
+     * 주의: 호출 트랜잭션에 참여하며 이전 납부·면제 상태는 새 회차에 이월하지 않는다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.MANDATORY)
     public void createNextObligation(FinanceObligation source, List<FinancePayment> sourcePayments) {
         if ("NONE".equals(source.getRecurrenceFrequency()) || source.getDueAt() == null) {

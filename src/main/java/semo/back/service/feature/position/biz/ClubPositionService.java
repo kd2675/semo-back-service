@@ -287,6 +287,13 @@ public class ClubPositionService {
         return result;
     }
 
+    /**
+     * 멤버의 직책 배정을 교체하고 담당 기간 이력을 연결한다.
+     *
+     * 처리 규칙: 모임 잠금 아래 제거된 직책의 열린 이력을 종료하고, 새 직책은 당시 이름·직책명과 시작 활동을 저장한다.
+     *
+     * 주의: 같은 모임의 활성 멤버와 사용 중인 직책만 허용하며 기존 직책의 업무 원본은 복제하지 않는다.
+     */
     @Transactional(transactionManager = "pubTransactionManager")
     public void replaceMemberPositions(
             ClubAccessResolver.ClubAccess actorAccess,
@@ -381,7 +388,11 @@ public class ClubPositionService {
                 .forEach(history -> history.close(actorClubProfileId, endedAt));
     }
 
-    /** Serializes role policy edits and assignments with feature and member configuration changes. */
+    /**
+     * 직책 정책과 배정 변경에 공용 모임 잠금을 건다.
+     *
+     * 처리 규칙: 기능 구성·멤버 관리와 같은 모임 행을 사용해 서로 다른 관리 경로의 변경을 직렬화한다.
+     */
     private void lockAssignments(Long clubId) {
         clubRepository.findForUpdate(clubId)
                 .orElseThrow(() -> new SemoException.ResourceNotFoundException("Club", "clubId", clubId));

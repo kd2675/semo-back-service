@@ -119,6 +119,13 @@ public class ClubScheduleAttendanceService {
         return buildEventAttendanceResponse(access, event);
     }
 
+    /**
+     * 운영 권한으로 실제 출석 상태와 확인 정보를 저장한다.
+     *
+     * 처리 규칙: 일정과 참가자 행을 잠그고 대상 활성 회원을 확인하며 현장 참석 등록도 정원·대기 순서를 우회하지 못하게 한다.
+     *
+     * 주의: 출석 표시 해제는 기존 참석 응답을 유지하므로 RSVP 취소와 구분한다.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "일정출석")
     @RecordPersonalAchievements(value = {Metric.ATTENDANCE, Metric.ACTIVE_MONTHS}, scope = RecordPersonalAchievements.Scope.CLUB_PROFILE, targetArgument = 2)

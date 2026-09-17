@@ -149,6 +149,13 @@ public class ClubQualificationService {
         return toClaim(row, access, rights, projection(clubId, List.of(row)), now().toLocalDate());
     }
 
+    /**
+     * 자격 신청의 제출·인정·갱신·취소를 기준 버전과 연결한다.
+     *
+     * 처리 규칙: 제출 시 최신 기준을 확인하고 심사는 최신 제출 이력을 대상으로 하며 갱신 승인 시 이전 인정을 대체 상태로 보존한다.
+     *
+     * 주의: 갱신 인정을 취소해도 대체된 이전 인정이 자동 복구되지는 않는다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     @RecordClubActivity(subject = "활동 자격·수료")
     @RecordPersonalAchievements(value = {Metric.RECOGNITIONS})

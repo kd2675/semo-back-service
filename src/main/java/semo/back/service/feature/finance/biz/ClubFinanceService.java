@@ -621,6 +621,11 @@ public class ClubFinanceService {
         return clubFinanceResponseAssembler.toExpenseRevisionResponses(revisions);
     }
 
+    /**
+     * 지출의 정정 전후 값과 사유를 이력으로 남기고 현재 값을 갱신한다.
+     *
+     * 처리 규칙: 지출 잠금 아래 기존 회계 기간과 변경할 기간의 쓰기 가능 여부를 확인한 뒤 정정 이력과 지출을 함께 저장한다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "재정관리")
     public ClubFinanceExpenseResponse correctFinanceExpense(
@@ -703,6 +708,11 @@ public class ClubFinanceService {
         return clubFinanceResponseAssembler.toFinanceExpenseResponse(expense);
     }
 
+    /**
+     * 지출 원본을 삭제하지 않고 취소 사유와 이력을 남긴다.
+     *
+     * 처리 규칙: 유효한 지출과 열린 회계 기간을 확인하고 VOID 이력 및 취소자·취소 시각을 저장한다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "재정관리")
     public ClubFinanceExpenseResponse voidFinanceExpense(
@@ -780,6 +790,13 @@ public class ClubFinanceService {
         );
     }
 
+    /**
+     * 납부·면제 권한을 구분해 개인 납부 상태와 청구 전체 상태를 동기화한다.
+     *
+     * 처리 규칙: 납부와 청구 행을 잠그고 회계 기간을 검증한 뒤 상태에 맞는 계좌·납부 수단을 반영한다.
+     *
+     * 주의: 다음 반복 회비가 이미 생성된 종료 청구는 미납 상태로 다시 열 수 없다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "재정관리")
     public ClubFinancePaymentResponse updatePaymentStatus(

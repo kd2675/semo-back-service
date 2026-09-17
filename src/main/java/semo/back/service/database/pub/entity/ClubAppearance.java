@@ -31,7 +31,11 @@ public class ClubAppearance extends CommonDateEntity {
         this.themeKey = "base-semo";
     }
 
-    /** Used inside club creation, or while the existing club and appearance rows are write-locked. */
+    /**
+     * 모임의 공유 테마를 변경하고 revision을 증가시킨다.
+     *
+     * 처리 규칙: 모임 생성 중이거나 기존 모임·외관 행에 대한 쓰기 잠금을 확보한 경로에서 호출한다.
+     */
     public void apply(String themeKey) {
         this.themeKey = themeKey;
         this.revision++;

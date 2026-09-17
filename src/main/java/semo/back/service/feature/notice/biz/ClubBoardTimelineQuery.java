@@ -35,6 +35,13 @@ public class ClubBoardTimelineQuery {
             new Source("TOURNAMENT_RECORD", "대회", "TOURNAMENT", "tournament_record", "tournament_record_id", "r.deleted = false and r.approval_status = 'APPROVED' and r.cancelled_at is null", "r.summary_text")
     );
 
+    /**
+     * 게시판 공유 원장과 기능별 항목을 같은 정렬·커서 기준으로 조회한다.
+     *
+     * 처리 규칙: 발행 시각 내림차순, 종류 오름차순, 콘텐츠·게시판 ID 내림차순의 복합 키를 사용해 같은 시각에 등록된 항목도 이어 탐색한다.
+     *
+     * 주의: 호출자가 모임 회원 접근을 검증하고 활성 기능 집합을 전달해야 한다.
+     */
     public Page find(Long clubId, Set<String> enabled, String kind, String search, boolean pinnedOnly, String cursor, int size) {
         var kinds = new LinkedHashMap<String, String>();
         CORE.forEach(s -> { if (enabled.contains(s.feature())) kinds.put(s.feature(), s.label()); });
@@ -85,6 +92,11 @@ public class ClubBoardTimelineQuery {
                 "/clubs/" + clubId + "/more/" + source.route().replace("{id}", Long.toString(id))));
     }
     private record Cursor(LocalDateTime at, String kind, long id, long boardId) {}
+    /**
+     * 외부에서 받은 게시판 커서를 검증된 탐색 위치로 변환한다.
+     *
+     * 처리 규칙: 길이·필드 수·종류 형식·양수 식별자를 검사하고 디코딩 오류를 사용자 입력 오류로 바꾼다.
+     */
     private Cursor decode(String value) {
         if (value == null || value.isBlank()) return null;
         try {

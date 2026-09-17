@@ -121,6 +121,13 @@ public class ClubCarpoolService {
         activity(); return toRide(ride, access, rights(access), states(List.of(ride.getCarpoolRideId()), id(access)).get(ride.getCarpoolRideId()), now);
     }
 
+    /**
+     * 운전자·승객의 권한에 따라 동승 신청과 운행 상태를 변경한다.
+     *
+     * 처리 규칙: 작업 번호 재시도와 버전을 검증하고 승인 시 활성 회원·남은 좌석·시간 충돌을 확인한다.
+     *
+     * 주의: 운행 완료는 승인된 신청만 완료로 남기고 그 외 미처리 신청은 취소로 종결한다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     @RecordClubActivity(subject = "카풀 처리")
     @RecordPersonalAchievements(value = {Metric.DRIVEN_CARPOOLS, Metric.RIDDEN_CARPOOLS})

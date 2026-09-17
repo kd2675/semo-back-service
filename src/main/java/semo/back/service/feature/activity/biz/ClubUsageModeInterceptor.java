@@ -18,6 +18,13 @@ public class ClubUsageModeInterceptor implements HandlerInterceptor {
     private final ClubAccessResolver accessResolver;
     private final ClubMoreSummaryService moreSummary;
 
+    /**
+     * 요청이 사용자 또는 운영자로 수행된 맥락을 검증하고 보관한다.
+     *
+     * 처리 규칙: ADMIN 사용 모드는 실제 모임 관리 자격이나 운영 도구 권한을 확인한 뒤에만 요청 속성에 저장한다.
+     *
+     * 주의: 모드 헤더가 없는 기존 요청은 모드를 추측하지 않으며 이 값만으로 개별 기능 권한을 부여하지 않는다.
+     */
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
         Object variables = request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE);

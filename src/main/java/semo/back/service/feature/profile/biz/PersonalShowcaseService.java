@@ -61,7 +61,13 @@ public class PersonalShowcaseService {
         return new ShowcaseSettings(List.copyOf(body.featuredIds()), goal);
     }
 
-    /** Called inside the submission transaction. Re-submission never inherits previous consent. */
+    /**
+     * 가입 신청 제출에 이번에 선택한 트로피·활동 공개 동의를 연결한다.
+     *
+     * 처리 규칙: 선택이 없으면 빈 트로피와 비공개 동의로 저장하여 재신청이 이전 동의를 자동 상속하지 않게 한다.
+     *
+     * 주의: 가입 신청 저장 트랜잭션 안에서 호출한다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     public void attachToSubmission(ClubJoinRequest request, ShareSelection selection) {
         saveSelection(request, selection == null ? new ShareSelection(List.of(), false) : selection);

@@ -605,6 +605,13 @@ public class ClubTournamentService {
         return clubTournamentViewAssembler.toDetail(access, tournament);
     }
 
+    /**
+     * 대회 참가 신청을 검토하고 승인 시 참가비 원장을 연결한다.
+     *
+     * 처리 규칙: 대회·신청 잠금 아래 검토 권한과 상태를 확인하며 승인 요청도 정원이 차면 대기로 전환한다.
+     *
+     * 주의: 반려 시 미납 참가비를 면제하고 남은 자리의 대기 신청을 다시 검토 대상으로 올린다.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "대회관리")
     @RecordPersonalAchievements(value = {Metric.TOURNAMENTS, Metric.TOURNAMENT_PODIUMS, Metric.TOURNAMENT_WINS})
@@ -962,6 +969,13 @@ public class ClubTournamentService {
                 .orElse(0) + 1;
     }
 
+    /**
+     * 대회의 빈자리에 맞춰 대기 신청을 검토 가능한 접수 상태로 전환한다.
+     *
+     * 처리 규칙: 접수·승인 신청을 점유 인원으로 계산하고 대기 순번·신청 ID 순서로 승급한 뒤 남은 대기 순번을 정리한다.
+     *
+     * 주의: 일정 참석의 자동 확정과 달리 대회는 APPLIED로 이동하므로 참가 승인 검토가 여전히 필요하다.
+     */
     private void promoteWaitlist(TournamentRecord tournament, Long actorClubProfileId) {
         List<TournamentApplication> applications = tournamentApplicationRepository
                 .findByTournamentRecordIdOrderByCreateDateAscTournamentApplicationIdAsc(tournament.getTournamentRecordId());

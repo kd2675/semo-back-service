@@ -57,6 +57,11 @@ public class ClubPositionPermissionEvaluator {
         return clubId != null && clubId > 0;
     }
 
+    /**
+     * 모임 관리자 또는 직책의 유효 권한으로 요청 기능의 수행 가능 여부를 판단한다.
+     *
+     * 처리 규칙: 모임 관리자는 허용하고, 일반 멤버는 현재 배정된 직책의 capability 집합을 검사한다.
+     */
     public boolean hasPermission(
             ClubAccessResolver.ClubAccess access,
             ClubCapability capability
@@ -84,6 +89,11 @@ public class ClubPositionPermissionEvaluator {
         return Arrays.stream(capabilities).anyMatch(granted::contains);
     }
 
+    /**
+     * 회원에게 현재 유효한 직책 권한을 타입이 있는 capability 집합으로 반환한다.
+     *
+     * 처리 규칙: 저장된 권한 키를 변환하되 인식하지 못하는 키는 권한으로 취급하지 않는다.
+     */
     public Set<ClubCapability> getCapabilitiesForMember(Long clubId, Long clubMemberId) {
         return clubPositionPermissionRepository.findEffectivePermissionKeys(clubId, clubMemberId).stream()
                 .map(ClubCapability::fromPermissionKey)
@@ -92,8 +102,11 @@ public class ClubPositionPermissionEvaluator {
     }
 
     /**
-     * Read-only compatibility view for response composition and migration tests.
-     * Authorization decisions should use the typed capability methods above.
+     * 응답 구성과 호환성 검증에 사용할 권한 키 목록을 반환한다.
+     *
+     * 처리 규칙: 유효 capability에서 문자열 키를 추출하는 읽기 전용 표현이다.
+     *
+     * 주의: 실제 인가 판단은 문자열 비교보다 capability 기반 메소드를 사용한다.
      */
     public Set<String> getPermissionKeysForMember(Long clubId, Long clubMemberId) {
         return getCapabilitiesForMember(clubId, clubMemberId).stream()

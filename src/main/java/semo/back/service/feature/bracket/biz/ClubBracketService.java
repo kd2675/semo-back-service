@@ -266,6 +266,11 @@ public class ClubBracketService {
         return buildDetail(access, saved);
     }
 
+    /**
+     * 승인 대기 대진표의 공개 승인 또는 반려를 처리한다.
+     *
+     * 처리 규칙: 검토 권한과 잠긴 대진표의 현재 상태를 검사하고 반려 사유·검토자·시각을 저장한 뒤 작성자에게 결과를 알린다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "대진표")
     public BracketDetailResponse reviewBracket(

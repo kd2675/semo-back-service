@@ -43,6 +43,11 @@ public class ClubTodoRecurrenceService {
         return value;
     }
 
+    /**
+     * 반복 설정 변경에 맞춰 기준 일자와 다음 생성 시각을 갱신한다.
+     *
+     * 처리 규칙: 이미 다음 회차가 있으면 이전 회차의 반복 설정 변경을 거절하고 날짜 기준 반복의 마지막 회차에만 다음 생성 시각을 둔다.
+     */
     public void configure(TodoItem next, TodoItem previous, LocalDateTime dueAt, LocalDateTime workStartAt) {
         boolean changed = previous == null || hasConfigurationChanged(previous, next.getRecurrenceFrequency(), next.getRecurrenceInterval(), next.getRecurrenceEndDate())
                 || !normalizeMode(previous.getRecurrenceMode()).equals(normalizeMode(next.getRecurrenceMode()))
@@ -56,6 +61,11 @@ public class ClubTodoRecurrenceService {
                 ? nextCalendarDate(next) : null);
     }
 
+    /**
+     * 날짜 기준 반복 업무의 다음 생성일 자정을 계산한다.
+     *
+     * 처리 규칙: 매월 반복은 최초 기준 일을 유지하되 짧은 달에서는 말일로 제한하고 반복 종료일을 넘으면 다음 시각을 반환하지 않는다.
+     */
     public LocalDateTime nextCalendarDate(TodoItem item) {
         LocalDate anchor = recurrenceAnchorDate(item.getDueAt(), item.getWorkStartAt());
         if (anchor == null || RECURRENCE_NONE.equals(normalizedRecurrenceFrequency(item))) return null;
@@ -96,6 +106,13 @@ public class ClubTodoRecurrenceService {
                 || !Objects.equals(current.getRecurrenceEndDate(), recurrenceEndDate);
     }
 
+    /**
+     * 완료 후 생성 방식의 업무가 끝났을 때 다음 회차를 만든다.
+     *
+     * 처리 규칙: 완료 상태와 반복 주기를 검사하며 CALENDAR 방식은 완료 처리에서 새 회차를 생성하지 않는다.
+     *
+     * 주의: 기존 업무 변경과 같은 트랜잭션에서 호출해야 한다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.MANDATORY)
     public TodoItem createNextTodo(TodoItem completed, Long actorClubProfileId) {
         String recurrenceFrequency = normalizedRecurrenceFrequency(completed);
@@ -110,10 +127,18 @@ public class ClubTodoRecurrenceService {
         return createOccurrence(current, current.getCreatedByClubProfileId(), true);
     }
 
+    /**
+     * 이전 회차를 연결한 새 업무와 담당·체크리스트를 생성한다.
+     *
+     * 처리 규칙: 같은 원본의 다음 회차가 이미 있으면 재사용하고, 직책 담당은 유지하면서 일정 링크와 체크리스트 완료 상태는 새 회차에 이월하지 않는다.
+     *
+     * 주의: 날짜 기준 반복에서는 비활성 개인 담당자를 제외하고 다음 생성 시각을 새 회차로 넘긴다.
+     */
     private TodoItem createOccurrence(TodoItem completed, Long actorClubProfileId, boolean calendar) {
         String recurrenceFrequency = normalizedRecurrenceFrequency(completed);
         TodoItem existing = todoItemRepository.findByRecurrenceSourceTodoItemId(completed.getTodoItemId())
                 .orElse(null);
+        // 재시도는 이미 생성된 자식 회차를 반환해 담당자와 체크리스트의 중복 생성을 막는다.
         if (existing != null) {
             return existing;
         }
@@ -221,6 +246,11 @@ public class ClubTodoRecurrenceService {
                 .toList());
     }
 
+    /**
+     * 반복 업무의 체크리스트 구성을 새 회차에 복사한다.
+     *
+     * 처리 규칙: 내용과 순서는 유지하되 완료 여부·완료자·완료 시각은 초기화하여 이전 회차의 수행 결과와 분리한다.
+     */
     private void cloneChecklist(Long sourceTodoItemId, Long nextTodoItemId) {
         List<TodoChecklistItem> sourceItems = todoChecklistItemRepository
                 .findByTodoItemIdOrderBySortOrderAscTodoChecklistItemIdAsc(sourceTodoItemId);

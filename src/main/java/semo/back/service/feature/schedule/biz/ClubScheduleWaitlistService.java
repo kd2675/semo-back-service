@@ -30,12 +30,27 @@ public class ClubScheduleWaitlistService {
     private final ClubFeatureService features;
     private final ClubNotificationPublisher notifications;
 
+    /**
+     * 모임에 속한 일정 행을 잠그고 참석 변경의 직렬화 기준으로 반환한다.
+     *
+     * 처리 규칙: 정원 검사와 대기 승급을 실행하는 호출 경로에서 같은 일정 행 잠금을 공유한다.
+     *
+     * 주의: 반환 뒤의 변경 작업이 끝날 때까지 호출 트랜잭션을 유지해야 한다.
+     */
     public ClubScheduleEvent lock(Long clubId, Long eventId) {
         return events.findForUpdate(eventId, clubId).orElseThrow(() -> new SemoException.ResourceNotFoundException("ScheduleEvent", "eventId", eventId));
     }
 
+    /**
+     * 참석 응답을 정원과 기존 대기 순서에 맞게 저장한다.
+     *
+     * 처리 규칙: 기존 대기자를 먼저 정리·승급한 뒤 신규 참석의 정원 초과를 WAITLISTED로 바꾸고, 저장 후 빈자리를 다시 배정한다.
+     *
+     * 주의: 호출자가 일정 행 잠금을 보유해야 하며 같은 대기 신청 재전송으로 순번을 새로 부여하지 않는다.
+     */
     public String respond(ClubScheduleEvent event, Long profileId, String requested) {
         if (!ScheduleWaitlistState.open(event)) throw new SemoException.ValidationException("참석 응답이 마감된 일정입니다.");
+        // 신규 신청보다 기존 대기자에게 먼저 빈자리를 배정해야 선착순이 유지된다.
         reconcileLocked(event);
         var rows = rows(event);
         var current = rows.stream().filter(p -> p.getClubProfileId().equals(profileId)).findFirst().orElse(null);
@@ -51,11 +66,21 @@ public class ClubScheduleWaitlistService {
         return result;
     }
 
+    /**
+     * 정원 변경이 이미 확정된 참석자를 밀어내지 않는지 검증한다.
+     *
+     * 처리 규칙: 제한 없음은 허용하고 유한 정원은 1명 이상이어야 하며, 변경한 정원이 현재 확정 참석 수보다 작으면 거절한다.
+     */
     public void validateCapacityChange(ClubScheduleEvent event, Integer limit) {
         if (limit != null && limit < 1) throw new SemoException.ValidationException("정원은 1명 이상이거나 제한 없음이어야 합니다.");
         if (limit != null && !java.util.Objects.equals(limit, event.getAttendeeLimit()) && limit < going(rows(event))) throw new SemoException.ValidationException("확정된 참석 인원보다 정원을 줄일 수 없습니다.");
     }
 
+    /**
+     * 현장 출석 처리가 참석 정원과 대기 순서를 우회하지 않는지 확인한다.
+     *
+     * 처리 규칙: 이미 확정된 참석자는 허용하되 신규 출석 대상은 대기자가 있거나 정원이 찼으면 거절한다.
+     */
     public void requireAvailableForAttendance(ClubScheduleEvent event, ClubEventParticipant current) {
         if (current != null && "GOING".equals(current.getParticipationStatus())) return;
         var rows = rows(event);
@@ -68,13 +93,20 @@ public class ClubScheduleWaitlistService {
         if (features.isFeatureEnabled(clubId, "SCHEDULE_MANAGE")) reconcileLocked(event);
     }
 
-    /** Caller holds the event row lock; source status and notifications commit together. */
+    /**
+     * 탈퇴·마감·빈자리 변화에 맞춰 일정 대기열을 정리한다.
+     *
+     * 처리 규칙: 응답 가능한 일정에서는 순번대로 빈자리를 배정하고, 마감된 일정에서는 대기를 취소하며 상태 변경과 알림을 함께 저장한다.
+     *
+     * 주의: 호출자가 일정 행 잠금을 보유해야 하며 확인된 과거 출석을 탈퇴만으로 취소하지 않는다.
+     */
     public void reconcileLocked(ClubScheduleEvent event) {
         var rows = rows(event);
         var active = rows.isEmpty() ? java.util.Set.<Long>of() : profiles.findMemberDisplays(event.getClubId(), rows.stream().map(ClubEventParticipant::getClubProfileId).toList()).stream()
                 .filter(p -> p.active()).map(p -> p.clubProfileId()).collect(Collectors.toSet());
         for (var row : rows) if (!active.contains(row.getClubProfileId()) && ("GOING".equals(row.getParticipationStatus()) && ScheduleWaitlistState.open(event) && row.getAttendanceStatus() == null || "WAITLISTED".equals(row.getParticipationStatus()))) row.respond("CANCELED", null, null);
         var waiting = rows.stream().filter(p -> "WAITLISTED".equals(p.getParticipationStatus())).sorted(ScheduleWaitlistState.ORDER).toList();
+        // 마감 뒤 생긴 빈자리는 새 참석으로 채우지 않고 남은 대기만 종료한다.
         if (!ScheduleWaitlistState.open(event)) {
             for (var row : waiting) { row.respond("CANCELED", null, null); notify(event, row, false); }
             return;
@@ -90,6 +122,13 @@ public class ClubScheduleWaitlistService {
                 "SCHEDULE_EVENT", event.getEventId(), "/clubs/" + event.getClubId() + "/schedule/" + event.getEventId(),
                 "schedule-waitlist:" + event.getEventId() + ":" + row.getClubEventParticipantId() + ":" + row.getWaitlistOrder() + ":" + promoted));
     }
+    /**
+     * 일정 삭제로 대기가 종료됨을 대기자에게 알린다.
+     *
+     * 처리 규칙: 현재 WAITLISTED 대상에 삭제 전용 중복 방지 키를 사용한 알림을 생성한다.
+     *
+     * 주의: 이 메소드는 삭제 안내를 담당하며 일정 삭제 자체는 호출자가 수행한다.
+     */
     public void closeForDeletion(ClubScheduleEvent event) {
         for (var row : rows(event)) if ("WAITLISTED".equals(row.getParticipationStatus())) {
             notifications.notifyClubProfile(row.getClubProfileId(), new NotificationCommand(event.getClubId(), "SCHEDULE_WAITLIST_CLOSED", "대기 중인 일정이 삭제됐습니다",

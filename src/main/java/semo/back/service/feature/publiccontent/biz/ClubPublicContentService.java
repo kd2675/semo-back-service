@@ -30,6 +30,13 @@ public class ClubPublicContentService {
     @PersistenceContext(unitName = "pubEntityManager")
     private EntityManager entityManager;
 
+    /**
+     * 활성 더보기 기능의 회원 공개 항목을 모임 범위에서 조회한다.
+     *
+     * 처리 규칙: 활성 멤버를 확인하고 허용된 원본 정의의 공개 조건·필드만 합쳐 검색한다.
+     *
+     * 주의: 여기서 공개는 인터넷 전체 공개가 아니라 해당 모임 회원에게 제공 가능한 범위를 뜻한다.
+     */
     public PublicContentFeed board(Long clubId, String userKey, String kind, String search, int page) {
         accessResolver.requireActiveMember(clubId, userKey);
         if (page < 0 || page > 100000 || search.length() > 100) throw new SemoException.ValidationException("검색 조건을 확인해주세요.");

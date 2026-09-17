@@ -102,7 +102,13 @@ public class ClubService {
     private final ClubProfileProvisioner clubProfileProvisioner;
     private final ClubGrowthCoreQueryService clubGrowthCoreQueryService;
 
-    /** Create the club, owner and initial theme atomically; never follow creation with a separate theme request. */
+    /**
+     * 모임·모임장·모임 프로필과 초기 테마를 한 트랜잭션에서 생성한다.
+     *
+     * 처리 규칙: 활성 계정을 잠그고 분류·지역·테마를 검증한 뒤 성장 기본값과 소유자 소속을 함께 저장한다.
+     *
+     * 주의: 생성 후 별도 테마 수정 요청에 의존하지 않으며 기본 테마는 별도 외관 행 없이 표현할 수 있다.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordPersonalAchievements(value = {Metric.JOINED_CLUBS}, scope = RecordPersonalAchievements.Scope.ACTOR)
     public ClubCreateResponse createClub(String userKey, String userName, CreateClubRequest request) {

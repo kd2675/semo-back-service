@@ -39,6 +39,11 @@ public class ClubContentReadService {
     private final ClubProfileRepository clubProfileRepository;
     private final ImageFileUrlResolver imageFileUrlResolver;
 
+    /**
+     * 게시판 항목의 회원별 최초·최근 읽음 정보를 기록한다.
+     *
+     * 처리 규칙: 모임 멤버와 항목 소속을 확인하고 기존 읽음 행을 갱신하여 반복 열람을 별도 독자로 집계하지 않는다.
+     */
     @Transactional(transactionManager = "pubTransactionManager")
     public BoardItemReadResponse recordBoardItemRead(Long clubId, Long boardItemId, String userKey) {
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);

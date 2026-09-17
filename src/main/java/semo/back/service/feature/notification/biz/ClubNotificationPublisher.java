@@ -38,6 +38,13 @@ public class ClubNotificationPublisher {
         notifyProfile(clubMember.getProfileId(), command);
     }
 
+    /**
+     * 계정·모임 수신 설정을 반영해 앱 알림 원장에 기록한다.
+     *
+     * 처리 규칙: 수신자별 이벤트 키로 중복을 확인하고 이동 경로와 표시 문자열을 정규화한 뒤 저장한다.
+     *
+     * 주의: 이 메소드는 기기 푸시를 직접 전송하지 않으며 푸시 전달은 별도 처리 경로가 담당한다.
+     */
     public void notifyProfile(Long recipientProfileId, NotificationCommand command) {
         if (recipientProfileId == null || recipientProfileId < 1) {
             throw new SemoException.ValidationException("알림 수신자 정보가 올바르지 않습니다.");

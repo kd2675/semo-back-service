@@ -24,6 +24,13 @@ public class ClubContentShareService {
     private final ClubBoardItemReadRepository clubBoardItemReadRepository;
     private final ClubCalendarItemRepository clubCalendarItemRepository;
 
+    /**
+     * 콘텐츠의 게시판 노출 선택을 공유 원장에 반영한다.
+     *
+     * 처리 규칙: 공유하면 원본 종류·ID에 대응하는 항목을 갱신 또는 생성하고 해제하면 게시판 공유 연결을 제거한다.
+     *
+     * 주의: 원본 콘텐츠의 생성·수정은 해당 도메인 서비스가 담당한다.
+     */
     @Transactional(transactionManager = "pubTransactionManager")
     public void syncBoardShare(Long clubId, String contentType, Long contentId, boolean shared) {
         if (shared) {

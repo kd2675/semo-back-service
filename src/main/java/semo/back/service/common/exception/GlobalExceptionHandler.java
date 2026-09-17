@@ -118,6 +118,13 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(errorResponse, HttpStatus.METHOD_NOT_ALLOWED);
     }
 
+    /**
+     * 예상하지 못한 서버 예외를 공통 오류 응답으로 변환한다.
+     *
+     * 처리 규칙: 서버 로그에는 원인 예외를 남기고 클라이언트에는 공통 INTERNAL_SERVER_ERROR 코드와 일반 메시지를 반환한다.
+     *
+     * 주의: 내부 예외 메시지나 스택을 응답 본문에 그대로 포함하지 않는다.
+     */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ResponseErrorDTO> handleGlobalException(Exception ex) {
         log.error("Unexpected exception occurred", ex);

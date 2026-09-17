@@ -60,6 +60,11 @@ public class ClubDashboardService {
         );
     }
 
+    /**
+     * 운영자가 지정한 홈 범위의 위젯 배치를 저장한다.
+     *
+     * 처리 규칙: 모임 관리자 권한을 확인한 뒤 해당 범위의 카탈로그와 활성 기능을 기준으로 요청 위젯을 검증한다.
+     */
     @Transactional(transactionManager = "pubTransactionManager")
     public ClubDashboardEditorResponse updateDashboardWidgetLayout(
             Long clubId,
@@ -101,6 +106,11 @@ public class ClubDashboardService {
         );
     }
 
+    /**
+     * 활성 기능 변경에 맞춰 회원 홈 위젯 원장을 정리한다.
+     *
+     * 처리 규칙: 누락된 기본 위젯 행을 보충하고 현재 사용할 수 없는 기능의 위젯을 비활성화한다.
+     */
     @Transactional(transactionManager = "pubTransactionManager")
     public void syncWidgetsForClub(Long clubId) {
         List<DashboardWidgetCatalog> userScopeCatalogs = getCatalogsByScope(SCOPE_USER_HOME);

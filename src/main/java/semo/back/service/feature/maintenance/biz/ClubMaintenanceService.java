@@ -179,6 +179,13 @@ public class ClubMaintenanceService {
         return originalReport(ticket, access);
     }
 
+    /**
+     * 시설 수리의 배정·조치 제출·검증·재작업을 구분해 기록한다.
+     *
+     * 처리 규칙: 시설과 접수 행을 잠근 뒤 작업 번호·버전·행위 권한을 검증하고 각 단계의 담당자 또는 운영자에게 알린다.
+     *
+     * 주의: 조치 제출은 검증 대기이며 운영자의 확인이 끝나야 해결 상태가 된다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     @RecordClubActivity(subject = "시설 수리 처리")
     public TicketEvent command(Long clubId, Long ticketId, String userKey, EventRequest request) {

@@ -324,6 +324,11 @@ public class ClubHandoverService {
         return toTermResponse(term);
     }
 
+    /**
+     * 진행 중인 운영 임기를 종료하고 마감 당시 통계를 보존한다.
+     *
+     * 처리 규칙: 모임 잠금 아래 현재 ACTIVE 상태를 확인하고 통계 스냅샷을 저장한 다음 종료자·종료 시각을 기록한다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "운영임기")
     public ClubOperatingTermResponse closeTerm(Long clubId, Long termId, String userKey) {
@@ -443,6 +448,11 @@ public class ClubHandoverService {
         return loadNoteResponse(clubId, note);
     }
 
+    /**
+     * 인계 기록을 보완하면서 수정 전후 내용을 이력으로 보존한다.
+     *
+     * 처리 규칙: 모임 잠금과 revision 검사 뒤 참조 스냅샷을 갱신하며 전달된 기록의 직책 변경이나 초안 복귀는 허용하지 않는다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "인수인계")
     public ClubHandoverNoteResponse updateHandoverNote(
@@ -483,6 +493,11 @@ public class ClubHandoverService {
         return loadNoteResponse(clubId, note);
     }
 
+    /**
+     * 최신 인계 준비 버전에 대한 본인 또는 운영자의 대리 확인을 기록한다.
+     *
+     * 처리 규칙: revision과 READY 상태를 확인하고 확인 전후 이력을 남기며 대리 확인에는 사유를 요구한다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "인수인계")
     public ClubHandoverNoteResponse acknowledgeHandoverNote(Long clubId, Long noteId, String userKey, semo.back.service.feature.handover.vo.HandoverReviewRequest request) {
@@ -528,6 +543,13 @@ public class ClubHandoverService {
         );
     }
 
+    /**
+     * 임기 이관 항목 자체의 해결·재개 상태를 변경한다.
+     *
+     * 처리 규칙: 해당 모임의 이관 원장에 해결자와 시각을 기록하거나 해제한다.
+     *
+     * 주의: 연결된 실제 업무의 완료 상태를 변경하거나 완료 여부를 검증하는 처리는 아니다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "인수인계")
     public ClubTermCarryoverItemResponse updateCarryoverStatus(

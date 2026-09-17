@@ -123,6 +123,13 @@ public class ClubDutyService {
         activity(); return toShift(shift, access, now);
     }
 
+    /**
+     * 당번 신청·대체·배정·종결을 하나의 상태 변경 경로로 처리한다.
+     *
+     * 처리 규칙: 작업 번호·행위자·요청 해시와 버전을 검증하고 승인 시 공석·중복 배정·시간 충돌을 다시 확인한 뒤 이력과 알림을 저장한다.
+     *
+     * 주의: 대체 승인은 기존 배정 해제와 새 배정을 함께 수행하며 당번 종결은 남은 신청도 정리한다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     @RecordClubActivity(subject = "교대·당번 처리")
     @RecordPersonalAchievements(value = {Metric.COMPLETED_DUTIES})

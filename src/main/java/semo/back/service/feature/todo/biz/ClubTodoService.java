@@ -857,6 +857,13 @@ public class ClubTodoService {
         );
     }
 
+    /**
+     * 운영 권한으로 업무 상태를 변경하고 반복 회차 처리를 연결한다.
+     *
+     * 처리 규칙: 업무 행 잠금 아래 전이 규칙을 검사하며 완료 시 완료 기준 반복을 생성하고, 날짜 기준 반복은 별도 생성 흐름을 유지한다.
+     *
+     * 주의: 완료 기준 반복의 다음 회차가 이미 만들어졌다면 이전 회차를 다시 열 수 없다.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "할 일관리")
     @RecordPersonalAchievements(value = {Metric.COMPLETED_TODOS})

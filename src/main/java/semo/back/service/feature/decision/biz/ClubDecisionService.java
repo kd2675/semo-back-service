@@ -148,6 +148,13 @@ public class ClubDecisionService {
         return loadResponse(clubId, saved.getDecisionRecordId());
     }
 
+    /**
+     * 확정 전 의사결정 초안과 참여자·참조 구성을 수정한다.
+     *
+     * 처리 규칙: 모임과 기록을 잠근 뒤 초안 상태만 허용하고 수정된 관련 원본을 다시 검증한다.
+     *
+     * 주의: 확정·보관된 결정의 정정은 원문 수정 대신 대체 결정을 작성해야 한다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "회의록·결정")
     public DecisionRecordResponse updateRecord(
@@ -183,6 +190,11 @@ public class ClubDecisionService {
         return loadResponse(clubId, record.getDecisionRecordId());
     }
 
+    /**
+     * 결정자를 확인하고 의사결정 초안을 확정한다.
+     *
+     * 처리 규칙: 모임·기록 잠금 아래 대체 대상이 여전히 확정 상태인지 검사하고 이전 결정의 대체 처리와 새 결정 확정을 함께 수행한다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "회의록·결정")
     public DecisionRecordResponse confirmRecord(Long clubId, Long decisionRecordId, String userKey) {

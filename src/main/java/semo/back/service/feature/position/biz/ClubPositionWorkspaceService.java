@@ -58,6 +58,13 @@ public class ClubPositionWorkspaceService {
         return buildWorkspace(clubId, userKey, positionId, beforeId, actorId, query, true);
     }
 
+    /**
+     * 직책의 담당 기간·활동 이력·미완료 업무를 한 작업 화면으로 구성한다.
+     *
+     * 처리 규칙: 회원은 현재 맡은 활성 직책만 조회하고, 과거 활동도 해당 직책의 현재 활성 기능 범위로 제한한다.
+     *
+     * 주의: 기록에서 원본으로 가는 링크는 원본의 현재 접근 권한을 다시 확인해 제공한다.
+     */
     private Workspace buildWorkspace(Long clubId, String userKey, Long positionId, Long beforeId, Long actorId, String query, boolean adminMode) {
         var access = accessResolver.requireActiveMember(clubId, userKey);
         var mine = assignments.findByClubMemberId(access.membership().getClubMemberId()).stream().map(a -> a.getClubPositionId()).toList();
@@ -79,7 +86,7 @@ public class ClubPositionWorkspaceService {
         for (var grant : grants.findByClubPositionId(selected)) {
             if (!"NONE".equals(grant.getAccessLevel()) && features.isFeatureEnabled(clubId, grant.getFeatureKey())) allowedFeatures.add(grant.getFeatureKey());
         }
-        // Only the position's current operational scope is readable, including historical events.
+        // 과거 활동도 현재 직책에 허용된 기능 범위로 제한해 권한 해제 뒤의 정보 노출을 막는다.
         var slice = activities.feed(clubId, selected, allowedFeatures, beforeId, actorId, search, PageRequest.of(0, 20));
         var events = slice.getContent().stream().map(a -> {
             var source = sources.resolve(access, selected, a, adminMode);
@@ -105,6 +112,11 @@ public class ClubPositionWorkspaceService {
         return new WorkPage(page, items.size() > 20 ? page.getLast().id() : null);
     }
 
+    /**
+     * 선택한 직책에 속한 업무와 관련 결정의 접근 가능한 상세를 반환한다.
+     *
+     * 처리 규칙: 직책 열람 자격과 업무의 모임·담당 직책을 확인하며 상태 변경 가능 여부는 운영 권한 또는 실제 담당 여부로 계산한다.
+     */
     public WorkDetail workDetail(Long clubId, String userKey, Long positionId, Long todoId, boolean admin) {
         var access = requireWorkspacePosition(clubId, userKey, positionId, admin);
         features.requireFeatureEnabled(clubId, "TODO", "직책 업무");
@@ -127,6 +139,11 @@ public class ClubPositionWorkspaceService {
         return access;
     }
 
+    /**
+     * 직책을 담당 주체로 하는 업무를 기존 할 일 생성 경로로 등록한다.
+     *
+     * 처리 규칙: 모임 잠금 아래 활성 직책과 생성·배정 권한을 검사하고 공용 업무 명령에 위임해 반복·검증 규칙을 공유한다.
+     */
     @Transactional(transactionManager = "pubTransactionManager")
     public Long createWork(Long clubId, String userKey, Long positionId, WorkRequest request) {
         clubs.findForUpdate(clubId).orElseThrow(() -> new SemoException.ResourceNotFoundException("모임", "clubId", clubId));
@@ -135,7 +152,7 @@ public class ClubPositionWorkspaceService {
         if (!position.isActive() || !todoPermissions.canCreateTodo(access) || !todoPermissions.canAssignTodo(access)) {
             throw new SemoException.ForbiddenException("직책 업무를 등록할 권한이 없습니다.");
         }
-        // Use the original task command so recurrence, validation and feature boundaries stay shared.
+        // 기존 업무 생성 경로를 사용해야 반복·배정·기능 활성 검증이 직책 화면에서도 동일하게 적용된다.
         var created = todoService.createPositionTodo(clubId, userKey,
                 new CreateClubTodoRequest(request.title(), request.description(), "OPERATIONS", "DIRECT_ASSIGN", null, request.dueAt()), position);
         return created.todoItemId();

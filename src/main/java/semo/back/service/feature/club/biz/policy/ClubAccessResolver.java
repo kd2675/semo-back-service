@@ -31,6 +31,13 @@ public class ClubAccessResolver {
     private final ClubProfileRepository clubProfileRepository;
     private final ProfileUserRepository profileUserRepository;
 
+    /**
+     * 활성 모임과 멤버십을 확인하고 계정·모임 프로필을 묶어 반환한다.
+     *
+     * 처리 규칙: 계정 ID, 멤버십 ID, 모임 프로필 ID를 각각 조회하며 비활성 모임이나 탈퇴 멤버는 접근 대상으로 인정하지 않는다.
+     *
+     * 주의: 활성 멤버의 프로필 누락은 정상적인 미가입 상태가 아니라 데이터 정합성 오류로 처리한다.
+     */
     public ClubAccess requireActiveMember(Long clubId, String userKey) {
         ProfileUser profileUser = profileUserRepository.findByUserKey(userKey)
                 .orElseThrow(() -> new SemoException.ResourceNotFoundException("ProfileUser", "userKey", userKey));
@@ -44,6 +51,13 @@ public class ClubAccessResolver {
         return new ClubAccess(club, membership, clubProfile, profileUser);
     }
 
+    /**
+     * 현재 모임의 소유자·관리자 접근을 검증한다.
+     *
+     * 처리 규칙: 활성 멤버 검증을 먼저 수행한 뒤 모임 멤버십의 역할 코드를 검사한다.
+     *
+     * 주의: 계정의 전역 ADMIN 역할이나 위임 직책 권한을 모임 관리자 자격으로 대신 사용하지 않는다.
+     */
     public ClubAccess requireAdmin(Long clubId, String userKey) {
         ClubAccess access = requireActiveMember(clubId, userKey);
         if (!ADMIN_ROLE_CODES.contains(access.membership().getRoleCode())) {

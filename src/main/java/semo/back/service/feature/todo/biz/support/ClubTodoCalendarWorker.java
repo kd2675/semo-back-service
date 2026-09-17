@@ -18,6 +18,11 @@ public class ClubTodoCalendarWorker {
     private final TodoItemRepository todos;
     private final ClubTodoCalendarService service;
 
+    /**
+     * 한국 시간 기준 생성 예정 시각이 지난 반복 업무를 찾아 생성 서비스에 넘긴다.
+     *
+     * 처리 규칙: 한 번에 최대 50개 원본을 조회하고 각 원본의 잠금·회차 보충은 서비스에 위임하며 한 건 실패로 나머지를 중단하지 않는다.
+     */
     @Scheduled(initialDelayString = "${semo.todo.recurrence.initial-delay-ms:60000}", fixedDelayString = "${semo.todo.recurrence.poll-ms:60000}")
     public void generateDue() {
         var now = LocalDateTime.now(ZoneId.of("Asia/Seoul"));

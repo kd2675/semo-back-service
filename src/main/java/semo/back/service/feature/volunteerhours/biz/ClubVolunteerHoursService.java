@@ -103,6 +103,11 @@ public class ClubVolunteerHoursService {
         activity(); return toClaim(row, access, rights, Set.of(id(access)), latest(List.of(row)).getOrDefault(row.getVolunteerTimeClaimId(), List.of()));
     }
 
+    /**
+     * 봉사시간의 제출·인정·보완·취소를 근거 이력과 함께 처리한다.
+     *
+     * 처리 규칙: 최신 제출 또는 인정 이력을 대상으로 검증하고 인정 시 시간 구간 중복을 막으며 인정·취소 시간을 양수·음수 변화량으로 남긴다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     @RecordClubActivity(subject = "봉사·활동 시간")
     @RecordPersonalAchievements(value = {Metric.VOLUNTEER_MINUTES})

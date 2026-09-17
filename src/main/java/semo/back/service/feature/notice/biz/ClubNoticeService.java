@@ -497,6 +497,13 @@ public class ClubNoticeService {
         return imageFinalizeClient.finalizeImage(normalized, NOTICE_IMAGE_TARGET_DIR).fileName();
     }
 
+    /**
+     * 공지의 게시판·일정 노출 선택을 공용 공유 원장에 동기화한다.
+     *
+     * 처리 규칙: 각 노출 플래그와 삭제 상태를 함께 확인해 삭제된 공지의 공유 연결도 해제한다.
+     *
+     * 주의: 새 원본을 복제하지 않고 기존 공지 ID를 기준으로 두 노출 공간을 연결한다.
+     */
     private void syncNoticeShares(ClubNotice notice) {
         clubContentShareService.syncBoardShare(
                 notice.getClubId(),

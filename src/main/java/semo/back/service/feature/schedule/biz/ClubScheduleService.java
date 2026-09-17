@@ -227,6 +227,11 @@ public class ClubScheduleService {
         return clubScheduleResponseAssembler.toEventUpsert(event);
     }
 
+    /**
+     * 일정 내용을 수정하고 대기열·게시판 공유를 동기화한다.
+     *
+     * 처리 규칙: 일정 행 잠금과 편집 권한 검사 뒤 확정 참석 수보다 작은 정원 변경을 거절하고 수정된 조건으로 대기열을 재조정한다.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "일정관리")
     @RecordPersonalAchievements(value = {Metric.ATTENDANCE, Metric.ACTIVE_MONTHS})
@@ -317,6 +322,11 @@ public class ClubScheduleService {
         return clubScheduleResponseAssembler.isVoteOpen(vote);
     }
 
+    /**
+     * 활성 회원의 일정 참석 응답을 저장하고 실제 반영된 상태를 반환한다.
+     *
+     * 처리 규칙: 일정 행을 잠근 뒤 대기열 서비스에 위임하므로 참석 요청도 정원이 차면 대기로 반영될 수 있다.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "일정관리")
     @RecordPersonalAchievements(value = {Metric.ATTENDANCE, Metric.ACTIVE_MONTHS})
@@ -483,6 +493,11 @@ public class ClubScheduleService {
         return clubScheduleResponseAssembler.toVoteDetail(access, closedVote);
     }
 
+    /**
+     * 진행 중인 일정 투표에 회원의 선택을 저장한다.
+     *
+     * 처리 규칙: 투표 기간과 선택지의 해당 투표 소속을 검사한 뒤 회원의 기존 선택 행을 갱신하거나 새로 생성한다.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "투표관리")
     @RecordPersonalAchievements(value = {Metric.CLOSED_VOTES})

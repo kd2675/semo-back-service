@@ -258,6 +258,13 @@ public class ClubFinanceOperationsService {
         return toPeriodResponse(period);
     }
 
+    /**
+     * 미수납 여부를 확인하고 회계 기간의 마감 잔액을 보존한다.
+     *
+     * 처리 규칙: 기간 행을 잠근 뒤 종료일이 미래이거나 열린 청구가 남아 있으면 거절하고 마감자·시각·잔액을 저장한다.
+     *
+     * 주의: 이미 마감된 기간은 다시 계산하지 않고 기존 결과를 반환한다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "재정관리")
     public FinancePeriodResponse closePeriod(Long clubId, Long financePeriodId, String userKey) {

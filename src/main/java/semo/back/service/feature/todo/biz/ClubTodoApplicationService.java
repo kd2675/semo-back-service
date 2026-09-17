@@ -143,6 +143,13 @@ public class ClubTodoApplicationService {
         );
     }
 
+    /**
+     * 신청형 업무의 지원자를 선정하거나 반려한다.
+     *
+     * 처리 규칙: 업무·지원 행을 잠그고 배정 권한·모집 상태를 확인하며 정원이 채워지면 다른 대기 신청을 함께 반려하고 알린다.
+     *
+     * 주의: 담당 배정과 지원 심사는 호출자가 연 기존 트랜잭션 안에서 처리한다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.MANDATORY)
     public TodoItemApplicationResponse review(
             Long clubId,

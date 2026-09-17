@@ -136,6 +136,11 @@ public class ClubGroupBuyService {
         return detail(access, campaign, true, 0);
     }
 
+    /**
+     * 공동구매 옵션의 잔여 수량 안에서 회원 신청을 확정한다.
+     *
+     * 처리 규칙: 모집 중인 캠페인을 잠그고 중복 신청·옵션 소속·수량 한도를 검증하며 신청 당시 옵션명과 단가·총액을 주문에 보존한다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     @RecordClubActivity(subject = "공동구매 신청")
     public GroupBuyOrderResponse apply(Long clubId, Long campaignId, String userKey, GroupBuyOrderRequest request) {

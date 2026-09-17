@@ -35,7 +35,11 @@ public class ClubRegionCatalog {
         return resolve(regionScopeValue, regionDepth1Code, regionDepth2Code, regionDepth1Name, regionDepth2Name, false);
     }
 
-    /** Saved clubs retain their region after administrative codes are retired. */
+    /**
+     * 저장된 모임의 지역을 현행 카탈로그와 함께 해석한다.
+     *
+     * 처리 규칙: 행정 코드가 폐지된 경우에도 기존 저장 지역 정보는 유지해 과거 모임의 지역 표시가 사라지지 않게 한다.
+     */
     public ResolvedClubRegion resolveStored(
             String regionScopeValue, String regionDepth1Code, String regionDepth2Code,
             String regionDepth1Name, String regionDepth2Name

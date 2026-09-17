@@ -21,6 +21,13 @@ public class ClubActivityAspect {
     private final semo.back.service.feature.position.biz.PositionActivityRecorder positionActivityRecorder;
     private final ClubGrowthCoreRefreshCoordinator clubGrowthCoreRefreshCoordinator;
 
+    /**
+     * 업무 실행을 감싸 직책 활동과 운영 로그·성장 갱신을 연결한다.
+     *
+     * 처리 규칙: 직책 활동은 성공 경로에서 기록하고 운영 성공 로그는 커밋 후, 실패 로그는 기존 트랜잭션 종료 후 처리한다.
+     *
+     * 주의: 실패 로그의 별도 트랜잭션이 모임 외래 키 잠금과 충돌하지 않도록 원래 잠금 해제 뒤 실행하며 중첩 컨텍스트는 항상 복원한다.
+     */
     @Around("@annotation(recordClubActivity)")
     public Object recordActivity(ProceedingJoinPoint joinPoint, RecordClubActivity recordClubActivity) throws Throwable {
         Long clubId = resolveClubId(joinPoint.getArgs());
@@ -65,7 +72,7 @@ public class ClubActivityAspect {
                     clubId, userKey, recordClubActivity.subject(), detail, errorMessage, actorMode);
             if (TransactionSynchronizationManager.isActualTransactionActive()
                     && TransactionSynchronizationManager.isSynchronizationActive()) {
-                // The REQUIRES_NEW log insert checks the club FK. Release the original row lock first.
+                // 별도 로그 트랜잭션의 모임 외래 키 검사가 원래 모임 행 잠금을 기다리지 않도록 종료 뒤 기록한다.
                 TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                     @Override
                     public void afterCompletion(int status) {

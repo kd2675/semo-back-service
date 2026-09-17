@@ -224,6 +224,11 @@ public class ClubPollService {
         return new VoteSelectionSnapshot(mySelectedOptionId, selections.size(), optionResponses);
     }
 
+    /**
+     * 수동 종료와 투표 시간 구간을 기준으로 표시 상태를 판단한다.
+     *
+     * 처리 규칙: 수동 종료를 우선하고 시간이 없으면 시작일 자정부터 종료일 마지막 시각까지를 투표 기간으로 해석한다.
+     */
     private String resolveVoteStatus(ClubScheduleVote vote) {
         if (vote.getClosedAt() != null) {
             return "CLOSED";

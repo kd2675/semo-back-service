@@ -20,14 +20,22 @@ public class ClubAppearanceService {
     private final ClubRepository clubs;
     private final ClubAppearanceRepository appearances;
 
-    /** Active members read the shared appearance; an untouched club has revision zero. */
+    /**
+     * 활성 회원에게 현재 공유 테마와 revision을 반환한다.
+     *
+     * 처리 규칙: 아직 외관 설정을 저장하지 않은 모임은 기본 테마와 revision 0으로 표현한다.
+     */
     public ClubAppearanceResponse get(Long clubId, String userKey) {
         accessResolver.requireActiveMember(clubId, userKey);
         return appearances.findById(clubId).map(this::response)
                 .orElse(new ClubAppearanceResponse(ClubThemeCatalog.DEFAULT_THEME, 0));
     }
 
-    /** Serialize first-save inserts and reject stale previews instead of overwriting another operator. */
+    /**
+     * 외관 최초 저장과 변경을 직렬화하고 오래된 미리보기 덮어쓰기를 막는다.
+     *
+     * 처리 규칙: 모임·외관 잠금과 요청 revision을 확인한 뒤 테마를 적용한다.
+     */
     @Transactional(transactionManager = "pubTransactionManager")
     public ClubAppearanceResponse update(Long clubId, String userKey, UpdateClubAppearanceRequest request) {
         accessResolver.requireAdmin(clubId, userKey);

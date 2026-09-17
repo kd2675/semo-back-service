@@ -268,6 +268,11 @@ public class ClubJoinRequestService {
         return buildJoinRequestInboxResponse(access);
     }
 
+    /**
+     * 모임 관리자가 대기 중인 가입 신청을 승인 또는 반려한다.
+     *
+     * 처리 규칙: 모임과 신청을 잠근 뒤 승인 시 기존 멤버십 여부를 다시 확인하고 멤버 생성·신청 상태·결과 알림을 함께 처리한다.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager")
     @RecordClubActivity(subject = "가입신청")
     @RecordPersonalAchievements(value = {Metric.JOINED_CLUBS}, scope = RecordPersonalAchievements.Scope.JOIN_REQUEST)

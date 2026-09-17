@@ -93,6 +93,11 @@ public class ClubDocumentService {
         return detail(document, access, true);
     }
 
+    /**
+     * 문서 초안을 독립된 발행 버전으로 보존한다.
+     *
+     * 처리 규칙: 문서를 잠그고 revision과 미발행 변경 여부를 확인한 뒤 본문·참조 링크를 새 버전에 저장하고 활동 기록에도 버전을 남긴다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     @RecordClubActivity(subject = "문서자료실")
     public DocumentDtos.Detail publish(Long clubId, String userKey, Long documentId, DocumentDtos.ActionRequest request) {
@@ -126,7 +131,13 @@ public class ClubDocumentService {
         return detail(document, access, true);
     }
 
-    /** Caller must restrict this operating count to enabled features and DOCUMENT_VIEW/MANAGE users. */
+    /**
+     * 보관되지 않은 문서의 미발행 초안 수를 운영 집계용으로 반환한다.
+     *
+     * 처리 규칙: 모임별 초안 여부와 보관 상태를 조건으로 집계한다.
+     *
+     * 주의: 호출자가 문서 기능 활성 여부와 DOCUMENT_VIEW·DOCUMENT_MANAGE 권한을 먼저 제한해야 한다.
+     */
     public long countPendingDrafts(Long clubId) {
         return documents.countByClubIdAndDraftPendingTrueAndStatusCodeNot(clubId, "ARCHIVED");
     }

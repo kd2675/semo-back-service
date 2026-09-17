@@ -104,6 +104,11 @@ public class ClubConsumableService {
         return toItem(item);
     }
 
+    /**
+     * 소모품 입고 또는 실사 조정을 재고 원장과 함께 기록한다.
+     *
+     * 처리 규칙: 품목 잠금 아래 작업 번호와 요청 내용을 대조해 재시도를 복구하며 실사 조정은 사용자가 확인한 기준 재고와 현재 수량이 같아야 한다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     @RecordClubActivity(subject = "소모품 입출고")
     public Movement addMovement(Long clubId, Long itemId, String userKey, MovementRequest request) {

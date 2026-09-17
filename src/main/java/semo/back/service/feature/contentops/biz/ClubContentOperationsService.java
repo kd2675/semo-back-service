@@ -36,6 +36,11 @@ public class ClubContentOperationsService {
     private final ClubContentOperationsRepository repository;
     private final ClubEventParticipantRepository participants;
 
+    /**
+     * 운영자에게 허용된 콘텐츠 종류와 처리 대상을 조회한다.
+     *
+     * 처리 규칙: 모임 관리자 또는 위임 capability와 기능 활성 여부로 조회·작성 범위를 나누며 미확인 출석 필터는 별도 출석 권한을 요구한다.
+     */
     public ClubContentOperationsResponse getContent(Long clubId, String userKey, boolean board,
             String kind, String filter, String search, int page) {
         var access = accessResolver.requireActiveMember(clubId, userKey);

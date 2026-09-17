@@ -74,6 +74,11 @@ public class ClubEquipmentService {
         return toItem(item, !held, ownActive);
     }
 
+    /**
+     * 대여 가능한 물품에 회원의 반납 예정 정보를 포함한 신청을 등록한다.
+     *
+     * 처리 규칙: 물품 행을 잠근 뒤 비활성 물품·지난 반납 기한·본인 중복 신청·이미 확보된 대여를 검사한다.
+     */
     @Transactional(transactionManager = "pubTransactionManager")
     @RecordClubActivity(subject = "물품대여")
     public Loan requestLoan(Long clubId, String userKey, LoanRequest request) {
@@ -91,6 +96,13 @@ public class ClubEquipmentService {
         return toLoan(loan, item, access.clubProfile(), access);
     }
 
+    /**
+     * 물품 대여의 승인·인도·반납 또는 취소를 처리한다.
+     *
+     * 처리 규칙: 물품을 먼저 잠그고 대여 행을 잠근 뒤 전이 규칙을 검사하며 승인 시 다른 확정 대여가 없는지 다시 확인한다.
+     *
+     * 주의: 본인 취소와 운영 처리는 권한이 다르며 이미 대여한 물품은 취소 대신 반납으로 종료한다.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager")
     @RecordClubActivity(subject = "물품대여")
     @RecordPersonalAchievements(value = {Metric.RETURNED_LOANS})

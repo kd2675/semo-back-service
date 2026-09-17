@@ -50,6 +50,11 @@ public class NotificationPreferenceService {
         return settings(profileId, clubId);
     }
 
+    /**
+     * 계정과 모임 설정을 합쳐 알림 수신 가능 여부를 판단한다.
+     *
+     * 처리 규칙: 서비스 탈퇴 계정과 해당 모임 탈퇴자는 제외하고 계정 전체 또는 모임별 설정 중 하나라도 OFF이면 수신하지 않는다.
+     */
     public boolean allows(Long profileId, Long clubId) {
         if (clubId != null && memberships.findByClubIdAndProfileId(clubId, profileId)
                 .filter(member -> "WITHDRAWN".equals(member.getMembershipStatus())).isPresent()) return false;

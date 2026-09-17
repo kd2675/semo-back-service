@@ -19,6 +19,11 @@ public class ClubTodoAssignmentPolicy {
     private final semo.back.service.database.pub.repository.ClubMemberPositionRepository positionAssignees;
     private final TodoItemAssigneeRepository todoItemAssigneeRepository;
 
+    /**
+     * 회원이 업무를 직접 배정받았거나 담당 직책을 현재 맡고 있는지 판단한다.
+     *
+     * 처리 규칙: 직책 보유 여부와 대표 담당자·복수 담당자 원장을 함께 확인하므로 담당자 교체 후에도 같은 직책 업무가 이어진다.
+     */
     public boolean isAssignee(TodoItem todoItem, Long clubProfileId) {
         if (todoItem.getResponsiblePositionId() != null && positionAssignees.holdsPosition(todoItem.getClubId(), todoItem.getResponsiblePositionId(), clubProfileId)) return true;
         return Objects.equals(todoItem.getAssignedClubProfileId(), clubProfileId)

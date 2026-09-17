@@ -56,7 +56,13 @@ public class PersonalProfileBadgeService {
         return get(userKey);
     }
 
-    /** Only explicitly published decorations, never a profile, private shelf or activity history. */
+    /**
+     * 계정·모임 프로필·멤버 식별자를 공개 대표 뱃지에 연결한다.
+     *
+     * 처리 규칙: 대상 종류별 소유 계정을 해석한 뒤 명시적으로 게시된 장식만 반환한다.
+     *
+     * 주의: 프로필 본문·비공개 진열·활동 이력을 함께 노출하지 않는다.
+     */
     public List<LookupResult> lookup(String userKey, Lookup body) {
         profileId(userKey);
         if (body == null || body.targets() == null || body.targets().isEmpty() || body.targets().size() > 100

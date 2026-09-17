@@ -35,6 +35,13 @@ public class ClubStatisticsService {
     private final ClubJoinRequestRepository joinRepository;
     private final Clock clock;
 
+    /**
+     * 완료된 날짜 구간의 모임 운영 통계와 직전 동기간을 비교한다.
+     *
+     * 처리 규칙: 모임 관리자에게 한국 시간 기준 어제까지의 7·30·90일 구간만 허용하며 활성 기능에 해당하는 지표만 집계한다.
+     *
+     * 주의: 실시간 오늘 수치와 종료된 일자 통계를 혼합하지 않는다.
+     */
     public ClubStatisticsResponse getStatistics(Long clubId, String userKey, Integer requestedDays, String requestedEndDate) {
         var access = accessResolver.requireAdmin(clubId, userKey);
         int days = requestedDays == null ? 30 : requestedDays;

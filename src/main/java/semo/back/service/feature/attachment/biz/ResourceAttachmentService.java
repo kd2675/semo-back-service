@@ -56,6 +56,13 @@ public class ResourceAttachmentService {
                 .toList();
     }
 
+    /**
+     * 임시 파일을 확정하고 권한이 검증된 원본에 첨부로 등록한다.
+     *
+     * 처리 규칙: 예상 확정 경로로 재시도를 식별하고 원본 수정 권한·첨부 수 제한을 확인한 뒤 파일 확정과 DB 저장의 보상 처리를 연결한다.
+     *
+     * 주의: 같은 파일 재요청은 같은 원본과 권한을 재검사하며 새로 확정한 파일만 실패 시 정리 대상으로 삼는다.
+     */
     @Transactional(transactionManager = "pubTransactionManager")
     public ResourceAttachmentResponse createAttachment(
             Long clubId,
@@ -124,6 +131,13 @@ public class ResourceAttachmentService {
         }
     }
 
+    /**
+     * 현재 원본 열람 권한을 확인한 뒤 첨부 다운로드 정보를 준비한다.
+     *
+     * 처리 규칙: 활성 멤버와 첨부의 모임 소속·삭제 여부를 검사하고 연결된 원본의 열람 정책도 다시 적용한다.
+     *
+     * 주의: 첨부 등록 당시의 공개 범위만 믿고 파일을 제공하지 않는다.
+     */
     public AttachmentDownload prepareAttachmentDownload(Long clubId, Long attachmentId, String userKey) {
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
         ResourceAttachment attachment = resourceAttachmentRepository
@@ -153,6 +167,11 @@ public class ResourceAttachmentService {
         }
     }
 
+    /**
+     * 첨부의 삭제 권한을 확인하고 논리 삭제한다.
+     *
+     * 처리 규칙: 삭제자와 시각을 원장에 기록하며 물리 파일은 이 경로에서 제거하지 않는다.
+     */
     @Transactional(transactionManager = "pubTransactionManager")
     public DeleteResourceAttachmentResponse deleteAttachment(
             Long clubId,
@@ -253,6 +272,13 @@ public class ResourceAttachmentService {
         );
     }
 
+    /**
+     * 파일 확정의 후속 처리를 DB 트랜잭션 완료 결과에 연결한다.
+     *
+     * 처리 규칙: 커밋이면 확정 표식을 확인하고 그 외 종료 결과는 확정 파일을 보상 삭제하며 동기화가 없으면 등록 실패를 반환한다.
+     *
+     * 주의: 동기화가 없는 호출 경로는 반환값을 보고 즉시 확인·실패 보상을 직접 수행해야 한다.
+     */
     private boolean registerFinalizedAttachmentLifecycle(String fileName) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
             return false;

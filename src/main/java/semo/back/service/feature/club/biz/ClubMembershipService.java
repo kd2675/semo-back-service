@@ -44,6 +44,11 @@ public class ClubMembershipService {
         return new Departure(clubId, club.getName(), owner, owner && others.isEmpty(), successors);
     }
 
+    /**
+     * 모임장 승계 또는 빈 모임 종료를 검증한 뒤 멤버십을 종료한다.
+     *
+     * 처리 규칙: 모임 다음 계정 순서로 잠그고 이미 탈퇴한 요청은 그대로 종료하며 모임장 승계 대상은 같은 모임의 다른 활성 회원만 허용한다.
+     */
     @Transactional(transactionManager = "pubTransactionManager")
     public void withdraw(Long clubId, String userKey, Withdraw request) {
         if (request == null || !request.confirmed()) throw new SemoException.ValidationException("모임 탈퇴 안내를 확인해주세요.");
@@ -75,7 +80,13 @@ public class ClubMembershipService {
         endMembership(member);
     }
 
-    /** Call only while holding the club lock; personal trophies and shared activity stay intact. */
+    /**
+     * 현재 멤버십의 직책 배정을 제거하고 탈퇴 상태로 전환한다.
+     *
+     * 처리 규칙: 역할 코드를 MEMBER로 돌리고 멤버십 상태를 WITHDRAWN으로 저장한다.
+     *
+     * 주의: 호출자는 모임 잠금을 보유해야 하며 개인 트로피와 공유 활동 기록은 이 메소드에서 삭제하지 않는다.
+     */
     public void endMembership(ClubMember member) {
         positions.deleteByClubMemberId(member.getClubMemberId());
         member.updateRoleCode("MEMBER");

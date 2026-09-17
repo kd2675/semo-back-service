@@ -131,6 +131,13 @@ public class ClubLostFoundService {
         return claimView(claim, access, access.clubProfile().getDisplayName());
     }
 
+    /**
+     * 분실물 찾기 신청을 확인하거나 사유와 함께 반려한다.
+     *
+     * 처리 규칙: 물품 잠금 아래 신청 상태를 검증하고 승인 대상을 한 명으로 제한하며 기존 승인 반려 시 물품의 승인 상태도 해제한다.
+     *
+     * 주의: 운영자라도 본인의 찾기 신청은 직접 확인할 수 없다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     @RecordClubActivity(subject = "분실물 확인")
     public LostFoundDtos.Claim review(Long clubId, String userKey, Long itemId, Long claimId, LostFoundDtos.ReviewClaim request) {

@@ -26,7 +26,7 @@ import java.util.List;
  *
  * Gateway Offloading 패턴:
  * - UserContextArgumentResolver를 등록하여 컨트롤러에서
- *   @RequestHeader 대신 UserContext를 직접 받을 수 있게 함
+ *   개별 헤더 주입 대신 UserContext를 직접 받을 수 있게 함
  * - Gateway가 보낸 X-User-Key, X-User-Name, X-User-Role 헤더를
  *   UserContext 객체로 변환
  */
@@ -50,9 +50,9 @@ public class MvcConfig implements WebMvcConfigurer {
     private String allowedOrigins;
 
     /**
-     * UserContext ArgumentResolver 등록
-     * - 컨트롤러에서 UserContext를 파라미터로 받을 수 있게 함
-     * - auth-common-core에서 제공하는 클래스를 직접 생성하여 등록
+     * 컨트롤러에서 인증 사용자 컨텍스트를 주입받을 수 있도록 해석기를 등록한다.
+     *
+     * 처리 규칙: auth-common-core의 UserContextArgumentResolver를 공용 해석기로 사용한다.
      */
     @Override
     public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {

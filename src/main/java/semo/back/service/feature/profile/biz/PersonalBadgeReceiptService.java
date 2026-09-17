@@ -28,7 +28,11 @@ public class PersonalBadgeReceiptService {
     private final PersonalAchievementRepository awards;
     private final PersonalBadgeReceiptRepository receipts;
 
-    /** Reads only the permanent award ledger; polling never recalculates activity metrics. */
+    /**
+     * 계정이 아직 확인하지 않은 획득 트로피를 반환한다.
+     *
+     * 처리 규칙: 영구 획득 원장과 확인 기록만 조회하며 반복 조회에서 활동 지표를 재계산하지 않는다.
+     */
     public RecordPage<Challenge> unseen(String userKey) {
         var profile = profiles.findByUserKey(userKey)
                 .orElseThrow(() -> new SemoException.UnauthorizedException("프로필을 찾을 수 없습니다."));

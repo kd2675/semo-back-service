@@ -55,6 +55,11 @@ public class ClubFeatureService {
         return getClubFeatureResponses(access.club());
     }
 
+    /**
+     * 모임의 활성 기능과 메뉴 순서를 변경하고 위젯 구성을 맞춘다.
+     *
+     * 처리 규칙: 모임 관리자와 모임 행 잠금 아래 카탈로그·의존 기능·가입 정책을 검증한 뒤 기능 구성을 저장하고 홈 위젯을 동기화한다.
+     */
     @Transactional(transactionManager = "pubTransactionManager")
     @RecordClubActivity(subject = "기능관리", failureDetail = "활성 기능 구성을 업데이트하지 못했습니다.")
     public List<ClubFeatureResponse> updateClubFeatures(Long clubId, String userKey, UpdateClubFeaturesRequest request) {

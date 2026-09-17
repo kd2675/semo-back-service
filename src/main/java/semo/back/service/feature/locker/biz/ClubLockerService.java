@@ -113,6 +113,13 @@ public class ClubLockerService {
         LockerEvent event = saveEvent(access, row, null, null, "REQUEST", "", note, null, null); saveOperation(clubId, key, signature, access, event); notifyEvent(event); activity(); return toEvent(event);
     }
 
+    /**
+     * 사물함의 선착순 제안·수락·갱신·반납 확인을 처리한다.
+     *
+     * 처리 규칙: 최신 원본 이력과 버전을 확인하고 앞선 대기자 우선 제안·중복 점유 제한·대기 중 갱신 제한을 적용한다.
+     *
+     * 주의: 반납 요청만으로 점유를 해제하지 않고 비움 확인이 끝나야 재배정할 수 있다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     @RecordClubActivity(subject = "사물함 배정")
     public Event command(Long clubId, Long allocationId, String userKey, EventRequest body, boolean admin) {

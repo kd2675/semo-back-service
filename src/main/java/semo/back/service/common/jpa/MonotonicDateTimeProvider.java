@@ -21,6 +21,13 @@ public class MonotonicDateTimeProvider implements DateTimeProvider {
     private final Clock clock;
     private final AtomicReference<LocalDateTime> lastIssued = new AtomicReference<>();
 
+    /**
+     * 같은 프로세스에서 이전 발급값보다 증가하는 감사 시각을 만든다.
+     *
+     * 처리 규칙: 관측 시각을 DB 정밀도에 맞추고 같거나 과거라면 직전 값에서 최소 정밀도만큼 증가시킨다.
+     *
+     * 주의: 분산 서버 전체의 전역 시간 순서를 보장하는 시계는 아니다.
+     */
     public LocalDateTime now() {
         LocalDateTime observed = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MILLIS);
         return lastIssued.updateAndGet(previous -> previous == null || observed.isAfter(previous)

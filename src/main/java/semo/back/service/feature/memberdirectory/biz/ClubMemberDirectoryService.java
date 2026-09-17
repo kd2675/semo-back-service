@@ -58,6 +58,11 @@ public class ClubMemberDirectoryService {
     private final MemberDirectorySettingRepository memberDirectorySettingRepository;
     private final ImageFileUrlResolver imageFileUrlResolver;
 
+    /**
+     * 모임 설정의 공개 범위를 적용한 회원 디렉터리를 반환한다.
+     *
+     * 처리 규칙: 활성 멤버와 기능 활성 여부를 확인하고 각 회원 정보에 노출 설정을 적용한 후 목록을 구성한다.
+     */
     public ClubMemberDirectoryResponse getMemberDirectory(Long clubId, String userKey) {
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
         requireMemberDirectoryFeature(clubId);

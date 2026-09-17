@@ -29,13 +29,21 @@ public class MenuPresetService {
     private final MenuPresetRepository menuPresetRepository;
     private final FeatureCatalogRepository featureCatalogRepository;
 
-    /** Ownership comes only from the authenticated account, never a request profile ID. */
+    /**
+     * 인증 계정에 속한 개인 메뉴 프리셋을 조회한다.
+     *
+     * 처리 규칙: 소유 계정은 userKey로 조회하여 다른 계정의 ID를 조회 조건으로 받지 않는다.
+     */
     public List<MenuPresetResponse> getPresets(String userKey) {
         return menuPresetRepository.findByProfileIdOrderByMenuPresetIdDesc(requireProfile(userKey, false).getProfileId())
                 .stream().map(this::toResponse).toList();
     }
 
-    /** Saves a private snapshot without changing any club's currently enabled features. */
+    /**
+     * 모임 기능을 변경하지 않고 개인 메뉴 구성 스냅샷을 저장한다.
+     *
+     * 처리 규칙: 현재 인증 계정의 소유 범위에서 이름과 기능 구성을 검증한다.
+     */
     @Transactional(transactionManager = "pubTransactionManager")
     public MenuPresetResponse createPreset(String userKey, CreateMenuPresetRequest request) {
         ProfileUser profile = requireProfile(userKey, true);
@@ -62,7 +70,11 @@ public class MenuPresetService {
         }
     }
 
-    /** Deleting a snapshot never disables features or deletes records in a club. */
+    /**
+     * 소유권을 확인한 개인 프리셋을 삭제한다.
+     *
+     * 처리 규칙: 프리셋 원장만 삭제하며 모임의 기능 활성화나 운영 기록에는 영향을 주지 않는다.
+     */
     @Transactional(transactionManager = "pubTransactionManager")
     public Long deletePreset(String userKey, Long presetId) {
         Long profileId = requireProfile(userKey, true).getProfileId();

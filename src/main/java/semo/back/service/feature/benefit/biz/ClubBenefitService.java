@@ -94,6 +94,13 @@ public class ClubBenefitService {
         return toBenefit(benefit, rights, states(List.of(benefit.getMembershipBenefitId()), id(access)).get(benefit.getMembershipBenefitId()), today());
     }
 
+    /**
+     * 회원 혜택의 발급·사용·정정·종료를 이력과 함께 처리한다.
+     *
+     * 처리 규칙: 전체·회원별 발급 한도와 유효기간을 검증하고 사용 정정은 최신 사용 이력을 가리킬 때만 허용한다.
+     *
+     * 주의: 사용·만료된 발급도 한도에 포함하며 종료된 혜택의 사용 정정은 다시 사용 가능한 발급으로 무조건 되돌리지 않는다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     @RecordClubActivity(subject = "회원 혜택 처리")
     public Event command(Long clubId, Long benefitId, String userKey, EventRequest body, boolean admin) {

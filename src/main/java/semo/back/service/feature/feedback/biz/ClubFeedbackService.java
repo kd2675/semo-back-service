@@ -92,6 +92,11 @@ public class ClubFeedbackService {
         );
     }
 
+    /**
+     * 회원에게 열람 가능한 피드백 상세를 반환한다.
+     *
+     * 처리 규칙: 활성 멤버와 기능 활성 여부를 검사한 뒤 회원용 공개 조건을 적용하고 운영자 상세와 구분해 응답을 구성한다.
+     */
     public ClubFeedbackDetailResponse getFeedbackDetail(Long clubId, Long feedbackId, String userKey) {
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
         requireFeedbackFeature(clubId);

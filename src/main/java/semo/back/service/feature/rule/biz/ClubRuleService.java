@@ -59,6 +59,11 @@ public class ClubRuleService {
         }).toList(), page, result.hasNext(), operator && manage(access));
     }
 
+    /**
+     * 게시판에서 지정한 회칙 발행본을 회원 열람 화면으로 연결한다.
+     *
+     * 처리 규칙: 발행본의 모임 소속을 확인한 뒤 해당 버전 번호로 상세를 구성하여 다른 모임의 발행 ID로 조회하지 못하게 한다.
+     */
     public RuleDtos.Detail publication(Long clubId, String userKey, Long publicationId) {
         var access = access(clubId, userKey, false, false);
         var publication = versions.findById(publicationId).filter(v -> v.getClubId().equals(clubId)).orElseThrow(() -> missing(publicationId));
@@ -97,6 +102,11 @@ public class ClubRuleService {
         return detail(rule, access, true, null, 0);
     }
 
+    /**
+     * 회칙 초안을 시행일이 있는 새 발행본으로 확정한다.
+     *
+     * 처리 규칙: 행 잠금과 revision 검사 뒤 당시 제목·본문·개정 사유·발행자 이름을 저장하며 기존 시행 예정 개정본이 있으면 추가 발행을 막는다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     @RecordClubActivity(subject = "모임 회칙", successDetail = "회칙 발행본과 시행일을 확정했습니다.")
     public RuleDtos.Detail publish(Long clubId, String userKey, Long id, RuleDtos.ActionRequest input) {
@@ -139,6 +149,13 @@ public class ClubRuleService {
         return detail(rule, access, true, null, 0);
     }
 
+    /**
+     * 현재 시행 중인 회칙 발행본에 대한 회원의 확인을 기록한다.
+     *
+     * 처리 규칙: 확인이 필요한 최신 시행본인지 잠금 아래 재검사하고 버전·회원별 확인을 중복 저장하지 않는다.
+     *
+     * 주의: 확인 당시 회원 이름을 보존하며 다른 발행본의 확인으로 대체하지 않는다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     @RecordClubActivity(subject = "모임 회칙 확인", successDetail = "시행 중인 회칙 발행본을 확인했습니다.")
     public RuleDtos.Detail acknowledge(Long clubId, String userKey, Long id, int number) {

@@ -32,7 +32,13 @@ public class PersonalAchievementAwardService {
     private final PersonalAchievementRepository awards;
     private final PersonalAchievementProgressService progress;
 
-    /** Lock before reading eligibility; READ_COMMITTED sees another club's just-committed contribution. */
+    /**
+     * 성취 자격을 계산할 계정들을 일관된 순서로 잠근다.
+     *
+     * 처리 규칙: 중복 계정 ID를 제거하고 정렬한 뒤 배치 잠금을 수행하며 읽기 전용 트랜잭션에서는 실행을 거절한다.
+     *
+     * 주의: 자격 조회 전에 호출하고 활동·획득 원장 커밋까지 잠금을 유지해야 한다.
+     */
     public List<Long> lockOwners(Collection<Long> profileIds) {
         if (TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
             throw new IllegalStateException("Personal achievement capture requires a writable transaction");
@@ -46,7 +52,13 @@ public class PersonalAchievementAwardService {
         return existing;
     }
 
-    /** Owners must remain locked until both the activity and these inserts commit. */
+    /**
+     * 잠긴 계정의 활동 지표로 새로 충족한 성취를 영구 원장에 저장한다.
+     *
+     * 처리 규칙: 필요 지표만 집계하고 이미 획득한 계정·성취 조합은 제외하며 획득 당시 기준과 값을 보존한다.
+     *
+     * 주의: 호출자가 계정 잠금을 보유해야 하며 원본 활동과 획득 기록이 함께 커밋되어야 한다.
+     */
     public Map<Long, EnumMap<Metric, Long>> captureLocked(List<Long> owners, Set<Metric> metrics) {
         var result = new LinkedHashMap<Long, EnumMap<Metric, Long>>();
         var now = LocalDateTime.now(ZoneId.of("Asia/Seoul"));
@@ -68,7 +80,11 @@ public class PersonalAchievementAwardService {
         return result;
     }
 
-    /** Initial import, time-based achievements, and owner-read repair are all idempotent. */
+    /**
+     * 기존 활동과 기간 조건을 기준으로 계정의 성취 원장을 보충한다.
+     *
+     * 처리 규칙: 계정을 먼저 잠그고 전체 지표를 재계산하되 이미 저장된 획득 기록을 다시 생성하지 않는다.
+     */
     public Map<Long, EnumMap<Metric, Long>> synchronize(Collection<Long> profileIds) {
         return captureLocked(lockOwners(profileIds), EnumSet.allOf(Metric.class));
     }

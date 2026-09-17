@@ -94,6 +94,13 @@ public class ClubPositionGrantService {
                 .toList();
     }
 
+    /**
+     * 현재 편집 화면에 노출된 기능의 권한 의도와 유효 권한을 함께 갱신한다.
+     *
+     * 처리 규칙: 화면 범위 밖의 기능·민감 권한은 보존하고, 정규화한 위임 정책으로 실제 권한 투영을 다시 구성한다.
+     *
+     * 주의: 정책상 기존 투영을 유지해야 하는 항목은 새로운 정책으로 암묵적으로 확대하지 않는다.
+     */
     @Transactional(transactionManager = "pubTransactionManager")
     public GrantChange replaceVisibleGrants(
             Long positionId,

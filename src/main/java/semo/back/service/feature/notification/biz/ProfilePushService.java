@@ -65,6 +65,13 @@ public class ProfilePushService {
         subscriptions.findByEndpointHash(hash(endpoint)).filter(s -> s.getProfileId().equals(profile.getProfileId())).ifPresent(this::remove);
         return true;
     }
+    /**
+     * 푸시 구독 주소를 지원하는 HTTPS 제공자 주소로 제한한다.
+     *
+     * 처리 규칙: 허용 호스트·443 포트 조건을 확인하고 사용자 정보나 fragment가 포함된 주소를 거절한다.
+     *
+     * 주의: 사용자가 등록한 임의 주소로 서버가 요청을 보내지 않도록 전송 직전에도 적용한다.
+     */
     public static void validateEndpoint(String endpoint) {
         try {
             URI uri = URI.create(endpoint);
@@ -83,6 +90,13 @@ public class ProfilePushService {
         receipts.deleteBySubscriptionId(subscription.getProfilePushSubscriptionId());
         subscriptions.delete(subscription);
     }
+    /**
+     * 구독별 미처리 알림을 수신 설정과 조용한 시간에 맞춰 푸시로 전달한다.
+     *
+     * 처리 규칙: 구독 잠금 아래 최근 미확인 알림을 처리하고 성공·건너뜀은 영수증으로 남기며 일시 실패는 재시도 시각을 늦춘다.
+     *
+     * 주의: 404·410 응답은 만료 구독으로 삭제하며 일정 대기 승급 알림은 상세 내용을 담아 전송한다.
+     */
     public void deliver(Long id) {
         if (!transport.configured()) return;
         var subscription = subscriptions.lock(id).orElse(null);

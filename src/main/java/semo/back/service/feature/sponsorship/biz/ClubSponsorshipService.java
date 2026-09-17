@@ -130,6 +130,13 @@ public class ClubSponsorshipService {
         activity(); return toObligation(row, agreement, access, rights, Set.of(assignee.getClubProfileId()), null, null, today());
     }
 
+    /**
+     * 후원 협약의 활성화와 제공 항목의 증빙·이행·담당 변경을 처리한다.
+     *
+     * 처리 규칙: 재시도 키·버전을 검증하고 독점 기간 충돌과 최신 증빙을 확인하며 상태 변화와 증빙 원본 참조를 이력에 남긴다.
+     *
+     * 주의: 증빙 제출은 현재 담당자에게만 허용하고 미이행 항목이 남아 있으면 정상 종료를 막는다.
+     */
     @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
     @RecordClubActivity(subject = "후원·협력 처리")
     public Event command(Long clubId, Long agreementId, String userKey, EventRequest body, boolean admin) {

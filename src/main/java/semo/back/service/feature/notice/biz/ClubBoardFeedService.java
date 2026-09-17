@@ -71,6 +71,11 @@ public class ClubBoardFeedService {
     private final ClubTournamentService clubTournamentService;
     private final ClubTournamentPermissionService clubTournamentPermissionService;
 
+    /**
+     * 게시판 공유 항목에 원본 요약·읽음 수·작성 권한을 결합한다.
+     *
+     * 처리 규칙: 현재 활성 기능에 따라 원본을 조회하고 접근할 수 없는 항목을 제외하되 다음 커서는 실제 읽은 공유 행을 기준으로 계산한다.
+     */
     public ClubNoticeFeedResponse getBoardFeed(
             Long clubId,
             String userKey,
@@ -132,6 +137,11 @@ public class ClubBoardFeedService {
         );
     }
 
+    /**
+     * 게시판 원본과 더보기 콘텐츠를 하나의 커서 타임라인으로 구성한다.
+     *
+     * 처리 규칙: 통합 조회 순서를 유지하면서 각 원본 요약·읽음 수를 결합하고 활성 기능과 회원 권한에 맞는 작성 가능 종류를 반환한다.
+     */
     public ClubNoticeFeedResponse getTimeline(Long clubId, String userKey, String query, String kind, boolean pinnedOnly, String cursor, Integer size) {
         var access = clubAccessResolver.requireActiveMember(clubId, userKey);
         var enabled = clubFeatureService.getEnabledFeatureKeys(clubId);

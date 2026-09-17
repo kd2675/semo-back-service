@@ -41,6 +41,13 @@ public class PersonalWithdrawalService {
         return new Summary(ownedClubs(joined), joined.stream().filter(member -> !"WITHDRAWN".equals(member.getMembershipStatus())).count());
     }
 
+    /**
+     * 서비스 탈퇴 시 소속을 종료하고 개인 설정을 정리한다.
+     *
+     * 처리 규칙: 관련 모임을 정렬된 순서로 잠근 뒤 계정을 잠그고 가입 상태 변화를 재검사하며 운영 중인 소유 모임이 있으면 탈퇴를 막는다.
+     *
+     * 주의: 공유 운영 기록의 외래 키는 유지하면서 계정 식별과 모임 프로필 표시 정보를 비식별화한다.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager")
     public void withdraw(String userKey, boolean confirmed) {
         if (!confirmed) throw new SemoException.ValidationException("세모동 탈퇴 안내를 확인해주세요.");

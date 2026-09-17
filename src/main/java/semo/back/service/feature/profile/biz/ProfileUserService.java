@@ -66,6 +66,13 @@ public class ProfileUserService {
         return toSummary(profile);
     }
 
+    /**
+     * 계정 기본 프로필의 활동 지역을 변경하거나 해제한다.
+     *
+     * 처리 규칙: 지역 범위와 행정 코드 조합을 검증한 뒤 계정 행을 잠그고 지역 필드만 갱신한다.
+     *
+     * 주의: 오프라인 지역이 아닌 범위에는 지역 코드를 함께 저장할 수 없다.
+     */
     @Transactional(transactionManager = "pubTransactionManager")
     public ProfileSummaryResponse updateActivityRegion(String userKey, ActivityRegion body) {
         if (body == null) throw new SemoException.ValidationException("활동지역을 선택해주세요.");

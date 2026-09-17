@@ -39,12 +39,22 @@ public class ClubPositionAssignmentService {
     private final ClubAdminMemberService clubAdminMemberService;
     private final ClubPositionService clubPositionService;
 
-    /** Preview is read-only; creating it never assigns a position or changes an access grade. */
+    /**
+     * 여러 회원의 직책 변경과 권한 증감을 저장 없이 미리 계산한다.
+     *
+     * 처리 규칙: 현재 회원·직책 상태로 변경 계획과 revision을 만들며 직책 배정이나 접근 등급은 변경하지 않는다.
+     */
     public ClubPositionAssignmentPreviewResponse preview(Long clubId, String userKey, ClubPositionAssignmentRequest request) {
         return plan(clubId, userKey, request).preview();
     }
 
-    /** Recheck the preview under the shared club lock, then commit every member change atomically. */
+    /**
+     * 확인한 직책 변경 계획을 모임 잠금 아래 일괄 적용한다.
+     *
+     * 처리 규칙: 잠금 획득 후 계획을 다시 계산하고 revision이 같을 때만 모든 회원의 배정을 같은 트랜잭션에서 변경한다.
+     *
+     * 주의: 미리보기 이후 권한·회원 상태가 바뀌었다면 충돌로 중단하고 다시 확인받아야 한다.
+     */
     @Transactional(transactionManager = "pubTransactionManager")
     @RecordClubActivity(subject = "직책관리")
     public ClubPositionAssignmentPreviewResponse apply(Long clubId, String userKey, ClubPositionAssignmentRequest request) {
@@ -71,6 +81,11 @@ public class ClubPositionAssignmentService {
         return plan.preview();
     }
 
+    /**
+     * 직책 추가·해제 요청을 검증하고 변경 전후 권한과 검증용 revision을 만든다.
+     *
+     * 처리 규칙: 변경 대상뿐 아니라 유지되는 직책의 버전·권한도 revision에 포함해 오래된 미리보기를 감지한다.
+     */
     private Plan plan(Long clubId, String userKey, ClubPositionAssignmentRequest request) {
         var roster = clubAdminMemberService.getAdminMembers(clubId, userKey);
         var catalog = clubPositionService.getRoleManagement(clubId, userKey);
@@ -114,7 +129,7 @@ public class ClubPositionAssignmentService {
                     descriptions(difference(afterKeys, beforeKeys), labels), descriptions(difference(beforeKeys, afterKeys), labels),
                     descriptions(afterKeys.stream().filter(beforeKeys::contains).collect(Collectors.toCollection(TreeSet::new)), labels)));
             plans.add(new MemberPlan(member.clubMemberId(), List.copyOf(after)));
-            // Include unchanged duties and policy versions: a stale preview must not silently change effective access.
+            // 유지할 직책의 정책까지 비교해야 오래된 미리보기가 의도치 않은 권한 변경으로 이어지지 않는다.
             Set<Long> relevant = new TreeSet<>(before);
             relevant.addAll(touched);
             revision.append(member.clubMemberId()).append(member.roleCode()).append(member.membershipStatus());
