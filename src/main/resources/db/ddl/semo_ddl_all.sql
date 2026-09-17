@@ -857,6 +857,7 @@ CREATE TABLE IF NOT EXISTS club_schedule_event (
     start_at DATETIME NOT NULL,
     end_at DATETIME NULL,
     attendee_limit INT NULL,
+    guest_applications_enabled TINYINT(1) NOT NULL DEFAULT 0,
     participation_enabled TINYINT(1) NOT NULL DEFAULT 0,
     fee_required TINYINT(1) NOT NULL DEFAULT 0,
     fee_amount INT NULL,
@@ -3214,4 +3215,149 @@ CREATE TABLE IF NOT EXISTS album_audit (
  update_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
  CONSTRAINT fk_album_audit_album FOREIGN KEY (album_id) REFERENCES activity_album(album_id),
  INDEX ix_album_audit_club (club_id,album_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Additive guest participation records. Existing membership is unchanged.
+CREATE TABLE IF NOT EXISTS guest_setting (
+ club_id BIGINT PRIMARY KEY,
+ max_visits INT NOT NULL,
+ member_invites BOOLEAN NOT NULL,
+ revision BIGINT NOT NULL,
+ create_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+ update_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS guest_session (
+ session_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ club_id BIGINT NOT NULL,
+ request_key VARCHAR(36) NOT NULL,
+ request_hash VARCHAR(64) NOT NULL,
+ title VARCHAR(160) NOT NULL,
+ description VARCHAR(3000) NOT NULL,
+ starts_at DATETIME(6) NOT NULL,
+ ends_at DATETIME(6) NOT NULL,
+ deadline_at DATETIME(6) NOT NULL,
+ capacity INT NOT NULL,
+ location_summary VARCHAR(200) NOT NULL,
+ meeting_guide VARCHAR(2000) NOT NULL,
+ preparation VARCHAR(2000) NOT NULL,
+ fee_guide VARCHAR(1000) NOT NULL,
+ public_recruitment BOOLEAN NOT NULL,
+ status_code VARCHAR(24) NOT NULL,
+ revision BIGINT NOT NULL,
+ next_waitlist_order BIGINT NOT NULL,
+ create_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+ update_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+ UNIQUE KEY uk_guest_session_request (club_id,request_key),
+ INDEX ix_guest_session_dates (club_id,status_code,starts_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS guest_application (
+ application_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ club_id BIGINT NOT NULL,
+ session_id BIGINT NULL,
+ event_id BIGINT NULL,
+    event_title VARCHAR(200) NULL,
+    request_key VARCHAR(36) NULL,
+ starts_at DATETIME(6) NULL,
+ ends_at DATETIME(6) NULL,
+ meeting_guide VARCHAR(2000) NULL,
+ profile_id BIGINT NULL,
+ guest_contact VARCHAR(100) NULL,
+ display_name VARCHAR(100) NOT NULL,
+ message VARCHAR(1000) NOT NULL,
+ status_code VARCHAR(24) NOT NULL,
+ submitted_at DATETIME(6) NOT NULL,
+ inviter_profile_id BIGINT NULL,
+ submitted_by_profile_id BIGINT NULL,
+ submitted_by_name VARCHAR(100) NULL,
+ review_reason VARCHAR(1000) NOT NULL,
+ waitlist_order BIGINT NULL,
+ revision BIGINT NOT NULL,
+ create_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+ update_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+ UNIQUE KEY uk_guest_request_key (club_id,request_key),
+ UNIQUE KEY uk_guest_application_person (session_id,profile_id),
+ INDEX ix_guest_application_owner (profile_id,application_id),
+ INDEX ix_guest_application_queue (club_id,session_id,status_code,waitlist_order),
+ CONSTRAINT fk_guest_application_session FOREIGN KEY (session_id) REFERENCES guest_session(session_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS guest_invite (
+ invite_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ club_id BIGINT NOT NULL,
+ session_id BIGINT NOT NULL,
+ inviter_profile_id BIGINT NOT NULL,
+ token_hash VARCHAR(64) NOT NULL,
+ expires_at DATETIME(6) NOT NULL,
+ claimed_profile_id BIGINT NULL,
+ revoked BOOLEAN NOT NULL,
+ create_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+ update_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+ UNIQUE KEY uk_guest_invite_token (token_hash),
+ INDEX ix_guest_invite_member (club_id,inviter_profile_id,session_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS guest_audit (
+ audit_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ club_id BIGINT NOT NULL,
+ session_id BIGINT NULL,
+ application_id BIGINT NULL,
+ actor_profile_id BIGINT NOT NULL,
+ actor_name VARCHAR(100) NOT NULL,
+ action_code VARCHAR(40) NOT NULL,
+ detail VARCHAR(3000) NOT NULL,
+ create_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+ update_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+ INDEX ix_guest_audit_session (club_id,session_id,audit_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Shared exchange with independently confirmed participating clubs.
+CREATE TABLE IF NOT EXISTS club_exchange (
+ exchange_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ club_id BIGINT NOT NULL,
+ request_key VARCHAR(36) NOT NULL,
+ title VARCHAR(160) NOT NULL,
+ description VARCHAR(2000) NOT NULL,
+ location_label VARCHAR(200) NOT NULL,
+ starts_at DATETIME(6) NOT NULL,
+ ends_at DATETIME(6) NOT NULL,
+ status_code VARCHAR(20) NOT NULL,
+ cancel_reason VARCHAR(1000) NOT NULL,
+ revision BIGINT NOT NULL,
+ create_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+ update_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+ UNIQUE KEY uk_club_exchange_request (club_id,request_key),
+ INDEX ix_club_exchange_discovery (status_code,starts_at,exchange_id),
+ INDEX ix_club_exchange_host (club_id,exchange_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS exchange_participation (
+ participation_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ exchange_id BIGINT NOT NULL,
+ club_id BIGINT NOT NULL,
+ direction VARCHAR(20) NOT NULL,
+ status_code VARCHAR(20) NOT NULL,
+ message VARCHAR(1000) NOT NULL,
+ reply VARCHAR(1000) NOT NULL,
+ revision BIGINT NOT NULL,
+ create_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+ update_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+ UNIQUE KEY uk_exchange_participation_club (exchange_id,club_id),
+ INDEX ix_exchange_participation_club (club_id,status_code,exchange_id),
+ CONSTRAINT fk_exchange_participation_event FOREIGN KEY (exchange_id) REFERENCES club_exchange(exchange_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS exchange_audit (
+ audit_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ exchange_id BIGINT NOT NULL,
+ club_id BIGINT NOT NULL,
+ participation_id BIGINT NULL,
+ actor_profile_id BIGINT NOT NULL,
+ actor_name VARCHAR(100) NOT NULL,
+ action_code VARCHAR(30) NOT NULL,
+ detail VARCHAR(1000) NOT NULL,
+ create_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+ update_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+ INDEX ix_exchange_audit_event (exchange_id,audit_id),
+ CONSTRAINT fk_exchange_audit_event FOREIGN KEY (exchange_id) REFERENCES club_exchange(exchange_id),
+ CONSTRAINT fk_exchange_audit_participation FOREIGN KEY (participation_id) REFERENCES exchange_participation(participation_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

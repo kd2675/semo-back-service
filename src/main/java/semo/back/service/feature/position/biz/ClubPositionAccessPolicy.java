@@ -233,6 +233,14 @@ public class ClubPositionAccessPolicy {
                     level(ACCESS_MANAGER, "공간 예약 운영자", "공간을 등록하고 시간 중복을 확인해 예약을 승인·반려·종료합니다.",
                             ClubCapability.RESERVATION_VIEW, ClubCapability.RESERVATION_MANAGE)
             )),
+            Map.entry("CLUB_EXCHANGE", policy(
+                    level(ACCESS_VIEWER, "교류 조회자", "우리 모임의 교류 신청과 제안을 조회합니다.", ClubCapability.EXCHANGE_VIEW),
+                    level(ACCESS_MANAGER, "교류 담당자", "모임을 대표해 교류를 작성·신청·제안하고 참가를 확정합니다.", ClubCapability.EXCHANGE_VIEW, ClubCapability.EXCHANGE_MANAGE)
+            )),
+            Map.entry("GUEST_VISIT", policy(
+                    level(ACCESS_VIEWER, "게스트 조회자", "게스트 신청과 승인 결과를 조회합니다.", ClubCapability.GUEST_VIEW),
+                    level(ACCESS_MANAGER, "게스트 운영자", "게스트 신청 승인·거절과 신청 정책을 관리합니다.", ClubCapability.GUEST_VIEW, ClubCapability.GUEST_MANAGE)
+            )),
             Map.entry("ACTIVITY_ALBUM", policy(
                     level(ACCESS_VIEWER, "앨범 조회자", "공개 검토와 삭제 요청 상태를 확인합니다.", ClubCapability.ALBUM_VIEW),
                     level(ACCESS_MANAGER, "앨범 운영자", "앨범 공개와 대표 사진·검토·삭제 요청을 관리합니다.", ClubCapability.ALBUM_VIEW, ClubCapability.ALBUM_MANAGE)

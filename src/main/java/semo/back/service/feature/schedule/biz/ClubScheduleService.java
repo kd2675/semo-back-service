@@ -59,6 +59,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ClubScheduleService {
+    private final semo.back.service.feature.guest.biz.GuestScheduleNotifier guestScheduleNotifier;
     private final ClubScheduleWaitlistService waitlist;
     private final semo.back.service.feature.publiccontent.biz.ClubPublicContentService publicContent;
     private static final String FEATURE_POLL = "POLL";
@@ -214,6 +215,7 @@ public class ClubScheduleService {
                 .endAt(draft.endAt())
                 .attendeeLimit(draft.attendeeLimit())
                 .participationEnabled(draft.participationEnabled())
+                .guestApplicationsEnabled(Boolean.TRUE.equals(request.guestApplicationsEnabled()))
                 .feeRequired(draft.feeRequired())
                 .feeAmount(draft.feeAmount())
                 .feeAmountUndecided(draft.feeAmountUndecided())
@@ -255,6 +257,8 @@ public class ClubScheduleService {
         boolean postToCalendar = clubScheduleCommandSupport.shouldPostToCalendar(request.postToCalendar());
         boolean pinned = clubScheduleCommandSupport.shouldPin(request.pinned());
 
+        ClubScheduleEvent guestSnapshot = ClubScheduleEvent.builder().eventId(current.getEventId()).clubId(current.getClubId())
+                .startAt(current.getStartAt()).endAt(current.getEndAt()).guestApplicationsEnabled(current.isGuestApplicationsEnabled()).eventStatus(current.getEventStatus()).build();
         ClubScheduleEvent updated = clubScheduleEventRepository.save(ClubScheduleEvent.builder()
                 .eventId(current.getEventId())
                 .clubId(current.getClubId())
@@ -272,6 +276,7 @@ public class ClubScheduleService {
                 .endAt(draft.endAt())
                 .attendeeLimit(draft.attendeeLimit())
                 .participationEnabled(draft.participationEnabled())
+                .guestApplicationsEnabled(request.guestApplicationsEnabled() == null ? current.isGuestApplicationsEnabled() : request.guestApplicationsEnabled())
                 .feeRequired(draft.feeRequired())
                 .feeAmount(draft.feeAmount())
                 .feeAmountUndecided(draft.feeAmountUndecided())
@@ -282,6 +287,7 @@ public class ClubScheduleService {
                 .build());
         waitlist.reconcileLocked(updated);
         syncEventShares(updated);
+        guestScheduleNotifier.changed(guestSnapshot, updated);
 
         return clubScheduleResponseAssembler.toEventUpsert(updated);
     }
@@ -301,6 +307,7 @@ public class ClubScheduleService {
         waitlist.closeForDeletion(current);
         clubEventParticipantRepository.deleteByEventId(current.getEventId());
         clubContentShareService.removeAllShares(clubId, ClubContentShareService.CONTENT_SCHEDULE_EVENT, eventId);
+        guestScheduleNotifier.changed(current, null);
         clubScheduleEventRepository.delete(current);
     }
 

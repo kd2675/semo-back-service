@@ -202,7 +202,8 @@ public class ClubScheduleResponseAssembler {
                 actionPermission.canDelete(),
                 semo.back.service.feature.schedule.biz.support.ScheduleWaitlistState.of(participants, access.clubProfile().getClubProfileId()).waitingCount(),
                 semo.back.service.feature.schedule.biz.support.ScheduleWaitlistState.of(participants, access.clubProfile().getClubProfileId()).myWaitlistPosition(),
-                semo.back.service.feature.schedule.biz.support.ScheduleWaitlistState.open(event)
+                semo.back.service.feature.schedule.biz.support.ScheduleWaitlistState.open(event),
+                event.isGuestApplicationsEnabled()
         );
     }
 

@@ -1766,3 +1766,21 @@ SELECT 'ACTIVITY_ALBUM','활동 앨범','사진을 함께 모으고 대표 사�
 WHERE NOT EXISTS (SELECT 1 FROM feature_catalog WHERE feature_key='ACTIVITY_ALBUM');
 INSERT INTO feature_permission_catalog (permission_key,feature_key,display_name,description,ownership_scope,active,sort_order,create_date,update_date) SELECT 'ALBUM_VIEW','ACTIVITY_ALBUM','앨범 운영 조회','공개 검토와 삭제 요청 상태를 확인합니다.','CLUB',1,10,NOW(),NOW() WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key='ALBUM_VIEW');
 INSERT INTO feature_permission_catalog (permission_key,feature_key,display_name,description,ownership_scope,active,sort_order,create_date,update_date) SELECT 'ALBUM_MANAGE','ACTIVITY_ALBUM','앨범 공개·검토','앨범과 대표 사진·공개 검토·삭제 요청을 처리합니다.','CLUB',1,20,NOW(),NOW() WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key='ALBUM_MANAGE');
+
+-- Guest visits start disabled and never grant membership automatically.
+INSERT INTO feature_catalog (feature_key,display_name,description,icon_name,navigation_scope,active,sort_order,create_date,update_date)
+SELECT 'GUEST_VISIT','게스트 참여','앱 사용자·미사용자의 게스트 신청을 검토하고 승인합니다.','person_add','USER_AND_ADMIN',1,320,NOW(),NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_catalog WHERE feature_key='GUEST_VISIT');
+INSERT INTO feature_permission_catalog (permission_key,feature_key,display_name,description,ownership_scope,active,sort_order,create_date,update_date)
+SELECT 'GUEST_VIEW','GUEST_VISIT','체험 신청 조회','게스트 신청과 승인 결과를 조회합니다.','CLUB',1,10,NOW(),NOW() WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key='GUEST_VIEW');
+INSERT INTO feature_permission_catalog (permission_key,feature_key,display_name,description,ownership_scope,active,sort_order,create_date,update_date)
+SELECT 'GUEST_MANAGE','GUEST_VISIT','체험 운영','게스트 신청 승인·거절과 신청 정책을 관리합니다.','CLUB',1,20,NOW(),NOW() WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key='GUEST_MANAGE');
+
+-- New feature starts disabled. Enabling it never grants another club access to internal data.
+INSERT INTO feature_catalog (feature_key,display_name,description,icon_name,navigation_scope,active,sort_order,create_date,update_date)
+SELECT 'CLUB_EXCHANGE','모임 간 교류','날짜·시간을 정해 교류를 모집하고 여러 모임의 참여를 확정합니다.','handshake','USER_AND_ADMIN',1,330,NOW(),NOW()
+WHERE NOT EXISTS (SELECT 1 FROM feature_catalog WHERE feature_key='CLUB_EXCHANGE');
+INSERT INTO feature_permission_catalog (permission_key,feature_key,display_name,description,ownership_scope,active,sort_order,create_date,update_date)
+SELECT 'EXCHANGE_VIEW','CLUB_EXCHANGE','교류 운영 조회','우리 모임의 교류 신청·제안과 처리 이력을 조회합니다.','CLUB',1,10,NOW(),NOW() WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key='EXCHANGE_VIEW');
+INSERT INTO feature_permission_catalog (permission_key,feature_key,display_name,description,ownership_scope,active,sort_order,create_date,update_date)
+SELECT 'EXCHANGE_MANAGE','CLUB_EXCHANGE','교류 운영','모임을 대표해 교류를 작성하고 신청·제안·승인합니다.','CLUB',1,20,NOW(),NOW() WHERE NOT EXISTS (SELECT 1 FROM feature_permission_catalog WHERE permission_key='EXCHANGE_MANAGE');

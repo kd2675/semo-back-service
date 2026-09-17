@@ -27,6 +27,14 @@ public record UpsertScheduleEventRequest(
         Boolean feeNWaySplit,
         Boolean postToBoard,
         Boolean postToCalendar,
-        Boolean pinned
+        Boolean pinned,
+        Boolean guestApplicationsEnabled
 ) {
+    public UpsertScheduleEventRequest(String title, String startDate, String endDate, String startTime, String endTime,
+            Integer attendeeLimit, String locationLabel, String participationConditionText, Boolean participationEnabled,
+            Boolean feeRequired, Integer feeAmount, Boolean feeAmountUndecided, Boolean feeNWaySplit,
+            Boolean postToBoard, Boolean postToCalendar, Boolean pinned) {
+        this(title,startDate,endDate,startTime,endTime,attendeeLimit,locationLabel,participationConditionText,
+            participationEnabled,feeRequired,feeAmount,feeAmountUndecided,feeNWaySplit,postToBoard,postToCalendar,pinned,null);
+    }
 }

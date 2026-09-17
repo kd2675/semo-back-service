@@ -25,6 +25,9 @@ public class ClubScheduleEvent extends CommonDateEntity {
     @Column(name = "creator_mode", length = 10, updatable = false)
     private String creatorMode;
 
+    @Column(name = "guest_applications_enabled", nullable = false)
+    private boolean guestApplicationsEnabled;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "event_id")

@@ -11,6 +11,9 @@ import semo.back.service.feature.clubfeature.biz.ClubFeatureService;
 @Component
 @RequiredArgsConstructor
 public class PositionActivitySourceResolver {
+    private final semo.back.service.database.pub.repository.ClubExchangeRepository exchanges;
+    private final semo.back.service.database.pub.repository.ExchangeParticipationRepository exchangeParticipants;
+    private final GuestApplicationRepository guestApplications;
     private final ActivityAlbumRepository albums;
     private final CourseCohortRepository courses;
     private final TodoItemRepository todos;
@@ -41,6 +44,21 @@ public class PositionActivitySourceResolver {
                 // Feature-wide operator activity must not expose someone else's personal task to a successor.
                 if (todo == null || !positionId.equals(todo.getResponsiblePositionId())) yield null;
                 yield new Source("업무 내용과 처리 기록", base + (admin ? "roles/activity" : "roles") + "?positionId=" + positionId + "&todoId=" + id);
+            }
+            case "CLUB_EXCHANGE" -> {
+                if(!features.isFeatureEnabled(clubId,"CLUB_EXCHANGE")) yield null;
+                var e=exchanges.findById(id).orElse(null);
+                if(e==null) yield null;
+                boolean host=e.getClubId().equals(clubId);
+                var p=exchangeParticipants.findByExchangeIdAndClubId(id,clubId).orElse(null);
+                if(admin) { if(!canRead(access,ClubCapability.EXCHANGE_VIEW,ClubCapability.EXCHANGE_MANAGE)||!host&&p==null) yield null; }
+                else if(!host&&(p==null||!"CONFIRMED".equals(p.getStatusCode()))) yield null;
+                yield new Source("모임 간 교류", base+"exchanges/"+id);
+            }
+            case "GUEST_APPLICATION" -> {
+                if (!admin || !features.isFeatureEnabled(clubId, "GUEST_VISIT") || !canRead(access, ClubCapability.GUEST_VIEW, ClubCapability.GUEST_MANAGE)) yield null;
+                if (guestApplications.findByApplicationIdAndClubId(id, clubId).isEmpty()) yield null;
+                yield new Source("게스트 신청", base + "guests/" + id);
             }
             case "ALBUM" -> {
                 if (!features.isFeatureEnabled(clubId, "ACTIVITY_ALBUM")) yield null;

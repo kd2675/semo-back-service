@@ -58,6 +58,8 @@ public class ClubMoreWorkQueueService {
     private static final String FINANCE_REQUEST_STATUS_SUBMITTED = "SUBMITTED";
     private static final Set<String> FEEDBACK_IN_PROGRESS_STATUSES = Set.of("RECEIVED", "IN_REVIEW");
 
+    private final semo.back.service.database.pub.repository.ExchangeParticipationRepository exchangeParticipants;
+    private final semo.back.service.database.pub.repository.GuestApplicationRepository guestApplications;
     private final semo.back.service.database.pub.repository.AlbumPhotoRepository albumPhotos;
     private final TodoItemRepository todoItemRepository;
     private final TodoItemApplicationRepository todoItemApplicationRepository;
@@ -171,6 +173,8 @@ public class ClubMoreWorkQueueService {
                 case "CLUB_RULES" -> FeatureQueueCounts.of(
                         ruleVersionRepository.countPending(clubId, clubProfileId, LocalDate.now(ZoneId.of("Asia/Seoul"))), 0,
                         adminAccessible ? ruleRepository.countByClubIdAndArchivedAtIsNullAndDraftPendingTrue(clubId) : 0, 0);
+                case "CLUB_EXCHANGE" -> adminOnlyCounts(adminAccessible ? exchangeParticipants.pending(clubId,now) : 0);
+                case "GUEST_VISIT" -> adminOnlyCounts(adminAccessible ? guestApplications.pending(clubId, "PENDING", now) : 0);
                 case "ACTIVITY_ALBUM" -> adminOnlyCounts(adminAccessible ? albumPhotos.pending(clubId) : 0);
                 case "DOCUMENT_LIBRARY" -> adminOnlyCounts(adminAccessible
                         ? documentRecordRepository.countByClubIdAndDraftPendingTrueAndStatusCodeNot(clubId, "ARCHIVED") : 0);

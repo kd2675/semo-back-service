@@ -42,6 +42,7 @@ public record ScheduleEventDetailResponse(
         boolean canDelete,
         int waitingCount,
         Integer myWaitlistPosition,
-        boolean participationOpen
+        boolean participationOpen,
+        boolean guestApplicationsEnabled
 ) {
 }

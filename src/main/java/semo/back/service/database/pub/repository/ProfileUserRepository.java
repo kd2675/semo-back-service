@@ -13,6 +13,9 @@ import org.springframework.data.repository.query.Param;
 import semo.back.service.database.pub.entity.ProfileUser;
 
 public interface ProfileUserRepository extends JpaRepository<ProfileUser, Long> {
+    @Query("select p from ProfileUser p where p.userKey not like 'withdrawn:%' and locate(lower(:query),lower(p.displayName)) > 0 and not exists (select m from ClubMember m where m.clubId=:clubId and m.profileId=p.profileId) order by p.displayName,p.profileId")
+    org.springframework.data.domain.Slice<ProfileUser> findGuestCandidates(Long clubId,String query,org.springframework.data.domain.Pageable pageable);
+
     Optional<ProfileUser> findByUserKey(String userKey);
 
     /** Serializes account-owned preset writes, including duplicate names and the preset limit. */

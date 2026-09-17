@@ -11,6 +11,9 @@ import java.util.Optional;
 import org.springframework.data.domain.Pageable;
 
 public interface ClubScheduleEventRepository extends JpaRepository<ClubScheduleEvent, Long> {
+    @Query("select e from ClubScheduleEvent e where e.clubId=:clubId and e.guestApplicationsEnabled=true and e.eventStatus <> 'CANCELLED' and e.visibilityStatus <> 'PRIVATE' and e.startAt > :now and e.startAt <= :until order by e.startAt,e.eventId")
+    org.springframework.data.domain.Slice<ClubScheduleEvent> findGuestOptions(Long clubId, LocalDateTime now, LocalDateTime until, Pageable page);
+
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("select e from ClubScheduleEvent e where e.eventId = :eventId and e.clubId = :clubId")
     Optional<ClubScheduleEvent> findForUpdate(Long eventId, Long clubId);

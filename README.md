@@ -671,3 +671,17 @@
 신규 DB는 `semo_courses_apply.sql`과 `semo_courses_seed.sql`, 기존 DB는 `semo_course_directory_apply.sql`과 최신 seed를 적용합니다. 공개용 연락처는 빈 값으로 추가하며 기존 비공개 연락처·계좌를 노출하지 않습니다. 이전 신청·수강·금전 기록은 DB에서 보존합니다. 상세 기준은 프론트 `SEMO_MORE_FEATURE_GUIDE.md`의 강의·레슨 안내 계약입니다.
 
 - 활동 앨범 `feature/album`: `ACTIVITY_ALBUM` 카탈로그와 `ALBUM_VIEW`/`ALBUM_MANAGE` 권한, 회원/운영 API, 사진별 공개 검토·삭제 요청·운영 이력. 기존 DB에는 `semo_albums_apply.sql` 및 `semo_albums_seed.sql`을 적용합니다. 이미지 서버의 보호된 사진 첨부 지원도 함께 배포합니다. 단일 제품 계약은 프론트 `SEMO_MORE_FEATURE_GUIDE.md`를 따릅니다.
+
+### 게스트 신청·회원 대신 신청
+
+`GUEST_VISIT` 활성화 → `GUEST_VIEW`/`GUEST_MANAGE` → `feature/guest` API로 연결합니다. 본인 신청과 기존 회원의 앱 사용자·미사용자 게스트 신청은 모두 운영자 승인 대기입니다. 희망 시간 직접 입력/명시적으로 게스트 신청을 허용한 기존 일정 선택을 지원하며 모임 가입·일반 참석 정원과 분리합니다. 운영자의 별도 회차 생성·모집 운영·초대 토큰 발급은 제거했습니다.
+
+DB는 `semo_guests_apply.sql` → `semo_guests_seed.sql` → `semo_guest_requests_apply.sql` → `semo_guest_external_apply.sql` 후 재시작합니다. 기존 회차/초대 행은 역사 기록으로 보존하고 신규 일정 공개는 기본 OFF입니다. 상세 권한·알림·검증 계약은 프론트 `SEMO_MORE_FEATURE_GUIDE.md`를 따릅니다.
+
+앱 미사용자는 이름과 선택 연락처로 등록하며, 신청한 회원이 승인 안내를 전달합니다. 운영자 승인이 최종 단계이고 이후 출석·불참 처리는 하지 않습니다.
+
+### 모임 간 교류
+
+`CLUB_EXCHANGE` 기능은 한 주최 모임과 여러 참가 모임의 교류를 연결합니다. 참가 신청은 주최 측 승인, 참여 제안은 상대 측 수락으로 각각 바로 확정됩니다. 사용자 조회와 운영자 처리 API를 분리하며, 확정된 참가 모임은 같은 원본을 게시판·캘린더에서 확인합니다. 신청 메시지와 내부 회원 정보는 모임 간에 공유하지 않습니다. 상세 정책은 `../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md`의 모임 간 교류 계약을 따릅니다.
+
+기존 DB에는 `src/main/resources/db/ddl/semo_exchanges_apply.sql`을 적용한 뒤 `src/main/resources/db/seed/semo_exchanges_seed.sql`을 적용합니다. 기능은 초기 OFF이며 기존 활성화·직책 권한은 변경하지 않습니다. 새 DB의 통합 DDL/seed에도 포함되어 있습니다.

@@ -160,6 +160,8 @@ public class ClubMoreSummaryService {
         permissions.put("CONSUMABLE_STOCK", Set.of(ClubCapability.CONSUMABLE_VIEW, ClubCapability.CONSUMABLE_MANAGE));
         permissions.put("EQUIPMENT_RENTAL", Set.of(ClubCapability.EQUIPMENT_VIEW, ClubCapability.EQUIPMENT_MANAGE));
         permissions.put("SPACE_RESERVATION", Set.of(ClubCapability.RESERVATION_VIEW, ClubCapability.RESERVATION_MANAGE));
+        permissions.put("CLUB_EXCHANGE", Set.of(ClubCapability.EXCHANGE_VIEW,ClubCapability.EXCHANGE_MANAGE));
+        permissions.put("GUEST_VISIT", Set.of(ClubCapability.GUEST_VIEW, ClubCapability.GUEST_MANAGE));
         permissions.put("ACTIVITY_ALBUM", Set.of(ClubCapability.ALBUM_VIEW, ClubCapability.ALBUM_MANAGE));
         permissions.put("TRAINING_COURSE", Set.of(ClubCapability.COURSE_VIEW, ClubCapability.COURSE_MANAGE));
         permissions.put("CLUB_RULES", Set.of(ClubCapability.RULE_VIEW, ClubCapability.RULE_MANAGE));
