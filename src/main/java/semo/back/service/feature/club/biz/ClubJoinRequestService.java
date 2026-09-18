@@ -76,6 +76,7 @@ public class ClubJoinRequestService {
     private static final DateTimeFormatter REQUESTED_LABEL_FORMATTER = DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm", Locale.KOREAN);
 
     private final ClubRepository clubRepository;
+    private final ClubNumberService clubNumberService;
     private final ClubAppearanceRepository clubAppearanceRepository;
     private final ClubActivityTagRepository clubActivityTagRepository;
     private final ClubMemberRepository clubMemberRepository;
@@ -183,7 +184,7 @@ public class ClubJoinRequestService {
         String membershipStatus = clubMemberRepository.findByClubIdAndProfileId(clubId, profile.getProfileId())
                 .map(ClubMember::getMembershipStatus).orElse(null);
         return new ClubJoinPreviewResponse(
-                toDiscoverSummary(club, tags, growth.memberCount(), request, false, false, growth, theme), membershipStatus);
+                toDiscoverSummary(club, tags, growth.memberCount(), request, false, false, growth, theme), membershipStatus, clubNumberService.get(clubId));
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager")

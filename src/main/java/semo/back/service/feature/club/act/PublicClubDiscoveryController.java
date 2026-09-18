@@ -33,6 +33,11 @@ public class PublicClubDiscoveryController {
                 new ClubDiscoveryFilter(category, tag, regionScope, province, district, membership, affiliation, sort)), "공개 모임 검색 성공");
     }
 
+    @GetMapping("/by-number/{clubNumber}")
+    public ResponseDataDTO<PublicClubSummaryResponse> getByNumber(@PathVariable String clubNumber) {
+        return ResponseDataDTO.of(discovery.getByNumber(clubNumber), "모임 번호 조회 성공");
+    }
+
     @GetMapping("/{clubId}")
     public ResponseDataDTO<PublicClubSummaryResponse> get(@PathVariable Long clubId) {
         return ResponseDataDTO.of(discovery.get(clubId), "공개 모임 소개 조회 성공");

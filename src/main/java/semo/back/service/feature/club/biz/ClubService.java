@@ -86,6 +86,7 @@ public class ClubService {
     private static final DateTimeFormatter SCHEDULE_TIME_FORMATTER = DateTimeFormatter.ofPattern("hh:mm a", Locale.ENGLISH);
 
     private final ClubRepository clubRepository;
+    private final ClubNumberService clubNumberService;
     private final ClubJoinRequestRepository clubJoinRequestRepository;
     private final ClubAppearanceRepository clubAppearanceRepository;
     private final ClubActivityTagRepository clubActivityTagRepository;
@@ -157,6 +158,7 @@ public class ClubService {
                 .imageFileName(finalImageFileName)
                 .active(true)
                 .build());
+        clubNumberService.assign(club.getClubId());
         clubGrowthCoreQueryService.initialize(club.getClubId());
         saveActivityTags(club.getClubId(), resolvedClassification.activityTags());
 

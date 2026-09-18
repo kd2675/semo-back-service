@@ -14,11 +14,13 @@ import org.springframework.transaction.annotation.Transactional;
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.common.util.ImageFileUrlResolver;
 import semo.back.service.database.pub.entity.Club;
+import semo.back.service.database.pub.entity.ClubPublicNumber;
 import semo.back.service.database.pub.entity.ClubActivityTag;
 import semo.back.service.database.pub.entity.ClubAppearance;
 import semo.back.service.database.pub.repository.ClubActivityTagRepository;
 import semo.back.service.database.pub.repository.ClubAppearanceRepository;
 import semo.back.service.database.pub.repository.ClubRepository;
+import semo.back.service.database.pub.repository.ClubPublicNumberRepository;
 import semo.back.service.feature.club.vo.PublicClubPageResponse;
 import semo.back.service.feature.club.vo.ClubDiscoveryFilter;
 import semo.back.service.feature.club.biz.catalog.ClubRegionCatalog;
@@ -33,6 +35,7 @@ import semo.back.service.feature.appearance.biz.ClubThemeCatalog;
 @Transactional(transactionManager = "pubTransactionManager", readOnly = true)
 public class PublicClubDiscoveryService {
     private final ClubRepository clubs;
+    private final ClubPublicNumberRepository numbers;
     private final ClubActivityTagRepository tags;
     private final ClubMemberRepository members;
     private final ImageFileUrlResolver imageUrls;
@@ -68,6 +71,19 @@ public class PublicClubDiscoveryService {
                 memberCounts.getOrDefault(club.getClubId(), 0),
                 themeKeys.getOrDefault(club.getClubId(), ClubThemeCatalog.DEFAULT_THEME))).toList();
         return new PublicClubPageResponse(normalized, page, results.getTotalElements(), results.hasNext(), summaries);
+    }
+
+    /**
+     * 공유 번호로 공개된 활성 모임의 가입 전 소개를 조회한다.
+     *
+     * 처리 규칙: 번호 일치 후에도 기존 공개·활성 정책을 동일하게 적용하며 내부 ID로 대체 조회하지 않는다.
+     */
+    public PublicClubSummaryResponse getByNumber(String value) {
+        String number = ClubNumberService.normalize(value);
+        if (number == null) throw new SemoException.ValidationException("모임 고유 번호 16자리를 입력해주세요.");
+        Long clubId = numbers.findByPublicNumber(number).map(ClubPublicNumber::getClubId)
+                .orElseThrow(() -> new SemoException.ResourceNotFoundException("공개 모임", "clubNumber", number));
+        return get(clubId);
     }
 
     public PublicClubSummaryResponse get(Long clubId) {

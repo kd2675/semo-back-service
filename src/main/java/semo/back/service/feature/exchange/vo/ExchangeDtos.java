@@ -21,7 +21,7 @@ public final class ExchangeDtos {
 
     public record Command(Long revision, String reason) {}
 
-    public record ClubOption(Long clubId, String name, String region) {}
+    public record ClubOption(Long clubId, String name, String region, String clubNumber) {}
 
     public record Participation(
             Long participationId,

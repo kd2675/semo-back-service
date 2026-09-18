@@ -15,6 +15,11 @@ const root=id=>`/clubs/${id}/admin/more/exchanges`, userRoot=id=>`/clubs/${id}/m
 const date=(days,hour)=>new Date(Date.now()+days*86400000).toISOString().slice(0,10)+`T${hour}:00:00`;
 const input=()=>({requestKey:randomUUID(),title:"가을 여러 모임 테니스 친선전",description:"초급·중급 회원이 함께하는 친선 교류입니다. 라켓과 운동화를 준비해주세요.",location:"시민공원 테니스장",startsAt:date(7,"10"),endsAt:date(7,"16")});
 const body=input(), e=await api("POST",root(host),body), id=e.exchangeId;
+const cNumber=(await api("GET",`/clubs/${c}/join-preview`,undefined,cKey)).clubNumber;
+assert.match(cNumber,/^[0-9]{16}$/);
+const numberedCandidates=await api("GET",`${root(host)}/clubs?exchangeId=${id}&query=${encodeURIComponent(cNumber.replace(/(.{4})(?=.)/g,"$1 "))}`);
+assert.deepEqual(numberedCandidates.items.map(x=>[x.clubId,x.clubNumber]),[[c,cNumber]]);
+
 assert.equal((await api("POST",root(host),body)).exchangeId,id);
 await api("POST",root(host),input(),member,403);
 await api("POST",`${root(b)}/${id}/applications`,{revision:e.revision},dKey,404);

@@ -12,6 +12,7 @@ import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.*;
 import semo.back.service.database.pub.repository.*;
 import semo.back.service.feature.activity.biz.*;
+import semo.back.service.feature.club.biz.ClubNumberService;
 import semo.back.service.feature.club.biz.policy.ClubAccessResolver;
 import semo.back.service.feature.clubfeature.biz.ClubFeatureService;
 import semo.back.service.feature.exchange.vo.ExchangeDtos.*;
@@ -29,6 +30,7 @@ public class ClubExchangeService {
     private final ExchangeAuditRepository audits;
     private final ExchangeClubSearchRepository search;
     private final ClubRepository clubs;
+    private final ClubNumberService numbers;
     private final ClubMemberRepository members;
     private final ClubAccessResolver access;
     private final ClubFeatureService features;
@@ -58,10 +60,12 @@ public class ClubExchangeService {
         var e = event(exchangeId);
         host(e, clubId);
         open(e);
-        var rows = search.search(clubId, exchangeId, text(query, 100, false), page(page));
+        String keyword = text(query, 100, false);
+        var rows = search.search(clubId, exchangeId, keyword, ClubNumberService.normalize(keyword), page(page));
+        var codes = numbers.getAll(rows.stream().map(Club::getClubId).toList());
         return new Page<>(
                 rows.stream()
-                        .map(c -> new ClubOption(c.getClubId(), c.getName(), c.getRegionLabel()))
+                        .map(c -> new ClubOption(c.getClubId(), c.getName(), c.getRegionLabel(), codes.get(c.getClubId())))
                         .toList(),
                 page,
                 rows.hasNext());
@@ -73,9 +77,10 @@ public class ClubExchangeService {
         var rows =
                 participants.findByExchangeIdAndStatusCodeOrderByParticipationIdAsc(
                         id, "CONFIRMED", page(page));
+        var codes = numbers.getAll(rows.stream().map(ExchangeParticipation::getClubId).toList());
         return new Page<>(
                 rows.stream()
-                        .map(p -> new ClubOption(p.getClubId(), name(p.getClubId()), ""))
+                        .map(p -> new ClubOption(p.getClubId(), name(p.getClubId()), "", codes.get(p.getClubId())))
                         .toList(),
                 page,
                 rows.hasNext());

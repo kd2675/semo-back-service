@@ -38,5 +38,27 @@ await request("GET", `/discovery/clubs/${privateClub.clubId}`, undefined, 404);
 for (const invalid of ["category=UNKNOWN", "category=CULTURE&tag=TENNIS", "district=11110", "province=26&district=11110", "regionScope=ONLINE&province=11", "sort=POPULAR", "membership=PRIVATE"]) {
   await request("GET", `/discovery/clubs?${invalid}`, undefined, 400);
 }
+// Sharing numbers are immutable 16-digit strings; internal IDs remain routing identifiers.
+const numbers = [];
+for (const id of ids) {
+  const preview = await request("GET", `/clubs/${id}/join-preview`);
+  assert.equal(typeof preview.clubNumber, "string");
+  assert.match(preview.clubNumber, /^[0-9]{16}$/);
+  numbers.push(preview.clubNumber);
+}
+assert.equal(new Set(numbers).size, ids.length);
+const number = numbers[0];
+const byNumber = `/discovery/clubs/by-number/${number}`;
+assert.equal((await request("GET", byNumber)).clubId, ids[0]);
+assert.equal((await request("GET", `/discovery/clubs/by-number/${encodeURIComponent(number.replace(/(.{4})(?=.)/g, "$1 "))}`)).clubId, ids[0]);
+for (const invalid of ["000000000012", String(ids[0]), "0000000000000000", "12345678901234567"]) {
+  await request("GET", `/discovery/clubs/by-number/${invalid}`, undefined, 400);
+}
+await request("GET", byNumber, undefined, 401, false);
+await request("PATCH", `/clubs/${ids[0]}/admin/settings`, { name: `공유 번호 유지 ${suffix}`, visibilityStatus: "PRIVATE" });
+await request("GET", byNumber, undefined, 404);
+await request("PATCH", `/clubs/${ids[0]}/admin/settings`, { visibilityStatus: "PUBLIC" });
+assert.equal((await request("GET", `/clubs/${ids[0]}/join-preview`)).clubNumber, number);
+assert.equal((await request("GET", byNumber)).clubId, ids[0]);
 await request("GET", "/discovery/clubs", undefined, 401, false);
-console.log(`PASS ${requests} HTTP requests: combined filters, Korean tags, stable pagination, online, private detail, validation, authentication. H2/test identities only.`);
+console.log(`PASS ${requests} HTTP requests: combined filters, Korean tags, stable pagination, online, private detail, validation, authentication, 16-digit number lookup and stability. H2/test identities only.`);

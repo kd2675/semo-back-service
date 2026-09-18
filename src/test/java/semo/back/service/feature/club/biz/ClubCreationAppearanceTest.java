@@ -41,6 +41,7 @@ class ClubCreationAppearanceTest {
     @Autowired private ClubService clubs;
     @Autowired private ClubAppearanceService appearanceService;
     @Autowired private ClubRepository clubRepository;
+    @Autowired private semo.back.service.database.pub.repository.ClubPublicNumberRepository numbers;
     @Autowired private ClubMemberRepository members;
     @Autowired private ClubProfileRepository profiles;
     @Autowired private ClubGrowthCoreRepository growth;
@@ -48,6 +49,7 @@ class ClubCreationAppearanceTest {
 
     @AfterEach
     void cleanCreatedClubs() {
+        numbers.deleteAll();
         appearances.deleteAll();
         growth.deleteAll();
         profiles.deleteAll();
@@ -74,6 +76,12 @@ class ClubCreationAppearanceTest {
     void createClub_response_containsCommittedAppearance() {
         var created = clubs.createClub(OWNER, "운영자", request("base-garden"));
         assertThat(created.appearance()).isEqualTo(appearanceService.get(created.clubId(), OWNER));
+    }
+
+    @Test
+    void createClub_success_assignsPersistedSixteenDigitNumber() {
+        var created = clubs.createClub(OWNER, "운영자", request(null));
+        assertThat(numbers.findById(created.clubId()).orElseThrow().getPublicNumber()).matches("[0-9]{16}");
     }
 
     @Test
@@ -106,7 +114,7 @@ class ClubCreationAppearanceTest {
             throw new AssertionError("Expected the appearance write to fail");
         } catch (IllegalStateException expected) {
             assertThat(Map.of("clubs", clubRepository.count(), "members", members.count(),
-                    "profiles", profiles.count(), "growth", growth.count(), "appearance", appearances.count()))
+                    "profiles", profiles.count(), "growth", growth.count(), "appearance", appearances.count(), "numbers", numbers.count()))
                     .allSatisfy((table, count) -> assertThat(count).as(table).isZero());
         }
     }

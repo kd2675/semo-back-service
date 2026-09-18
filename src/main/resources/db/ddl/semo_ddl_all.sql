@@ -84,6 +84,15 @@ CREATE TABLE IF NOT EXISTS club (
 CREATE INDEX idx_club_category_active
     ON club (category_key, active, club_id);
 
+-- Public sharing identity, independent of internal club IDs. Never reuse on closure.
+CREATE TABLE IF NOT EXISTS club_public_number (
+    club_id BIGINT NOT NULL PRIMARY KEY,
+    public_number VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    CONSTRAINT uk_club_public_number UNIQUE (public_number),
+    CONSTRAINT ck_club_public_number CHECK (public_number REGEXP '^[0-9]{16}$' AND public_number <> '0000000000000000'),
+    CONSTRAINT fk_club_public_number_club FOREIGN KEY (club_id) REFERENCES club (club_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- Shared visual setting, independent of club classification and account menu presets.
 CREATE TABLE IF NOT EXISTS club_appearance (
     club_id BIGINT NOT NULL PRIMARY KEY,

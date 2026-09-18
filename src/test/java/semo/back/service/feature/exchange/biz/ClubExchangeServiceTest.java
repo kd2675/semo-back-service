@@ -7,6 +7,8 @@ import java.time.*;
 import java.util.*;
 
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.annotation.DirtiesContext;
@@ -32,6 +34,7 @@ import semo.back.service.feature.publiccontent.biz.ClubPublicContentService;
 class ClubExchangeServiceTest {
     @Autowired ClubExchangeService service;
     @Autowired ClubRepository clubs;
+    @Autowired semo.back.service.feature.club.biz.ClubNumberService numbers;
     @Autowired ProfileUserRepository users;
     @Autowired ClubMemberRepository members;
     @Autowired ClubProfileRepository profiles;
@@ -75,6 +78,7 @@ class ClubExchangeServiceTest {
                                         .active(true)
                                         .build())
                         .getClubId();
+        numbers.assign(id);
         join(id, key, "OWNER");
         activations.saveAndFlush(
                 ClubFeature.builder()
@@ -530,6 +534,69 @@ class ClubExchangeServiceTest {
         assertThat(service.clubs(host, e.exchangeId(), hostKey, "", 0).items())
                 .extracting(ClubOption::clubId)
                 .containsExactly(d);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"raw", "spaced", "unicode-spaced"})
+    void candidates_clubNumberFormats_findExactClub(String format) {
+        var e = create();
+        String number = numbers.get(b);
+        String query = switch (format) {
+            case "raw" -> number;
+            case "spaced" -> number.replaceAll("(.{4})(?!$)", "$1 ");
+            case "unicode-spaced" -> number.replaceAll("(.{4})(?!$)", "$1\u00a0");
+            default -> number;
+        };
+        assertThat(service.clubs(host, e.exchangeId(), hostKey, query, 0).items())
+                .extracting(ClubOption::clubId).containsExactly(b);
+    }
+
+    @Test
+    void candidates_nameSearch_stillFindsClub() {
+        var e = create();
+        assertThat(service.clubs(host, e.exchangeId(), hostKey, "참가B", 0).items())
+                .extracting(ClubOption::clubId).containsExactly(b);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0000 0000 0000", "9999999999999999", "99999999999999999999", "0000-0000-0001"})
+    void candidates_invalidClubNumber_returnsEmptyWithoutError(String query) {
+        var e = create();
+        assertThat(service.clubs(host, e.exchangeId(), hostKey, query, 0).items()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"PRIVATE", "CLOSED", "DISABLED", "INVITED", "HOST"})
+    void candidates_clubNumber_keepsEligibilityRestrictions(String restriction) {
+        var e = create();
+        Long targetId = b;
+        var target = clubs.findById(b).orElseThrow();
+        switch (restriction) {
+            case "PRIVATE" -> {
+                org.springframework.test.util.ReflectionTestUtils.setField(target, "visibilityStatus", "PRIVATE");
+                clubs.saveAndFlush(target);
+            }
+            case "CLOSED" -> { target.close(); clubs.saveAndFlush(target); }
+            case "DISABLED" -> {
+                var feature = activations.findAll().stream()
+                        .filter(f -> f.getClubId().equals(b) && f.getFeatureKey().equals("CLUB_EXCHANGE"))
+                        .findFirst().orElseThrow();
+                org.springframework.test.util.ReflectionTestUtils.setField(feature, "enabled", false);
+                activations.saveAndFlush(feature);
+            }
+            case "INVITED" -> invite(e, b);
+            case "HOST" -> targetId = host;
+            default -> throw new IllegalArgumentException(restriction);
+        }
+        assertThat(service.clubs(host, e.exchangeId(), hostKey, numbers.get(targetId), 0).items()).isEmpty();
+    }
+
+    @Test
+    void candidates_numberSearch_canInviteSelectedClub() {
+        var e = create();
+        var option = service.clubs(host, e.exchangeId(), hostKey, numbers.get(b), 0).items().getFirst();
+        invite(e, option.clubId());
+        assertThat(participants.findByExchangeIdAndClubId(e.exchangeId(), b)).isPresent();
     }
 
     @Test
