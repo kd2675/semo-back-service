@@ -108,6 +108,7 @@ class ClubFeatureServiceTest {
             "CLUB_RULES,rules",
             "SURVEY,surveys",
             "MEMBER_QA,questions",
+            "RANDOM_WHEEL,wheels",
             "FREE_RAFFLE,raffles",
             "MEMBER_MARKET,marketplace"
     })
@@ -183,6 +184,7 @@ class ClubFeatureServiceTest {
                         "CLUB_RULES:false",
                         "SURVEY:false",
                         "MEMBER_QA:false",
+                        "RANDOM_WHEEL:false",
                         "FREE_RAFFLE:false",
                         "TRAINING_COURSE:false", "ACTIVITY_ALBUM:false", "GUEST_VISIT:false", "CLUB_EXCHANGE:false", "MEMBER_MARKET:false"
                 );
@@ -398,6 +400,7 @@ class ClubFeatureServiceTest {
                         "CLUB_RULES:false",
                         "SURVEY:false",
                         "MEMBER_QA:false",
+                        "RANDOM_WHEEL:false",
                         "FREE_RAFFLE:false",
                         "TRAINING_COURSE:false", "ACTIVITY_ALBUM:false", "GUEST_VISIT:false", "CLUB_EXCHANGE:false", "MEMBER_MARKET:false"
                 );
@@ -461,6 +464,7 @@ class ClubFeatureServiceTest {
                         "CLUB_RULES:false",
                         "SURVEY:false",
                         "MEMBER_QA:false",
+                        "RANDOM_WHEEL:false",
                         "FREE_RAFFLE:false",
                         "TRAINING_COURSE:false", "ACTIVITY_ALBUM:false", "GUEST_VISIT:false", "CLUB_EXCHANGE:false", "MEMBER_MARKET:false"
                 );
@@ -524,6 +528,7 @@ class ClubFeatureServiceTest {
                         "CLUB_RULES:false",
                         "SURVEY:false",
                         "MEMBER_QA:false",
+                        "RANDOM_WHEEL:false",
                         "FREE_RAFFLE:false",
                         "TRAINING_COURSE:false", "ACTIVITY_ALBUM:false", "GUEST_VISIT:false", "CLUB_EXCHANGE:false", "MEMBER_MARKET:false"
                 );
@@ -587,6 +592,7 @@ class ClubFeatureServiceTest {
                         "CLUB_RULES:false",
                         "SURVEY:false",
                         "MEMBER_QA:false",
+                        "RANDOM_WHEEL:false",
                         "FREE_RAFFLE:false",
                         "TRAINING_COURSE:false", "ACTIVITY_ALBUM:false", "GUEST_VISIT:false", "CLUB_EXCHANGE:false", "MEMBER_MARKET:false"
                 );

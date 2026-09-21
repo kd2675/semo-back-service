@@ -6,6 +6,7 @@ import java.util.List;
 public record PublicContentSource(String key, String label, String table, String id, String title,
         String summary, String status, String visible, String start, String end, String dateLabel, String route) {
     public static final List<PublicContentSource> ALL = List.of(
+        new PublicContentSource("RANDOM_WHEEL", "돌림판", "wheel_record", "wheel_id", "title", "description", "status_code", "1=1", "null", "null", "", "wheels/{id}"),
         new PublicContentSource("FREE_RAFFLE", "무료 추첨", "raffle_campaign", "raffle_id", "title", "prize_description", "status_code", "deleted=false and status_code<>'DRAFT'", "null", "null", "", "raffles/{id}"),
         new PublicContentSource("MEMBER_QA", "회원 Q&A", "qa_question", "question_id", "title", "body", "status_code", "deleted=false and hidden=false", "null", "null", "", "questions/{id}"),
         new PublicContentSource("SURVEY", "설문조사", "survey_form", "survey_id", "title", "description", "status_code", "deleted=false and status_code in ('OPEN','CLOSED')", "null", "null", "", "surveys/{id}"),
