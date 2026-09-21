@@ -455,6 +455,8 @@
 
 ## Test Coverage Snapshot
 
+2026-09-21 전체 실행: `SPRING_PROFILES_ACTIVE=test ./gradlew :semo-back-service:test`에서 134개 테스트 클래스, 2,546개 테스트가 실패·오류·건너뜀 없이 통과했습니다(4분 10초). 누적 Spring/JPA 컨텍스트와 메모리 H2가 한 작업 JVM에 계속 남지 않도록 `forkEvery = 10`, `maxParallelForks = 1`, `maxHeapSize = '1g'`로 실행합니다. 작업 JVM 재시작 비용은 있지만 힙 증설 없이 이전 전체 실행의 메모리 부족을 재현하지 않았습니다. 이 설정은 테스트에만 적용되며 운영 런타임 설정은 아닙니다.
+
 현재 `src/test/java` 기준으로 아래 테스트가 존재합니다.
 
 - `profile`

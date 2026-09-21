@@ -83,8 +83,11 @@ dependencyManagement {
 
 tasks.named('test') {
     useJUnitPlatform()
-    // The full integration suite retains several Spring/JPA application contexts.
+    // Bound retained Spring/JPA contexts and H2 databases without increasing heap size.
+    // A fresh worker releases static caches after each batch of test classes.
     maxHeapSize = '1g'
+    maxParallelForks = 1
+    forkEvery = 10
 }
 
 springBoot {
