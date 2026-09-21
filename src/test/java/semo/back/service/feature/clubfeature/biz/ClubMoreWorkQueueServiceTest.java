@@ -278,10 +278,10 @@ class ClubMoreWorkQueueServiceTest {
         assertThat(result)
                 .extractingByKeys("TODO", "FINANCE", "SCHEDULE_MANAGE", "ATTENDANCE")
                 .containsExactly(
-                        new ClubMoreWorkQueueService.FeatureQueueCounts(2, 1, 8, 2),
-                        new ClubMoreWorkQueueService.FeatureQueueCounts(3, 1, 10, 2),
-                        new ClubMoreWorkQueueService.FeatureQueueCounts(3, 0, 0, 0),
-                        new ClubMoreWorkQueueService.FeatureQueueCounts(0, 0, 7, 0)
+                        new ClubMoreWorkQueueService.FeatureQueueCounts(2, 1, 8, 2, true),
+                        new ClubMoreWorkQueueService.FeatureQueueCounts(3, 1, 10, 2, true),
+                        new ClubMoreWorkQueueService.FeatureQueueCounts(3, 0, 0, 0, true),
+                        new ClubMoreWorkQueueService.FeatureQueueCounts(0, 0, 7, 0, true)
                 );
     }
 
@@ -299,11 +299,11 @@ class ClubMoreWorkQueueServiceTest {
         var result = clubMoreWorkQueueService.getQueueCounts(1L, 11L, operationFeatures(), Set.of());
 
         assertThat(result).extractingByKeys("EQUIPMENT_RENTAL", "SPACE_RESERVATION", "DOCUMENT_LIBRARY", "GROUP_BUY", "LOST_FOUND")
-                .containsExactly(new ClubMoreWorkQueueService.FeatureQueueCounts(6, 3, 0, 0),
-                        new ClubMoreWorkQueueService.FeatureQueueCounts(4, 0, 0, 0),
+                .containsExactly(new ClubMoreWorkQueueService.FeatureQueueCounts(6, 3, 0, 0, true),
+                        new ClubMoreWorkQueueService.FeatureQueueCounts(4, 0, 0, 0, true),
                         ClubMoreWorkQueueService.FeatureQueueCounts.empty(),
-                        new ClubMoreWorkQueueService.FeatureQueueCounts(2, 0, 0, 0),
-                        new ClubMoreWorkQueueService.FeatureQueueCounts(1, 0, 0, 0));
+                        new ClubMoreWorkQueueService.FeatureQueueCounts(2, 0, 0, 0, true),
+                        new ClubMoreWorkQueueService.FeatureQueueCounts(1, 0, 0, 0, true));
     }
 
     @Test
@@ -479,6 +479,25 @@ class ClubMoreWorkQueueServiceTest {
     void getQueueCounts_disabledQualifications_neverReadsRecognitionRecords() {
         clubMoreWorkQueueService.getQueueCounts(1L, 11L, List.of(feature("ACTIVITY_QUALIFICATION", false)), Set.of("ACTIVITY_QUALIFICATION"));
         verifyNoInteractions(qualificationClaimRepository);
+    }
+
+    @org.junit.jupiter.api.BeforeEach
+    void configureTransactions() {
+        var manager = org.mockito.Mockito.mock(org.springframework.transaction.PlatformTransactionManager.class);
+        org.mockito.Mockito.lenient().when(manager.getTransaction(any()))
+                .thenAnswer(invocation -> new org.springframework.transaction.support.SimpleTransactionStatus());
+        clubMoreWorkQueueService.configureSummaryTransaction(manager);
+    }
+
+    @Test
+    void getQueueCounts_oneFeatureFails_keepsOtherFeatureUsable() {
+        when(todoItemRepository.countActiveAssigned(1L, 11L)).thenThrow(new IllegalStateException("unavailable"));
+        when(clubFeedbackRepository.countByClubIdAndSubmitterClubProfileIdAndDeletedFalseAndStatusCodeIn(
+                eq(1L), eq(11L), any())).thenReturn(3L);
+        var result = clubMoreWorkQueueService.getQueueCounts(1L, 11L,
+                List.of(feature("TODO"), feature("FEEDBACK")), Set.of());
+        assertThat(result).containsEntry("TODO", ClubMoreWorkQueueService.FeatureQueueCounts.unavailable())
+                .containsEntry("FEEDBACK", ClubMoreWorkQueueService.FeatureQueueCounts.of(3, 0, 0, 0));
     }
 
     private List<ClubFeatureResponse> operationFeatures() {

@@ -16,7 +16,6 @@ import semo.back.service.feature.activity.biz.RecordClubActivity;
 import semo.back.service.feature.club.biz.policy.ClubAccessResolver;
 import semo.back.service.feature.clubfeature.vo.ClubFeatureResponse;
 import semo.back.service.feature.clubfeature.vo.UpdateClubFeaturesRequest;
-import semo.back.service.feature.dashboard.biz.ClubDashboardService;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -47,7 +46,7 @@ public class ClubFeatureService {
     private final ClubFeatureRepository clubFeatureRepository;
     private final ClubRepository clubRepository;
     private final ClubAccessResolver clubAccessResolver;
-    private final ClubDashboardService clubDashboardService;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     @Transactional(transactionManager = "pubTransactionManager")
     public List<ClubFeatureResponse> getClubFeatures(Long clubId, String userKey) {
@@ -113,7 +112,7 @@ public class ClubFeatureService {
                     .enabledAt(enabled ? now : null)
                     .build());
         }
-        clubDashboardService.syncWidgetsForClub(clubId);
+        events.publishEvent(new semo.back.service.feature.clubfeature.api.ClubFeaturesChanged(clubId));
 
         return getClubFeatureResponses(access.club());
     }

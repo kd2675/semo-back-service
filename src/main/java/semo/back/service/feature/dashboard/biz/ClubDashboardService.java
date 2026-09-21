@@ -30,7 +30,6 @@ import java.util.stream.Collectors;
 public class ClubDashboardService {
     public static final String SCOPE_USER_HOME = "USER_HOME";
     public static final String SCOPE_ADMIN_HOME = "ADMIN_HOME";
-    private static final String FEATURE_ATTENDANCE = "ATTENDANCE";
     private static final int MIN_SPAN = 1;
     private static final int MAX_SPAN = 3;
     private static final int TITLE_MAX_LENGTH = 100;
@@ -111,7 +110,7 @@ public class ClubDashboardService {
      *
      * 처리 규칙: 누락된 기본 위젯 행을 보충하고 현재 사용할 수 없는 기능의 위젯을 비활성화한다.
      */
-    @Transactional(transactionManager = "pubTransactionManager")
+    @Transactional(transactionManager = "pubTransactionManager", propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
     public void syncWidgetsForClub(Long clubId) {
         List<DashboardWidgetCatalog> userScopeCatalogs = getCatalogsByScope(SCOPE_USER_HOME);
         ensureWidgetRows(clubId, SCOPE_USER_HOME, userScopeCatalogs);
@@ -171,6 +170,7 @@ public class ClubDashboardService {
     private List<ClubDashboardWidgetResponse> getEditorWidgetsInternal(Long clubId, String scope) {
         List<DashboardWidgetCatalog> catalogs = getCatalogsByScope(scope);
         ensureWidgetRows(clubId, scope, catalogs);
+        disableUnavailableWidgets(clubId, scope, catalogs);
 
         Map<String, DashboardWidgetCatalog> catalogByKey = catalogs.stream()
                 .collect(Collectors.toMap(

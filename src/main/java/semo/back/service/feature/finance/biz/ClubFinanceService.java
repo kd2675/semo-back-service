@@ -663,10 +663,18 @@ public class ClubFinanceService {
                 request.financeAccountId(),
                 "EXPENSE"
         );
-        ClubScheduleEvent linkedEvent = clubFinanceOperationsService.resolveScheduleEvent(
-                clubId,
-                request.linkedScheduleEventId()
-        );
+        Long linkedEventId = expense.getLinkedScheduleEventId();
+        ClubScheduleEvent linkedEvent = null;
+        if (!java.util.Objects.equals(linkedEventId, request.linkedScheduleEventId())) {
+            linkedEvent = clubFinanceOperationsService.resolveScheduleEvent(clubId, request.linkedScheduleEventId());
+            linkedEventId = linkedEvent == null ? null : linkedEvent.getEventId();
+        }
+        String relatedEventName = request.relatedEventName();
+        if (linkedEventId != null
+                && java.util.Objects.equals(expense.getLinkedScheduleEventId(), linkedEventId)
+                && clubFinanceSupport.trimToNull(relatedEventName) == null) {
+            relatedEventName = expense.getRelatedEventName();
+        }
         String nextTitle = clubFinanceSupport.normalizeExpenseTitle(request.title());
         String nextCategoryCode = clubFinanceSupport.normalizeExpenseCategory(request.categoryCode());
         BigDecimal nextAmount = clubFinanceSupport.normalizeAmount(request.amount());
@@ -681,7 +689,7 @@ public class ClubFinanceService {
                 nextAmount,
                 spentAt,
                 period == null ? null : period.getFinancePeriodId(),
-                linkedEvent == null ? null : linkedEvent.getEventId(),
+                linkedEventId,
                 account == null ? null : account.getFinanceAccountId(),
                 nextNote,
                 "POSTED",
@@ -691,12 +699,12 @@ public class ClubFinanceService {
         expense.correct(
                 period == null ? null : period.getFinancePeriodId(),
                 account == null ? null : account.getFinanceAccountId(),
-                linkedEvent == null ? null : linkedEvent.getEventId(),
+                linkedEventId,
                 nextCategoryCode,
                 nextTitle,
                 nextAmount,
                 spentAt,
-                resolveRelatedEventName(request.relatedEventName(), linkedEvent),
+                resolveRelatedEventName(relatedEventName, linkedEvent),
                 nextNote
         );
         financeExpenseRepository.save(expense);

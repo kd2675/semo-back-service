@@ -144,8 +144,6 @@ class ClubDecisionServiceTest {
         when(decisionResourceLinkRepository.findByDecisionRecordIdInOrderByDecisionResourceLinkIdAsc(any()))
                 .thenReturn(List.of());
         when(clubProfileRepository.findAllById(any())).thenReturn(List.of(access.clubProfile()));
-        when(clubOperatingTermRepository.findByClubIdOrderByStartDateDescClubOperatingTermIdDesc(1L))
-                .thenReturn(List.of());
         when(decisionRecordRepository.findAllById(Set.of(10L))).thenReturn(List.of(previous));
         return new ConfirmFixture(previous);
     }

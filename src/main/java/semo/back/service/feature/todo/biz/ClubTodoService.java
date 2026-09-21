@@ -728,8 +728,12 @@ public class ClubTodoService {
                 dueAt,
                 workStartAt
         );
-        validateLinkedScheduleEvent(clubId, request.linkedScheduleEventId());
-        validateLinkedDecisionRecord(clubId, request.linkedDecisionRecordId());
+        if (!java.util.Objects.equals(current.getLinkedScheduleEventId(), request.linkedScheduleEventId())) {
+            validateLinkedScheduleEvent(clubId, request.linkedScheduleEventId());
+        }
+        if (!java.util.Objects.equals(current.getLinkedDecisionRecordId(), request.linkedDecisionRecordId())) {
+            validateLinkedDecisionRecord(clubId, request.linkedDecisionRecordId());
+        }
         Map<Long, ClubAccessResolver.ClubMemberSnapshot> activeMemberByProfileId = resolveActiveMembersByProfileId(clubId);
         List<TodoItemAssignee> currentAssignees = todoItemAssigneeRepository
                 .findByTodoItemIdOrderByTodoItemAssigneeIdAsc(todoItemId);

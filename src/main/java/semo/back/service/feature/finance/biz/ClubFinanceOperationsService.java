@@ -189,6 +189,9 @@ public class ClubFinanceOperationsService {
             throw new SemoException.ValidationException("기존 재정 기간과 날짜가 겹칩니다.");
         }
         if (request.clubOperatingTermId() != null) {
+            if (!clubFeatureService.isFeatureEnabled(clubId, "HANDOVER")) {
+                throw new SemoException.ValidationException("임기·인수인계 기능이 비활성화되어 운영 임기를 연결할 수 없습니다.");
+            }
             ClubOperatingTerm term = clubOperatingTermRepository
                     .findByClubOperatingTermIdAndClubId(request.clubOperatingTermId(), clubId)
                     .orElseThrow(() -> new SemoException.ResourceNotFoundException(

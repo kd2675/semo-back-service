@@ -73,6 +73,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ClubService {
+    private final semo.back.service.feature.clubfeature.biz.ClubFeatureService clubFeatureService;
     private static final Set<String> ALLOWED_VISIBILITY_STATUSES = Set.of("PUBLIC", "PRIVATE");
     private static final Set<String> ALLOWED_MEMBERSHIP_POLICIES = Set.of("APPROVAL", "OPEN");
     private static final String ROLE_OWNER = "OWNER";
@@ -337,6 +338,10 @@ public class ClubService {
 
     public ClubBoardResponse getClubBoard(Long clubId, String userKey) {
         MembershipClubPair pair = getMembershipClubPair(clubId, userKey);
+        if (!clubFeatureService.isFeatureEnabled(clubId, "NOTICE")) {
+            return new ClubBoardResponse(pair.club().getClubId(), pair.club().getName(),
+                    isAdminRole(pair.membership().getRoleCode()), List.of());
+        }
         List<ClubNoticeBoardFeedRow> rows = clubNoticeRepository.findBoardFeed(
                 clubId,
                 null,

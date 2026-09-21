@@ -51,6 +51,7 @@ import semo.back.service.database.pub.repository.GroupBuyOrderRepository;
 import semo.back.service.feature.clubfeature.vo.ClubFeatureResponse;
 import semo.back.service.feature.finance.vo.ClubAdminFinanceSummaryAggregate;
 
+@lombok.extern.slf4j.Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -104,13 +105,24 @@ public class ClubMoreWorkQueueService {
     private final GroupBuyCampaignRepository groupBuyCampaignRepository;
     private final GroupBuyOrderRepository groupBuyOrderRepository;
 
+    private org.springframework.transaction.support.TransactionTemplate summaryTransaction;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public void configureSummaryTransaction(
+            @org.springframework.beans.factory.annotation.Qualifier("pubTransactionManager")
+            org.springframework.transaction.PlatformTransactionManager manager) {
+        summaryTransaction = new org.springframework.transaction.support.TransactionTemplate(manager);
+        summaryTransaction.setReadOnly(true);
+        summaryTransaction.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    }
+
     public Map<String, FeatureQueueCounts> getQueueCounts(
             Long clubId,
             Long clubProfileId,
             List<ClubFeatureResponse> features,
             Set<String> adminToolFeatureKeys
     ) {
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Seoul"));
         LocalDate today = now.toLocalDate();
         Map<String, FeatureQueueCounts> counts = new LinkedHashMap<>();
 
@@ -119,7 +131,8 @@ public class ClubMoreWorkQueueService {
                 continue;
             }
             boolean adminAccessible = adminToolFeatureKeys.contains(feature.featureKey());
-            counts.put(feature.featureKey(), switch (feature.featureKey()) {
+            try {
+                counts.put(feature.featureKey(), summaryTransaction.execute(transaction -> switch (feature.featureKey()) {
                 case "TODO" -> todoCounts(clubId, clubProfileId, now, adminAccessible);
                 case "FINANCE" -> financeCounts(clubId, clubProfileId, now, adminAccessible);
                 case "FEEDBACK" -> feedbackCounts(clubId, clubProfileId, adminAccessible);
@@ -190,7 +203,11 @@ public class ClubMoreWorkQueueService {
                 );
                 case "DECISION_LOG" -> decisionCounts(clubId, today, adminAccessible);
                 default -> FeatureQueueCounts.empty();
-            });
+                }));
+            } catch (RuntimeException exception) {
+                log.warn("Feature summary unavailable. clubId={}, feature={}", clubId, feature.featureKey(), exception);
+                counts.put(feature.featureKey(), FeatureQueueCounts.unavailable());
+            }
         }
         return Map.copyOf(counts);
     }
@@ -446,10 +463,11 @@ public class ClubMoreWorkQueueService {
             int userPendingCount,
             int userOverdueCount,
             int adminPendingCount,
-            int adminOverdueCount
+            int adminOverdueCount,
+            boolean available
     ) {
         public static FeatureQueueCounts empty() {
-            return new FeatureQueueCounts(0, 0, 0, 0);
+            return new FeatureQueueCounts(0, 0, 0, 0, true);
         }
 
         public static FeatureQueueCounts of(
@@ -462,8 +480,13 @@ public class ClubMoreWorkQueueService {
                     safeCount(userPendingCount),
                     safeCount(userOverdueCount),
                     safeCount(adminPendingCount),
-                    safeCount(adminOverdueCount)
+                    safeCount(adminOverdueCount),
+                    true
             );
+        }
+
+        public static FeatureQueueCounts unavailable() {
+            return new FeatureQueueCounts(0, 0, 0, 0, false);
         }
 
         private static int safeCount(long count) {

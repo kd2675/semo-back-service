@@ -3,7 +3,6 @@ package semo.back.service.feature.finance.biz;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -15,7 +14,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.ClubProfile;
-import semo.back.service.database.pub.entity.ClubScheduleEvent;
 import semo.back.service.database.pub.entity.FinanceAccount;
 import semo.back.service.database.pub.entity.FinanceExpense;
 import semo.back.service.database.pub.entity.FinanceObligation;
@@ -23,6 +21,8 @@ import semo.back.service.database.pub.entity.FinancePayment;
 import semo.back.service.database.pub.entity.FinancePeriod;
 import semo.back.service.database.pub.repository.ClubProfileRepository;
 import semo.back.service.database.pub.repository.ClubScheduleEventRepository;
+import semo.back.service.database.pub.entity.ClubScheduleEvent;
+import semo.back.service.feature.clubfeature.biz.ClubFeatureService;
 import semo.back.service.database.pub.repository.FinanceAccountRepository;
 import semo.back.service.database.pub.repository.FinanceExpenseRepository;
 import semo.back.service.database.pub.repository.FinanceObligationRepository;
@@ -60,6 +60,7 @@ public class ClubFinanceExportService {
     private final FinancePeriodRepository financePeriodRepository;
     private final FinanceAccountRepository financeAccountRepository;
     private final ClubScheduleEventRepository clubScheduleEventRepository;
+    private final ClubFeatureService clubFeatureService;
     private final ClubProfileRepository clubProfileRepository;
 
     public FinanceExportFile exportCsv(Long clubId, Long financePeriodId, String userKey) {
@@ -89,7 +90,7 @@ public class ClubFinanceExportService {
                         || financePeriodId.equals(expense.getFinancePeriodId()))
                 .toList();
 
-        ReferenceMaps references = resolveReferences(obligations, payments, expenses);
+        ReferenceMaps references = resolveReferences(clubId, obligations, payments, expenses);
         StringBuilder csv = new StringBuilder("\uFEFF");
         appendRow(csv, (Object[]) CSV_HEADER);
         for (FinanceObligation obligation : obligations) {
@@ -105,7 +106,7 @@ public class ClubFinanceExportService {
                     obligation.getAmount(),
                     obligation.getCurrencyCode(),
                     references.accountNameById().get(obligation.getFinanceAccountId()),
-                    references.eventTitleById().get(obligation.getLinkedScheduleEventId()),
+                    (obligation.getLinkedScheduleEventId() == null ? null : references.eventTitleById().get(obligation.getLinkedScheduleEventId())),
                     obligation.getNote()
             );
         }
@@ -127,7 +128,7 @@ public class ClubFinanceExportService {
                     references.accountNameById().get(payment.getFinanceAccountId()),
                     obligation == null
                             ? null
-                            : references.eventTitleById().get(obligation.getLinkedScheduleEventId()),
+                            : (obligation.getLinkedScheduleEventId() == null ? null : references.eventTitleById().get(obligation.getLinkedScheduleEventId())),
                     payment.getNote()
             );
         }
@@ -144,7 +145,7 @@ public class ClubFinanceExportService {
                     expense.getAmount(),
                     expense.getCurrencyCode(),
                     references.accountNameById().get(expense.getFinanceAccountId()),
-                    references.eventTitleById().get(expense.getLinkedScheduleEventId()),
+                    (expense.getLinkedScheduleEventId() == null ? null : references.eventTitleById().get(expense.getLinkedScheduleEventId())),
                     "VOIDED".equals(expense.getStatusCode()) ? expense.getVoidReason() : expense.getNote()
             );
         }
@@ -162,6 +163,7 @@ public class ClubFinanceExportService {
     }
 
     private ReferenceMaps resolveReferences(
+            Long clubId,
             List<FinanceObligation> obligations,
             List<FinancePayment> payments,
             List<FinanceExpense> expenses
@@ -196,8 +198,7 @@ public class ClubFinanceExportService {
                         .collect(Collectors.toMap(FinancePeriod::getFinancePeriodId, FinancePeriod::getTitle)),
                 financeAccountRepository.findAllById(accountIds).stream()
                         .collect(Collectors.toMap(FinanceAccount::getFinanceAccountId, FinanceAccount::getDisplayName)),
-                clubScheduleEventRepository.findAllById(eventIds).stream()
-                        .collect(Collectors.toMap(ClubScheduleEvent::getEventId, ClubScheduleEvent::getTitle)),
+                visibleScheduleTitles(clubId, eventIds),
                 clubProfileRepository.findAllById(profileIds).stream()
                         .collect(Collectors.toMap(ClubProfile::getClubProfileId, ClubProfile::getDisplayName))
         );
@@ -238,5 +239,14 @@ public class ClubFinanceExportService {
             Map<Long, String> eventTitleById,
             Map<Long, String> profileNameById
     ) {
+    }
+
+    private Map<Long, String> visibleScheduleTitles(Long clubId, java.util.Collection<Long> ids) {
+        if (clubId == null || ids.isEmpty() || !clubFeatureService.isFeatureEnabled(clubId, "SCHEDULE_MANAGE")) {
+            return java.util.Collections.emptyMap();
+        }
+        return clubScheduleEventRepository.findAllById(ids).stream()
+                .filter(event -> clubId.equals(event.getClubId()) && !"CANCELLED".equals(event.getEventStatus()))
+                .collect(Collectors.toMap(ClubScheduleEvent::getEventId, ClubScheduleEvent::getTitle));
     }
 }

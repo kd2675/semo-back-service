@@ -695,3 +695,7 @@ DB는 `semo_guests_apply.sql` → `semo_guests_seed.sql` → `semo_guest_request
 - 기존 DB 적용: `src/main/resources/db/ddl/semo_club_public_number_apply.sql`. 백업 후 실행하고 누락·잘못된 번호 집계가 모두 0인지 확인한 뒤 백엔드·프론트를 함께 반영합니다. 새 DB에는 `semo_ddl_all.sql`을 사용합니다.
 - 입력은 공백 제거 후 16자리만 허용하고 응답·복사도 문자열입니다. 번호 조회 API는 `/api/semo/v1/discovery/clubs/by-number/{clubNumber}`이며 로그인과 공개·활성 정책을 그대로 적용합니다.
 - 검증: `ClubNumberServiceTest`는 충돌·동시 발급·롤백·앞자리 0·정밀도·공개 범위를, `scripts/verify-club-discovery.mjs`와 `verify-exchanges.mjs`는 폐기 가능한 H2 서버에서 HTTP 흐름을 확인합니다.
+
+## 앱 기능 독립성
+
+기능을 단독으로 사용하고 필요한 때만 다른 기능과 연결하는 기준은 [기능 가이드](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md) 4.0을 따릅니다. 코드 패키지 분리 자체를 이 요구의 목표로 삼지 않습니다.

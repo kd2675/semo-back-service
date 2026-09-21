@@ -106,7 +106,8 @@ public class ClubMoreSummaryService {
                 adminAccessible ? queueCounts.adminPendingCount() : 0,
                 adminAccessible ? queueCounts.adminOverdueCount() : 0,
                 preference != null && preference.isFavorite(),
-                preference == null ? null : preference.getLastUsedAt()
+                preference == null ? null : preference.getLastUsedAt(),
+                queueCounts.available()
         );
     }
 

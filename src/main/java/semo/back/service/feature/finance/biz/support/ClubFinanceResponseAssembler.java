@@ -4,7 +4,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import semo.back.service.database.pub.entity.ClubMember;
 import semo.back.service.database.pub.entity.ClubProfile;
-import semo.back.service.database.pub.entity.ClubScheduleEvent;
 import semo.back.service.database.pub.entity.FinanceAccount;
 import semo.back.service.database.pub.entity.FinanceExpense;
 import semo.back.service.database.pub.entity.FinanceExpenseRevision;
@@ -15,6 +14,8 @@ import semo.back.service.database.pub.entity.FinanceRequest;
 import semo.back.service.database.pub.repository.ClubMemberRepository;
 import semo.back.service.database.pub.repository.ClubProfileRepository;
 import semo.back.service.database.pub.repository.ClubScheduleEventRepository;
+import semo.back.service.database.pub.entity.ClubScheduleEvent;
+import semo.back.service.feature.clubfeature.biz.ClubFeatureService;
 import semo.back.service.database.pub.repository.FinanceAccountRepository;
 import semo.back.service.database.pub.repository.FinanceObligationRepository;
 import semo.back.service.database.pub.repository.FinancePaymentRepository;
@@ -50,6 +51,7 @@ public class ClubFinanceResponseAssembler {
     private final FinanceAccountRepository financeAccountRepository;
     private final FinancePeriodRepository financePeriodRepository;
     private final ClubScheduleEventRepository clubScheduleEventRepository;
+    private final ClubFeatureService clubFeatureService;
     private final ClubProfileRepository clubProfileRepository;
     private final ClubMemberRepository clubMemberRepository;
     private final ClubFinanceSupport clubFinanceSupport;
@@ -64,6 +66,7 @@ public class ClubFinanceResponseAssembler {
                 payments.stream().map(FinancePayment::getFinanceObligationId).toList()
         );
         FinanceReferenceLabels referenceLabels = resolveReferenceLabels(
+                payments.isEmpty() ? null : payments.getFirst().getClubId(),
                 obligationById.values().stream().map(FinanceObligation::getFinancePeriodId).toList(),
                 Stream.concat(
                         obligationById.values().stream().map(FinanceObligation::getFinanceAccountId),
@@ -105,6 +108,7 @@ public class ClubFinanceResponseAssembler {
                         .toList()
         );
         FinanceReferenceLabels referenceLabels = resolveReferenceLabels(
+                obligations.isEmpty() ? null : obligations.getFirst().getClubId(),
                 obligations.stream().map(FinanceObligation::getFinancePeriodId).toList(),
                 obligations.stream().map(FinanceObligation::getFinanceAccountId).toList(),
                 obligations.stream().map(FinanceObligation::getLinkedScheduleEventId).toList()
@@ -127,6 +131,7 @@ public class ClubFinanceResponseAssembler {
                 java.util.Collections.singletonList(obligation.getCreatedByClubProfileId())
         );
         FinanceReferenceLabels referenceLabels = resolveReferenceLabels(
+                obligation.getClubId(),
                 java.util.Collections.singletonList(obligation.getFinancePeriodId()),
                 java.util.Collections.singletonList(obligation.getFinanceAccountId()),
                 java.util.Collections.singletonList(obligation.getLinkedScheduleEventId())
@@ -140,6 +145,7 @@ public class ClubFinanceResponseAssembler {
     ) {
         Map<Long, PaymentMemberSummary> memberSummaries = resolvePaymentMemberSummaryByClubProfileId(payments);
         FinanceReferenceLabels referenceLabels = resolveReferenceLabels(
+                obligation.getClubId(),
                 java.util.Collections.singletonList(obligation.getFinancePeriodId()),
                 Stream.concat(
                         Stream.of(obligation.getFinanceAccountId()),
@@ -171,6 +177,7 @@ public class ClubFinanceResponseAssembler {
         PaymentMemberSummary memberSummary = resolvePaymentMemberSummaryByClubProfileId(List.of(payment))
                 .get(payment.getClubProfileId());
         FinanceReferenceLabels referenceLabels = resolveReferenceLabels(
+                payment.getClubId(),
                 List.of(),
                 java.util.Collections.singletonList(payment.getFinanceAccountId()),
                 List.of()
@@ -193,6 +200,7 @@ public class ClubFinanceResponseAssembler {
                         .toList()
         );
         FinanceReferenceLabels referenceLabels = resolveReferenceLabels(
+                requests.getFirst().getClubId(),
                 List.of(),
                 List.of(),
                 requests.stream().map(FinanceRequest::getLinkedScheduleEventId).toList()
@@ -209,6 +217,7 @@ public class ClubFinanceResponseAssembler {
                         .toList()
         );
         FinanceReferenceLabels referenceLabels = resolveReferenceLabels(
+                request.getClubId(),
                 List.of(),
                 List.of(),
                 java.util.Collections.singletonList(request.getLinkedScheduleEventId())
@@ -224,6 +233,7 @@ public class ClubFinanceResponseAssembler {
                 expenses.stream().map(FinanceExpense::getEnteredByClubProfileId).distinct().toList()
         );
         FinanceReferenceLabels referenceLabels = resolveReferenceLabels(
+                expenses.getFirst().getClubId(),
                 expenses.stream().map(FinanceExpense::getFinancePeriodId).toList(),
                 expenses.stream().map(FinanceExpense::getFinanceAccountId).toList(),
                 expenses.stream().map(FinanceExpense::getLinkedScheduleEventId).toList()
@@ -238,6 +248,7 @@ public class ClubFinanceResponseAssembler {
                 java.util.Collections.singletonList(expense.getEnteredByClubProfileId())
         );
         FinanceReferenceLabels referenceLabels = resolveReferenceLabels(
+                expense.getClubId(),
                 java.util.Collections.singletonList(expense.getFinancePeriodId()),
                 java.util.Collections.singletonList(expense.getFinanceAccountId()),
                 java.util.Collections.singletonList(expense.getLinkedScheduleEventId())
@@ -279,7 +290,7 @@ public class ClubFinanceResponseAssembler {
                 request.getCurrencyCode(),
                 request.getTitle(),
                 request.getLinkedScheduleEventId(),
-                referenceLabels.eventTitleById().get(request.getLinkedScheduleEventId()),
+                (request.getLinkedScheduleEventId() == null ? null : referenceLabels.eventTitleById().get(request.getLinkedScheduleEventId())),
                 request.getRelatedEventName(),
                 request.getNote(),
                 request.getStatusCode(),
@@ -305,7 +316,7 @@ public class ClubFinanceResponseAssembler {
                 expense.getFinanceAccountId(),
                 referenceLabels.accountNameById().get(expense.getFinanceAccountId()),
                 expense.getLinkedScheduleEventId(),
-                referenceLabels.eventTitleById().get(expense.getLinkedScheduleEventId()),
+                (expense.getLinkedScheduleEventId() == null ? null : referenceLabels.eventTitleById().get(expense.getLinkedScheduleEventId())),
                 expense.getExpenseTypeCode(),
                 clubFinanceSupport.resolveExpenseTypeLabel(expense.getExpenseTypeCode()),
                 expense.getCategoryCode(),
@@ -358,7 +369,7 @@ public class ClubFinanceResponseAssembler {
                 obligation.getFinanceAccountId(),
                 referenceLabels.accountNameById().get(obligation.getFinanceAccountId()),
                 obligation.getLinkedScheduleEventId(),
-                referenceLabels.eventTitleById().get(obligation.getLinkedScheduleEventId()),
+                (obligation.getLinkedScheduleEventId() == null ? null : referenceLabels.eventTitleById().get(obligation.getLinkedScheduleEventId())),
                 obligation.getRecurrenceFrequency(),
                 obligation.getRecurrenceInterval(),
                 obligation.getRecurrenceEndDate() == null ? null : obligation.getRecurrenceEndDate().toString(),
@@ -433,7 +444,7 @@ public class ClubFinanceResponseAssembler {
                 obligation.getFinanceAccountId(),
                 referenceLabels.accountNameById().get(obligation.getFinanceAccountId()),
                 obligation.getLinkedScheduleEventId(),
-                referenceLabels.eventTitleById().get(obligation.getLinkedScheduleEventId()),
+                (obligation.getLinkedScheduleEventId() == null ? null : referenceLabels.eventTitleById().get(obligation.getLinkedScheduleEventId())),
                 clubFinanceSupport.resolveRecurrenceLabel(
                         obligation.getRecurrenceFrequency(),
                         obligation.getRecurrenceInterval()
@@ -523,6 +534,7 @@ public class ClubFinanceResponseAssembler {
     }
 
     private FinanceReferenceLabels resolveReferenceLabels(
+            Long clubId,
             Collection<Long> financePeriodIds,
             Collection<Long> financeAccountIds,
             Collection<Long> scheduleEventIds
@@ -540,8 +552,7 @@ public class ClubFinanceResponseAssembler {
                 .collect(Collectors.toMap(FinancePeriod::getFinancePeriodId, FinancePeriod::getTitle));
         Map<Long, String> accountNameById = financeAccountRepository.findAllById(normalizedAccountIds).stream()
                 .collect(Collectors.toMap(FinanceAccount::getFinanceAccountId, FinanceAccount::getDisplayName));
-        Map<Long, String> eventTitleById = clubScheduleEventRepository.findAllById(normalizedEventIds).stream()
-                .collect(Collectors.toMap(ClubScheduleEvent::getEventId, ClubScheduleEvent::getTitle));
+        Map<Long, String> eventTitleById = visibleScheduleTitles(clubId, normalizedEventIds);
         return new FinanceReferenceLabels(periodTitleById, accountNameById, eventTitleById);
     }
 
@@ -593,5 +604,14 @@ public class ClubFinanceResponseAssembler {
             int collectionRate,
             boolean canDelete
     ) {
+    }
+
+    private Map<Long, String> visibleScheduleTitles(Long clubId, java.util.Collection<Long> ids) {
+        if (clubId == null || ids.isEmpty() || !clubFeatureService.isFeatureEnabled(clubId, "SCHEDULE_MANAGE")) {
+            return java.util.Collections.emptyMap();
+        }
+        return clubScheduleEventRepository.findAllById(ids).stream()
+                .filter(event -> clubId.equals(event.getClubId()) && !"CANCELLED".equals(event.getEventStatus()))
+                .collect(Collectors.toMap(ClubScheduleEvent::getEventId, ClubScheduleEvent::getTitle));
     }
 }

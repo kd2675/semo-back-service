@@ -1,6 +1,7 @@
 package semo.back.service.feature.attachment.biz;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -19,6 +20,7 @@ import semo.back.service.database.pub.entity.ClubHandoverNote;
 import semo.back.service.database.pub.entity.ClubProfile;
 import semo.back.service.database.pub.entity.FinanceRequest;
 import semo.back.service.database.pub.entity.FinanceExpense;
+import semo.back.service.database.pub.entity.ResourceAttachment;
 import semo.back.service.database.pub.repository.ClubFeedbackRepository;
 import semo.back.service.database.pub.repository.ClubHandoverNoteRepository;
 import semo.back.service.database.pub.repository.FinanceRequestRepository;
@@ -144,6 +146,34 @@ class ResourceAttachmentPolicyTest {
         assertThatThrownBy(() -> resourceAttachmentPolicy.requireCanView(access, "FINANCE_EXPENSE", 62L))
                 .isInstanceOf(SemoException.ForbiddenException.class)
                 .hasMessageContaining("지출 증빙");
+    }
+
+    @Test
+    void requireCanDelete_deliveredHandoverUploader_throwsConflict() {
+        var access = new ClubAccessResolver.ClubAccess(Club.builder().clubId(1L).build(), null,
+                ClubProfile.builder().clubProfileId(11L).build(), null);
+        when(clubHandoverNoteRepository.findByClubHandoverNoteIdAndClubIdAndDeletedFalse(51L, 1L))
+                .thenReturn(Optional.of(ClubHandoverNote.builder()
+                        .clubHandoverNoteId(51L).clubId(1L).statusCode("READY").build()));
+        var attachment = ResourceAttachment.builder().clubId(1L).resourceType("HANDOVER_NOTE")
+                .resourceId(51L).uploaderClubProfileId(11L).build();
+
+        assertThatThrownBy(() -> resourceAttachmentPolicy.requireCanDelete(access, attachment))
+                .isInstanceOf(SemoException.ConflictException.class);
+    }
+
+    @Test
+    void requireCanDelete_draftHandoverUploader_allowsDeletion() {
+        var access = new ClubAccessResolver.ClubAccess(Club.builder().clubId(1L).build(), null,
+                ClubProfile.builder().clubProfileId(11L).build(), null);
+        when(clubHandoverNoteRepository.findByClubHandoverNoteIdAndClubIdAndDeletedFalse(51L, 1L))
+                .thenReturn(Optional.of(ClubHandoverNote.builder()
+                        .clubHandoverNoteId(51L).clubId(1L).statusCode("DRAFT").build()));
+        var attachment = ResourceAttachment.builder().clubId(1L).resourceType("HANDOVER_NOTE")
+                .resourceId(51L).uploaderClubProfileId(11L).build();
+
+        assertThatCode(() -> resourceAttachmentPolicy.requireCanDelete(access, attachment))
+                .doesNotThrowAnyException();
     }
 
     private ClubAccessResolver.ClubAccess access(Long clubId, Long clubProfileId) {

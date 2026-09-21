@@ -190,6 +190,9 @@ public class ResourceAttachmentPolicy {
     ) {
         if ("MARKET_ITEM".equals(attachment.getResourceType())) { marketPolicy.attach(access, attachment.getResourceId()); return; }
         if ("ALBUM_PHOTO".equals(attachment.getResourceType())) throw new SemoException.ForbiddenException("사진 삭제는 앨범에서 처리해주세요.");
+        if (RESOURCE_HANDOVER_NOTE.equals(attachment.getResourceType())) {
+            requireEditableHandoverAttachments(access.club().getClubId(), attachment.getResourceId());
+        }
         if (!RESOURCE_DECISION_RECORD.equals(attachment.getResourceType())
                 && access.clubProfile().getClubProfileId().equals(attachment.getUploaderClubProfileId())) {
             return;

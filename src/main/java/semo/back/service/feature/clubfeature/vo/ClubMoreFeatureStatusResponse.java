@@ -11,6 +11,7 @@ public record ClubMoreFeatureStatusResponse(
         int adminPendingCount,
         int adminOverdueCount,
         boolean favorite,
-        LocalDateTime lastUsedAt
+        LocalDateTime lastUsedAt,
+        boolean queueAvailable
 ) {
 }

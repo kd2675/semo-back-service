@@ -90,7 +90,7 @@ public class ClubBracketService {
         requireBracketFeature(clubId);
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
         List<BracketRecord> brackets = bracketRecordRepository.findByClubIdAndDeletedFalseOrderByCreateDateDescBracketRecordIdDesc(clubId);
-        BracketSnapshot snapshot = loadSnapshot(brackets);
+        BracketSnapshot snapshot = loadSnapshot(clubId, brackets);
         List<BracketSummaryResponse> summaries = brackets.stream()
                 .filter(bracket -> isVisible(access, bracket))
                 .map(bracket -> toSummary(access, bracket, snapshot))
@@ -124,7 +124,7 @@ public class ClubBracketService {
         boolean canDelete = clubBracketPermissionService.canDeleteBracket(access);
         requireBracketAdminToolAccess(canReview, canDelete);
         List<BracketRecord> brackets = bracketRecordRepository.findByClubIdAndDeletedFalseOrderByCreateDateDescBracketRecordIdDesc(clubId);
-        BracketSnapshot snapshot = loadSnapshot(brackets);
+        BracketSnapshot snapshot = loadSnapshot(clubId, brackets);
         List<BracketSummaryResponse> summaries = brackets.stream()
                 .map(bracket -> toSummary(access, bracket, snapshot))
                 .toList();
@@ -201,7 +201,7 @@ public class ClubBracketService {
         if (APPROVAL_PENDING.equals(current.getApprovalStatus()) || APPROVAL_APPROVED.equals(current.getApprovalStatus())) {
             throw new SemoException.ValidationException("제출 또는 승인된 대진표는 수정할 수 없습니다.");
         }
-        BracketDraft draft = toDraft(clubId, request);
+        BracketDraft draft = toDraft(clubId, request, current);
         ClubActivityContextHolder.setDetails(
                 "대진표 '" + current.getTitle() + "' 초안을 수정했습니다.",
                 "대진표 '" + current.getTitle() + "' 초안 수정에 실패했습니다."
@@ -370,7 +370,7 @@ public class ClubBracketService {
                 .build());
     }
 
-    private BracketSnapshot loadSnapshot(List<BracketRecord> brackets) {
+    private BracketSnapshot loadSnapshot(Long clubId, List<BracketRecord> brackets) {
         List<Long> bracketIds = brackets.stream().map(BracketRecord::getBracketRecordId).toList();
         Map<Long, List<BracketParticipant>> participantsByBracketId = bracketParticipantRepository.findByBracketRecordIdIn(bracketIds).stream()
                 .collect(Collectors.groupingBy(BracketParticipant::getBracketRecordId));
@@ -390,7 +390,7 @@ public class ClubBracketService {
                 .collect(Collectors.toSet());
         Map<Long, ClubProfile> clubProfileById = clubProfileRepository.findAllById(clubProfileIds).stream()
                 .collect(Collectors.toMap(ClubProfile::getClubProfileId, profile -> profile));
-        Map<Long, TournamentRecord> tournamentsById = loadTournamentsById(brackets.stream()
+        Map<Long, TournamentRecord> tournamentsById = loadTournamentsById(clubId, brackets.stream()
                 .map(BracketRecord::getSourceTournamentRecordId)
                 .filter(id -> id != null)
                 .toList());
@@ -411,7 +411,7 @@ public class ClubBracketService {
         }
         Map<Long, ClubProfile> clubProfileById = clubProfileRepository.findAllById(clubProfileIds).stream()
                 .collect(Collectors.toMap(ClubProfile::getClubProfileId, profile -> profile));
-        Map<Long, TournamentRecord> tournamentsById = loadTournamentsById(bracket.getSourceTournamentRecordId() == null
+        Map<Long, TournamentRecord> tournamentsById = loadTournamentsById(bracket.getClubId(), bracket.getSourceTournamentRecordId() == null
                 ? List.of()
                 : List.of(bracket.getSourceTournamentRecordId()));
         boolean canEdit = clubBracketPermissionService.canEditOwnBracket(access, bracket.getAuthorClubProfileId())
@@ -525,6 +525,10 @@ public class ClubBracketService {
     }
 
     private BracketDraft toDraft(Long clubId, UpsertBracketRequest request) {
+        return toDraft(clubId, request, null);
+    }
+
+    private BracketDraft toDraft(Long clubId, UpsertBracketRequest request, BracketRecord current) {
         if (request == null) {
             throw new SemoException.ValidationException("대진표 요청이 비어 있습니다.");
         }
@@ -538,7 +542,12 @@ public class ClubBracketService {
                 participantType,
                 sourceType,
                 sourceTournamentRecordId,
-                request.participants()
+                request.participants(),
+                current != null && SOURCE_TYPE_TOURNAMENT.equals(current.getSourceType())
+                        && SOURCE_TYPE_TOURNAMENT.equals(sourceType)
+                        && java.util.Objects.equals(current.getSourceTournamentRecordId(), sourceTournamentRecordId)
+                        ? bracketParticipantRepository.findByBracketRecordIdOrderBySeedNumberAscBracketParticipantIdAsc(current.getBracketRecordId())
+                        : List.of()
         );
         if (participants.size() < 2) {
             throw new SemoException.ValidationException("대진표에는 최소 2명의 참가자가 필요합니다.");
@@ -559,15 +568,21 @@ public class ClubBracketService {
             String participantType,
             String sourceType,
             Long sourceTournamentRecordId,
-            List<UpsertBracketParticipantRequest> requestParticipants
+            List<UpsertBracketParticipantRequest> requestParticipants,
+            List<BracketParticipant> retainedParticipants
     ) {
         List<UpsertBracketParticipantRequest> safeParticipants = requestParticipants == null ? List.of() : requestParticipants;
         if (SOURCE_TYPE_TOURNAMENT.equals(sourceType) && !PARTICIPANT_TYPE_MEMBER.equals(participantType)) {
             throw new SemoException.ValidationException("대회 불러오기 대진표는 회원 참가자만 사용할 수 있습니다.");
         }
+        Map<String, BracketParticipant> retainedBySourceId = retainedParticipants.stream()
+                .collect(Collectors.toMap(item -> importedParticipantKey(item.getSourceTournamentApplicationId(), item.getClubProfileId()), item -> item, (first, duplicate) -> first));
+        boolean retainedImport = SOURCE_TYPE_TOURNAMENT.equals(sourceType) && !safeParticipants.isEmpty()
+                && safeParticipants.stream().allMatch(item -> item != null
+                        && retainedBySourceId.containsKey(importedParticipantKey(item.sourceTournamentApplicationId(), item.clubProfileId())));
         Map<Long, TournamentApplication> approvedApplicationById = Map.of();
         Map<Long, ClubProfile> clubProfileById = Map.of();
-        if (SOURCE_TYPE_TOURNAMENT.equals(sourceType)) {
+        if (SOURCE_TYPE_TOURNAMENT.equals(sourceType) && !retainedImport) {
             if (!clubFeatureService.isFeatureEnabled(clubId, "TOURNAMENT_RECORD")) {
                 throw new SemoException.ValidationException("대회 기능이 비활성화되어 대회 참가자를 불러올 수 없습니다.");
             }
@@ -592,7 +607,7 @@ public class ClubBracketService {
                             .toList())
                     .stream()
                     .collect(Collectors.toMap(ClubProfile::getClubProfileId, profile -> profile));
-	        } else if (sourceTournamentRecordId != null) {
+        } else if (!SOURCE_TYPE_TOURNAMENT.equals(sourceType) && sourceTournamentRecordId != null) {
             throw new SemoException.ValidationException("직접 작성 대진표에는 sourceTournamentRecordId를 지정할 수 없습니다.");
         }
 
@@ -624,7 +639,14 @@ public class ClubBracketService {
             boolean guestEntry = false;
             String entrySourceType = ENTRY_SOURCE_DIRECT;
 
-            if (SOURCE_TYPE_TOURNAMENT.equals(sourceType)) {
+            if (retainedImport) {
+                BracketParticipant retained = retainedBySourceId.get(importedParticipantKey(sourceTournamentApplicationId, clubProfileId));
+                if (!java.util.Objects.equals(clubProfileId, retained.getClubProfileId())) {
+                    throw new SemoException.ValidationException("가져온 참가자의 원본 회원은 변경할 수 없습니다.");
+                }
+                displayName = displayName == null ? retained.getDisplayName() : displayName;
+                entrySourceType = ENTRY_SOURCE_TOURNAMENT;
+            } else if (SOURCE_TYPE_TOURNAMENT.equals(sourceType)) {
                 TournamentApplication application = approvedApplicationById.get(sourceTournamentApplicationId);
                 if (application == null) {
                     throw new SemoException.ValidationException("대회 승인 참가자만 대진표에 불러올 수 있습니다.");
@@ -685,6 +707,10 @@ public class ClubBracketService {
         return normalized.stream()
                 .sorted(Comparator.comparingInt(BracketDraftParticipant::seedNumber))
                 .toList();
+    }
+
+    private String importedParticipantKey(Long applicationId, Long profileId) {
+        return applicationId == null ? "MEMBER:" + profileId : "APPLICATION:" + applicationId;
     }
 
     private Map<Long, ClubProfile> resolveActiveClubProfiles(Long clubId, List<Long> clubProfileIds) {
@@ -783,15 +809,16 @@ public class ClubBracketService {
         );
     }
 
-    private Map<Long, TournamentRecord> loadTournamentsById(List<Long> tournamentIds) {
+    private Map<Long, TournamentRecord> loadTournamentsById(Long clubId, List<Long> tournamentIds) {
         List<Long> ids = tournamentIds.stream()
                 .filter(id -> id != null)
                 .distinct()
                 .toList();
-        if (ids.isEmpty()) {
+        if (ids.isEmpty() || !clubFeatureService.isFeatureEnabled(clubId, "TOURNAMENT_RECORD")) {
             return Map.of();
         }
         return tournamentRecordRepository.findAllByTournamentRecordIdIn(ids).stream()
+                .filter(item -> clubId.equals(item.getClubId()) && !item.isDeleted())
                 .collect(Collectors.toMap(TournamentRecord::getTournamentRecordId, tournament -> tournament));
     }
 

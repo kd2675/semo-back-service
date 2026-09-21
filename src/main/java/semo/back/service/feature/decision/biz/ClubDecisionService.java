@@ -85,8 +85,8 @@ public class ClubDecisionService {
         List<DecisionRecord> records = decisionRecordRepository
                 .findByClubIdAndDeletedFalseOrderByDecisionRecordIdDesc(clubId);
         List<ClubAccessResolver.ClubMemberSnapshot> members = clubAccessResolver.getActiveMemberSnapshots(clubId);
-        List<ClubOperatingTerm> terms = clubOperatingTermRepository
-                .findByClubIdOrderByStartDateDescClubOperatingTermIdDesc(clubId);
+        List<ClubOperatingTerm> terms = clubFeatureService.isFeatureEnabled(clubId, "HANDOVER")
+                ? clubOperatingTermRepository.findByClubIdOrderByStartDateDescClubOperatingTermIdDesc(clubId) : List.of();
         return new ClubDecisionAdminCenterResponse(
                 clubId,
                 access.club().getName(),
@@ -326,7 +326,11 @@ public class ClubDecisionService {
                 && request.reviewDate().isBefore(request.effectiveDate())) {
             throw new SemoException.ValidationException("검토일은 시행일보다 빠를 수 없습니다.");
         }
-        validateTerm(clubId, request.clubOperatingTermId());
+        Long previousTermId = editingRecordId == null ? null : decisionRecordRepository
+                .findByDecisionRecordIdAndClubIdAndDeletedFalse(editingRecordId, clubId)
+                .map(DecisionRecord::getClubOperatingTermId).orElse(null);
+        if (!java.util.Objects.equals(previousTermId, request.clubOperatingTermId()))
+            validateTerm(clubId, request.clubOperatingTermId());
         validateSupersededDecision(clubId, request.supersedesDecisionRecordId(), editingRecordId);
         Map<Long, ClubProfile> activeProfiles = clubAccessResolver.getActiveMemberSnapshots(clubId).stream()
                 .map(ClubAccessResolver.ClubMemberSnapshot::clubProfile)
@@ -345,7 +349,7 @@ public class ClubDecisionService {
                 "참여자"
         );
         participantIds.removeAll(deciderIds);
-        List<ResolvedResource> resources = resolveResources(clubId, request.relatedResources(), request.followUpTodoItemIds());
+        List<ResolvedResource> resources = resolveResources(clubId, request.relatedResources(), request.followUpTodoItemIds(), editingRecordId);
         return new DecisionDraft(
                 recordType,
                 visibilityScope,
@@ -368,13 +372,20 @@ public class ClubDecisionService {
     private List<ResolvedResource> resolveResources(
             Long clubId,
             List<DecisionResourceReferenceRequest> relatedResources,
-            List<Long> followUpTodoItemIds
+            List<Long> followUpTodoItemIds,
+            Long editingRecordId
     ) {
+        Map<String, ResolvedResource> retained = editingRecordId == null ? Map.of()
+                : decisionResourceLinkRepository.findByDecisionRecordIdInOrderByDecisionResourceLinkIdAsc(List.of(editingRecordId)).stream()
+                    .map(link -> new ResolvedResource(link.getRelationType(), link.getResourceType(), link.getResourceId(), link.getResourceTitleSnapshot(), link.getResourcePathSnapshot()))
+                    .collect(Collectors.toMap(ResolvedResource::key, Function.identity()));
         Map<String, ResolvedResource> deduplicated = new LinkedHashMap<>();
         safeCollection(relatedResources).forEach(reference -> {
             if (reference == null) {
                 throw new SemoException.ValidationException("연결 대상 정보가 비어 있습니다.");
             }
+            String retainedKey = "RELATED:" + reference.resourceType() + ":" + reference.resourceId();
+            if (retained.containsKey(retainedKey)) { deduplicated.putIfAbsent(retainedKey, retained.get(retainedKey)); return; }
             DecisionResourceResolver.ResourceDescriptor descriptor = decisionResourceResolver.resolve(
                     clubId,
                     reference.resourceType(),
@@ -384,6 +395,8 @@ public class ClubDecisionService {
             deduplicated.putIfAbsent(resolved.key(), resolved);
         });
         safeCollection(followUpTodoItemIds).forEach(todoItemId -> {
+            String retainedKey = "FOLLOW_UP:TODO_ITEM:" + todoItemId;
+            if (retained.containsKey(retainedKey)) { deduplicated.putIfAbsent(retainedKey, retained.get(retainedKey)); return; }
             DecisionResourceResolver.ResourceDescriptor descriptor = decisionResourceResolver.resolve(
                     clubId,
                     DecisionResourceResolver.RESOURCE_TODO_ITEM,
@@ -398,6 +411,9 @@ public class ClubDecisionService {
     private void replaceChildren(Long decisionRecordId, DecisionDraft draft) {
         decisionParticipantRepository.deleteByDecisionRecordId(decisionRecordId);
         decisionResourceLinkRepository.deleteByDecisionRecordId(decisionRecordId);
+        // Flush removals before IDENTITY inserts reuse the unique record/profile and resource keys.
+        decisionParticipantRepository.flush();
+        decisionResourceLinkRepository.flush();
         List<DecisionParticipant> participants = new ArrayList<>();
         draft.deciderIds().forEach(profileId -> participants.add(toParticipant(
                 decisionRecordId,
@@ -477,9 +493,9 @@ public class ClubDecisionService {
                 ? Map.of()
                 : clubProfileRepository.findAllById(profileIds).stream()
                         .collect(Collectors.toMap(ClubProfile::getClubProfileId, Function.identity()));
-        Map<Long, ClubOperatingTerm> termsById = clubOperatingTermRepository
-                .findByClubIdOrderByStartDateDescClubOperatingTermIdDesc(clubId).stream()
-                .collect(Collectors.toMap(ClubOperatingTerm::getClubOperatingTermId, Function.identity()));
+        Map<Long, ClubOperatingTerm> termsById = clubFeatureService.isFeatureEnabled(clubId, "HANDOVER")
+                ? clubOperatingTermRepository.findByClubIdOrderByStartDateDescClubOperatingTermIdDesc(clubId).stream()
+                    .collect(Collectors.toMap(ClubOperatingTerm::getClubOperatingTermId, Function.identity())) : Map.of();
         Map<Long, DecisionRecord> decisionsById = records.stream()
                 .collect(Collectors.toMap(DecisionRecord::getDecisionRecordId, Function.identity()));
         Set<Long> missingSupersededIds = records.stream()
@@ -516,7 +532,7 @@ public class ClubDecisionService {
     ) {
         ClubProfile createdBy = profilesById.get(record.getCreatedByClubProfileId());
         ClubProfile confirmedBy = profilesById.get(record.getConfirmedByClubProfileId());
-        ClubOperatingTerm term = termsById.get(record.getClubOperatingTermId());
+        ClubOperatingTerm term = (record.getClubOperatingTermId() == null ? null : termsById.get(record.getClubOperatingTermId()));
         DecisionRecord superseded = decisionsById.get(record.getSupersedesDecisionRecordId());
         return new DecisionRecordResponse(
                 record.getDecisionRecordId(),
@@ -584,6 +600,9 @@ public class ClubDecisionService {
     private void validateTerm(Long clubId, Long termId) {
         if (termId == null) {
             return;
+        }
+        if (!clubFeatureService.isFeatureEnabled(clubId, "HANDOVER")) {
+            throw new SemoException.ValidationException("임기·인수인계 기능이 비활성화되어 운영 임기를 연결할 수 없습니다.");
         }
         clubOperatingTermRepository.findByClubOperatingTermIdAndClubId(termId, clubId)
                 .orElseThrow(() -> new SemoException.ValidationException("선택한 운영 임기를 찾을 수 없습니다."));
