@@ -717,3 +717,12 @@ DB는 `semo_guests_apply.sql` → `semo_guests_seed.sql` → `semo_guest_request
 
 - 집중 검증: `./gradlew :semo-back-service:test --tests '*RecordSearch*Test'`
 - HTTP·브라우저: 위와 동일한 격리 서버 구성에서 프론트 `node scripts/verify-record-search.mjs`.
+
+## 설문조사
+
+`SURVEY` 기능의 작성·초안 수정/삭제·배포·응답/수정·마감·결과 집계는 `feature/survey`에서 담당합니다. 일정·행사·투표 없이 단독 활성화할 수 있습니다. 사용자 `/api/semo/v1/clubs/{clubId}/more/surveys`, 운영자 `/api/semo/v1/clubs/{clubId}/admin/more/surveys` 아래에 목록과 `/{surveyId}` 상세를 제공합니다. 응답은 `PUT /{surveyId}/response`, 운영 액션은 `POST /{surveyId}/{publish|close}`, 집계는 `GET /{surveyId}/results`, 서술 응답은 `GET /{surveyId}/questions/{questionId}/answers?page=0`입니다.
+
+- 추가 SQL: `src/main/resources/db/ddl/semo_surveys_apply.sql` 이후 `src/main/resources/db/seed/semo_surveys_seed.sql`. 6개 전용 테이블과 기능·권한 카탈로그를 추가하고 기존 활성화·원장을 유지합니다. 기준 all 파일도 동기화했습니다. 2026-09-21 사용자 요청으로 로컬 설정의 `kimd0.iptime.org:23306/SEMO`(MySQL 8.0.32)에 두 SQL을 적용했습니다. 6개 테이블의 51개 컬럼·20개 명명 제약·11개 외래키와 인덱스를 원본 SQL과 대조했습니다. 기존 기능 활성화 205건과 직책 권한 68건은 적용 전후 건수·체크섬이 동일하며 검증용 설문 데이터는 넣지 않았습니다. 애플리케이션 배포는 별도입니다.
+- 조회·집계·페이지 처리는 `database/pub/repository/Survey*Repository`에 둡니다. 게시판 공개 소스에는 배포 안내만 포함하며 기명 답변은 제외합니다. API는 `Cache-Control: no-store`를 반환합니다. 상세 계약은 프론트 기능 가이드의 설문조사 절을 따릅니다.
+- 집중 검증: `./gradlew :semo-back-service:test --tests '*Survey*Test'`. H2 기반 생명주기·권한·모임/질문 경계·재전송·수정 충돌·동시 제출/마감·추가 DDL 재실행을 확인합니다. H2 검증은 실제 MySQL 적용을 대신하지 않습니다.
+- 실제 HTTP·Chrome: `journeyServer`(30280), 격리 Next(31303, 인증 URL 31281) 실행 후 프론트 `node scripts/verify-surveys.mjs`. 인증만 모의 처리하고 기능 API는 실제 H2 HTTP를 호출합니다. 캡처는 `/tmp/semo-survey-qa`에 보관합니다.

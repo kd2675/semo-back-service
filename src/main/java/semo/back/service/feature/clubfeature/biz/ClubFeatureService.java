@@ -300,6 +300,7 @@ public class ClubFeatureService {
             case "GUEST_VISIT" -> "/clubs/%d/more/guests".formatted(clubId);
             case "ACTIVITY_ALBUM" -> "/clubs/%d/more/albums".formatted(clubId);
             case "TRAINING_COURSE" -> "/clubs/%d/more/courses".formatted(clubId);
+            case "SURVEY" -> "/clubs/%d/more/surveys".formatted(clubId);
             case "CLUB_RULES" -> "/clubs/%d/more/rules".formatted(clubId);
             case "DOCUMENT_LIBRARY" -> "/clubs/%d/more/documents".formatted(clubId);
             case "GROUP_BUY" -> "/clubs/%d/more/group-buy".formatted(clubId);
@@ -340,6 +341,7 @@ public class ClubFeatureService {
             case "GUEST_VISIT" -> "/clubs/%d/admin/more/guests".formatted(clubId);
             case "ACTIVITY_ALBUM" -> "/clubs/%d/admin/more/albums".formatted(clubId);
             case "TRAINING_COURSE" -> "/clubs/%d/admin/more/courses".formatted(clubId);
+            case "SURVEY" -> "/clubs/%d/admin/more/surveys".formatted(clubId);
             case "CLUB_RULES" -> "/clubs/%d/admin/more/rules".formatted(clubId);
             case "DOCUMENT_LIBRARY" -> "/clubs/%d/admin/more/documents".formatted(clubId);
             case "GROUP_BUY" -> "/clubs/%d/admin/more/group-buy".formatted(clubId);

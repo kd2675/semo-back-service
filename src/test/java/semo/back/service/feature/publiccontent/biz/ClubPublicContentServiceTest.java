@@ -110,6 +110,7 @@ class ClubPublicContentServiceTest {
     }
 
     @Test void board_allPublicSources_areDiscoverableAndPageable() {
+        em.persist(SurveyForm.builder().clubId(clubId).requestKey(UUID.randomUUID().toString()).requestHash("hash").title("설문").description("공개 안내").statusCode("OPEN").createdByClubProfileId(profileId).revision(0L).build());
         em.persist(MarketItem.builder().clubId(clubId).sellerProfileId(profileId).requestKey(UUID.randomUUID().toString())
             .title("회원 장터").description("개인 물품").category("SPORTS").tradeType("FREE").price(0L).conditionLabel("사용 가능").area("모임 장소")
             .status("OPEN").hidden(false).moderationReason("").contentVersion(1L).revision(1L).build());
