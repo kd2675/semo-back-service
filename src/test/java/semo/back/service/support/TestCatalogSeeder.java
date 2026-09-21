@@ -44,6 +44,7 @@ public final class TestCatalogSeeder {
                 "GUEST_VIEW|GUEST_VISIT|게스트 조회|CLUB", "GUEST_MANAGE|GUEST_VISIT|게스트 운영|CLUB",
                 "ALBUM_VIEW|ACTIVITY_ALBUM|앨범 조회|CLUB", "ALBUM_MANAGE|ACTIVITY_ALBUM|앨범 관리|CLUB",
                 "COURSE_VIEW|TRAINING_COURSE|소개 조회|CLUB", "COURSE_MANAGE|TRAINING_COURSE|소개 편집·공개|CLUB",
+                "QA_VIEW|MEMBER_QA|Q&A 조회|CLUB", "QA_MANAGE|MEMBER_QA|Q&A 운영|CLUB",
                 "SURVEY_VIEW|SURVEY|설문 조회|CLUB", "SURVEY_MANAGE|SURVEY|설문 운영|CLUB",
                 "RULE_VIEW|CLUB_RULES|회칙 조회|CLUB", "RULE_MANAGE|CLUB_RULES|회칙 관리|CLUB",
                 "DOCUMENT_VIEW|DOCUMENT_LIBRARY|문서 자료실 조회|CLUB", "DOCUMENT_MANAGE|DOCUMENT_LIBRARY|문서 자료실 관리|CLUB",
@@ -60,6 +61,7 @@ public final class TestCatalogSeeder {
     public static void seedFeatureCatalogs(FeatureCatalogRepository featureCatalogRepository) {
         featureCatalogRepository.deleteAll();
         featureCatalogRepository.saveAll(List.of(
+                FeatureCatalog.builder().featureKey("MEMBER_QA").displayName("회원 Q&A").description("회원끼리 질문과 답변을 나눕니다.").iconName("question_answer").navigationScope("USER_AND_ADMIN").active(true).sortOrder(360).build(),
                 FeatureCatalog.builder().featureKey("SURVEY").displayName("설문조사").description("의견과 만족도 수집").iconName("assignment").navigationScope("USER_AND_ADMIN").active(true).sortOrder(350).build(),
                 FeatureCatalog.builder().featureKey("MEMBER_MARKET").displayName("회원 나눔·중고 장터").description("개인 물품 신청·예약·전달").iconName("storefront").navigationScope("USER_AND_ADMIN").active(true).sortOrder(340).build(),
                 FeatureCatalog.builder().featureKey("CLUB_EXCHANGE").displayName("모임 간 교류").description("다른 모임의 참가 신청·제안과 확정").iconName("handshake").navigationScope("USER_AND_ADMIN").active(true).sortOrder(330).build(),

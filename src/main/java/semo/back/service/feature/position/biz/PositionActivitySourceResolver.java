@@ -20,6 +20,7 @@ public class PositionActivitySourceResolver {
     private final CourseCohortRepository courses;
     private final TodoItemRepository todos;
     private final SurveyFormRepository surveys;
+    private final QaQuestionRepository qaQuestions;
     private final ClubRuleRepository rules;
     private final ClubRuleVersionRepository ruleVersions;
     private final DocumentRecordRepository documents;
@@ -81,6 +82,12 @@ public class PositionActivitySourceResolver {
                 var course = courses.findByCohortIdAndClubId(id, clubId).orElse(null);
                 if (course == null || (admin ? !canRead(access, ClubCapability.COURSE_VIEW, ClubCapability.COURSE_MANAGE) : !java.util.Set.of("PUBLISHED", "OPEN", "ACTIVE").contains(course.getStatusCode()))) yield null;
                 yield new Source("강의·레슨 안내", base + "courses/" + id);
+            }
+            case "QA" -> {
+                if (!features.isFeatureEnabled(clubId, "MEMBER_QA")) yield null;
+                var question = qaQuestions.findByQuestionIdAndClubIdAndDeletedFalse(id, clubId).orElse(null);
+                if (question == null || (admin ? !canRead(access, ClubCapability.QA_VIEW, ClubCapability.QA_MANAGE) : question.isHidden())) yield null;
+                yield new Source("회원 Q&A", base + "questions/" + id);
             }
             case "SURVEY" -> {
                 if (!features.isFeatureEnabled(clubId, "SURVEY")) yield null;

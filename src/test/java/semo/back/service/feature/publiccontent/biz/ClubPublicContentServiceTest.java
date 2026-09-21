@@ -110,6 +110,7 @@ class ClubPublicContentServiceTest {
     }
 
     @Test void board_allPublicSources_areDiscoverableAndPageable() {
+        em.persist(QaQuestion.builder().clubId(clubId).authorProfileId(profileId).authorName("회원").requestKey(UUID.randomUUID().toString()).requestHash("hash").title("회원 질문").body("공개 내용").statusCode("OPEN").moderationReason("").revision(0L).build());
         em.persist(SurveyForm.builder().clubId(clubId).requestKey(UUID.randomUUID().toString()).requestHash("hash").title("설문").description("공개 안내").statusCode("OPEN").createdByClubProfileId(profileId).revision(0L).build());
         em.persist(MarketItem.builder().clubId(clubId).sellerProfileId(profileId).requestKey(UUID.randomUUID().toString())
             .title("회원 장터").description("개인 물품").category("SPORTS").tradeType("FREE").price(0L).conditionLabel("사용 가능").area("모임 장소")
@@ -142,9 +143,13 @@ class ClubPublicContentServiceTest {
             QualificationType.builder().clubId(clubId).title("자격").description("공개 안내").acceptingApplications(true).currentRevisionNumber(1).build()
         ).forEach(em::persist);
         em.flush();
-        var first = service.board(clubId, user, "ALL", "", 0);
-        var second = service.board(clubId, user, "ALL", "", 1);
-        assertThat(java.util.stream.Stream.concat(first.items().stream(), second.items().stream()).map(i -> i.featureKey()))
+        var found = new java.util.ArrayList<String>();
+        for (int page = 0; ; page++) {
+            var result = service.board(clubId, user, "ALL", "", page);
+            found.addAll(result.items().stream().map(i -> i.featureKey()).toList());
+            if (!result.hasNext()) break;
+        }
+        assertThat(found)
                 .containsExactlyInAnyOrderElementsOf(PublicContentSource.ALL.stream().map(PublicContentSource::key).toList());
     }
 

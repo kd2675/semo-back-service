@@ -726,3 +726,12 @@ DB는 `semo_guests_apply.sql` → `semo_guests_seed.sql` → `semo_guest_request
 - 조회·집계·페이지 처리는 `database/pub/repository/Survey*Repository`에 둡니다. 게시판 공개 소스에는 배포 안내만 포함하며 기명 답변은 제외합니다. API는 `Cache-Control: no-store`를 반환합니다. 상세 계약은 프론트 기능 가이드의 설문조사 절을 따릅니다.
 - 집중 검증: `./gradlew :semo-back-service:test --tests '*Survey*Test'`. H2 기반 생명주기·권한·모임/질문 경계·재전송·수정 충돌·동시 제출/마감·추가 DDL 재실행을 확인합니다. H2 검증은 실제 MySQL 적용을 대신하지 않습니다.
 - 실제 HTTP·Chrome: `journeyServer`(30280), 격리 Next(31303, 인증 URL 31281) 실행 후 프론트 `node scripts/verify-surveys.mjs`. 인증만 모의 처리하고 기능 API는 실제 H2 HTTP를 호출합니다. 캡처는 `/tmp/semo-survey-qa`에 보관합니다.
+
+## 회원 Q&A
+
+- 독립 More 기능 `MEMBER_QA`, 기본 OFF. 질문 등록·회원 답변·작성자 채택·직접 해결·추가 질문/재질문을 지원하며 피드백·문서 자료실·일정 활성화가 필요하지 않습니다. 질문/답변/이력은 `qa_question`, `qa_answer`, `qa_event`에서 소유합니다.
+- 사용자 API `/api/semo/v1/clubs/{clubId}/more/questions`, 운영 API `/admin/more/questions`에서 목록·`/{questionId}` 상세를 조회합니다. 회원 작성·수정, `/answers`, `/accept`, `/resolve`, `/follow-up`, `/delete` 작업은 작성자와 상태·revision을 검사합니다. 삭제는 요청 UUID를 받는 `POST .../delete`이며 재전송을 중복 처리하지 않습니다.
+- `QA_VIEW`는 숨긴 내용을 포함한 운영 조회, `QA_MANAGE`는 `/moderation` 숨김·복원입니다. 운영 권한으로 다른 회원의 답변 채택·해결을 대신하지 않습니다. 운영 사유는 회원 API에서 제외합니다. 질문 잠금으로 답변 변경·채택·재질문을 직렬화하며 채택된 답변은 보존합니다. 순환 FK를 피한 `accepted_answer_id`는 이 잠금 안에서 같은 질문의 실제 답변인지 검사합니다.
+- 기존 DB에는 `src/main/resources/db/ddl/semo_qa_apply.sql` 이후 `src/main/resources/db/seed/semo_qa_seed.sql`을 적용합니다. 전체 DDL·seed도 동기화했으며 기존 DB에 전체 DDL을 실행하지 않습니다. 2026-09-21 사용자 요청으로 로컬 설정이 가리키는 `kimd0.iptime.org:23306/SEMO`(MySQL 8.0.32)에 두 SQL을 적용했습니다. 3개 테이블의 40개 컬럼·14개 제약·7개 외래키·3개 조회 인덱스를 대조했고 기존 활성화 205건·직책 권한 68건의 건수와 체크섬이 유지됨을 확인했습니다. 실제 DB에 테스트 기록은 넣지 않았으며 새 기능은 기본 OFF입니다. 애플리케이션 배포는 별도입니다.
+- 집중 검증: `./gradlew :semo-back-service:test --tests '*Qa*Test'`. 생명주기·권한·채택 충돌·숨김/복원·재전송·페이지·추가 DDL 재실행을 H2에서 확인합니다.
+- 실제 HTTP·Chrome: `journeyServer`(30280), 격리 Next(31303, `NEXT_PUBLIC_SEMO_API_URL=http://127.0.0.1:30280`, `NEXT_PUBLIC_AUTH_API_URL=http://127.0.0.1:31281`, `NEXT_PUBLIC_API_MODE=direct`) 실행 후 프론트 `node scripts/verify-qa.mjs`. 인증만 모의 처리하고 기능 API는 폐기 가능한 H2를 호출합니다. 캡처는 `/tmp/semo-qa-browser`에 두며 기능 계약은 프론트 가이드의 회원 Q&A 절을 따릅니다.
