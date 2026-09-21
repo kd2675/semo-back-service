@@ -296,7 +296,7 @@ public class ClubDecisionService {
         return access;
     }
 
-    private boolean canViewAdmin(ClubAccessResolver.ClubAccess access) {
+    public boolean canViewAdmin(ClubAccessResolver.ClubAccess access) {
         return access.isAdmin()
                 || clubPositionPermissionEvaluator.hasPermission(
                         access,

@@ -710,3 +710,10 @@ DB는 `semo_guests_apply.sql` → `semo_guests_seed.sql` → `semo_guest_request
 
 - 집중 검증: 루트에서 `./gradlew :semo-back-service:test --tests '*ScrapServiceTest'`
 - HTTP·브라우저: `journeyServer`(30280), 인증 URL 31281을 사용하는 격리 Next(31303)를 준비한 뒤 프론트 `node scripts/verify-personal-scraps.mjs`. Playwright와 Chrome이 필요하며 인증은 스크립트에서 모의 처리합니다.
+
+## 기록 통합 검색
+
+`GET /api/semo/v1/profile/record-search?q=&clubId=&kind=ALL&from=&to=&page=0`에서 인증 계정이 접근할 수 있는 공지·일정·결정·재정 기록을 조회합니다. `feature/recordsearch`에서 입력·한국 날짜의 기간 표현을 해석하고 기존 결정·재정 권한 판정을 재사용합니다. `database/pub/repository/RecordSearchRepository`에서 접근 범위를 적용한 원본 조회·단어 검색·정렬·20개 페이지 처리를 수행합니다. 기존 테이블을 읽기만 하며 추가 DDL이나 seed는 없습니다. 상세 공개 범위·날짜·화면 계약은 프론트 기능 가이드를 따릅니다.
+
+- 집중 검증: `./gradlew :semo-back-service:test --tests '*RecordSearch*Test'`
+- HTTP·브라우저: 위와 동일한 격리 서버 구성에서 프론트 `node scripts/verify-record-search.mjs`.
