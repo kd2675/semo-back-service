@@ -699,3 +699,14 @@ DB는 `semo_guests_apply.sql` → `semo_guests_seed.sql` → `semo_guest_request
 ## 앱 기능 독립성
 
 기능을 단독으로 사용하고 필요한 때만 다른 기능과 연결하는 기준은 [기능 가이드](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md) 4.0을 따릅니다. 코드 패키지 분리 자체를 이 요구의 목표로 삼지 않습니다.
+
+## 개인 스크랩
+
+인증 계정 전용 `/api/semo/v1/profile/scraps`와 `/folders`에서 기록·장소·링크, 개인 폴더와 메모를 관리합니다. `feature/scrap`에서 소유권·수정 버전·중복 저장을 검증하고 원본 조회 SQL은 `database/pub/repository/ScrapSourceRepository`에서 기존 회원 공개 콘텐츠 정의를 재사용합니다. 다른 기능 활성화는 필수 조건이 아니며, 접근 불가한 원본의 제목·링크는 숨기고 개인 메모를 유지합니다.
+
+기존 DB에는 `src/main/resources/db/ddl/semo_personal_scraps_apply.sql`을 먼저 적용합니다. `personal_scrap_folder`, `personal_scrap`을 추가하며 seed는 없습니다. 전체 DDL도 동기화했으나 기존 DB에 전체 DDL을 실행하지 않습니다. 제품 계약은 `../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md`의 개인 스크랩 절을 따릅니다.
+
+2026-09-21 로컬 설정이 가리키는 `kimd0.iptime.org:23306/SEMO`에 추가 SQL을 적용했습니다. 두 테이블의 컬럼·고유 제약·인덱스·외래키를 확인했으며 기존 데이터 변경이나 서비스 배포는 수행하지 않았습니다. 기능 테스트와 HTTP·브라우저 검증은 폐기 가능한 H2에서 수행했습니다. 다른 DB에는 별도 적용 여부를 확인해야 합니다.
+
+- 집중 검증: 루트에서 `./gradlew :semo-back-service:test --tests '*ScrapServiceTest'`
+- HTTP·브라우저: `journeyServer`(30280), 인증 URL 31281을 사용하는 격리 Next(31303)를 준비한 뒤 프론트 `node scripts/verify-personal-scraps.mjs`. Playwright와 Chrome이 필요하며 인증은 스크립트에서 모의 처리합니다.
