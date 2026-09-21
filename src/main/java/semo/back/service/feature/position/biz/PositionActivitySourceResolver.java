@@ -21,6 +21,7 @@ public class PositionActivitySourceResolver {
     private final TodoItemRepository todos;
     private final SurveyFormRepository surveys;
     private final QaQuestionRepository qaQuestions;
+    private final RaffleCampaignRepository raffles;
     private final ClubRuleRepository rules;
     private final ClubRuleVersionRepository ruleVersions;
     private final DocumentRecordRepository documents;
@@ -82,6 +83,12 @@ public class PositionActivitySourceResolver {
                 var course = courses.findByCohortIdAndClubId(id, clubId).orElse(null);
                 if (course == null || (admin ? !canRead(access, ClubCapability.COURSE_VIEW, ClubCapability.COURSE_MANAGE) : !java.util.Set.of("PUBLISHED", "OPEN", "ACTIVE").contains(course.getStatusCode()))) yield null;
                 yield new Source("강의·레슨 안내", base + "courses/" + id);
+            }
+            case "RAFFLE" -> {
+                if (!features.isFeatureEnabled(clubId, "FREE_RAFFLE")) yield null;
+                var raffle = raffles.findByRaffleIdAndClubIdAndDeletedFalse(id, clubId).orElse(null);
+                if (raffle == null || (admin ? !canRead(access, ClubCapability.RAFFLE_VIEW, ClubCapability.RAFFLE_MANAGE) : "DRAFT".equals(raffle.getStatusCode()))) yield null;
+                yield new Source("무료 추첨", base + "raffles/" + id);
             }
             case "QA" -> {
                 if (!features.isFeatureEnabled(clubId, "MEMBER_QA")) yield null;

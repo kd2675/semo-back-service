@@ -112,6 +112,7 @@ public class PositionActivityRecorder {
             case "게스트 참여" -> "GUEST_VISIT";
             case "활동 앨범" -> "ACTIVITY_ALBUM";
             case "강습·교육", "월 레슨", "강의·레슨 안내" -> "TRAINING_COURSE";
+            case "무료 추첨" -> "FREE_RAFFLE";
             case "회원 Q&A" -> "MEMBER_QA";
             case "설문조사" -> "SURVEY";
             case "모임 회칙" -> "CLUB_RULES";

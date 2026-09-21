@@ -253,6 +253,10 @@ public class ClubPositionAccessPolicy {
                     level(ACCESS_VIEWER, "레슨 조회자", "강의·레슨 소개와 공개 상태를 조회합니다.", ClubCapability.COURSE_VIEW),
                     level(ACCESS_MANAGER, "레슨 운영자", "강사 배정과 강의·레슨 소개의 편집·공개를 관리합니다.", ClubCapability.COURSE_VIEW, ClubCapability.COURSE_MANAGE)
             )),
+            Map.entry("FREE_RAFFLE", policy(
+                    level(ACCESS_VIEWER, "추첨 조회자", "응모와 추첨 이력을 조회합니다.", ClubCapability.RAFFLE_VIEW),
+                    level(ACCESS_MANAGER, "추첨 운영자", "무료 응모와 추첨 및 재추첨을 운영합니다.", ClubCapability.RAFFLE_VIEW, ClubCapability.RAFFLE_MANAGE)
+            )),
             Map.entry("MEMBER_QA", policy(
                     level(ACCESS_VIEWER, "Q&A 조회자", "질문과 운영 이력을 조회합니다.", ClubCapability.QA_VIEW),
                     level(ACCESS_MANAGER, "Q&A 운영자", "질문과 답변을 숨기거나 복원합니다.", ClubCapability.QA_VIEW, ClubCapability.QA_MANAGE)

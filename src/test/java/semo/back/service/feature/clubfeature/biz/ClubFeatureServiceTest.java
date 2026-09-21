@@ -108,6 +108,7 @@ class ClubFeatureServiceTest {
             "CLUB_RULES,rules",
             "SURVEY,surveys",
             "MEMBER_QA,questions",
+            "FREE_RAFFLE,raffles",
             "MEMBER_MARKET,marketplace"
     })
     void getClubFeatures_newOperation_exposesIndependentCanonicalRoutesAndStartsDisabled(String featureKey, String slug) {
@@ -182,6 +183,7 @@ class ClubFeatureServiceTest {
                         "CLUB_RULES:false",
                         "SURVEY:false",
                         "MEMBER_QA:false",
+                        "FREE_RAFFLE:false",
                         "TRAINING_COURSE:false", "ACTIVITY_ALBUM:false", "GUEST_VISIT:false", "CLUB_EXCHANGE:false", "MEMBER_MARKET:false"
                 );
         assertThat(clubFeatureService.isFeatureEnabled(clubId, "ATTENDANCE")).isTrue();
@@ -396,6 +398,7 @@ class ClubFeatureServiceTest {
                         "CLUB_RULES:false",
                         "SURVEY:false",
                         "MEMBER_QA:false",
+                        "FREE_RAFFLE:false",
                         "TRAINING_COURSE:false", "ACTIVITY_ALBUM:false", "GUEST_VISIT:false", "CLUB_EXCHANGE:false", "MEMBER_MARKET:false"
                 );
         assertThat(clubFeatureService.isFeatureEnabled(clubId, "NOTICE")).isTrue();
@@ -458,6 +461,7 @@ class ClubFeatureServiceTest {
                         "CLUB_RULES:false",
                         "SURVEY:false",
                         "MEMBER_QA:false",
+                        "FREE_RAFFLE:false",
                         "TRAINING_COURSE:false", "ACTIVITY_ALBUM:false", "GUEST_VISIT:false", "CLUB_EXCHANGE:false", "MEMBER_MARKET:false"
                 );
         assertThat(clubFeatureService.isFeatureEnabled(clubId, "POLL")).isTrue();
@@ -520,6 +524,7 @@ class ClubFeatureServiceTest {
                         "CLUB_RULES:false",
                         "SURVEY:false",
                         "MEMBER_QA:false",
+                        "FREE_RAFFLE:false",
                         "TRAINING_COURSE:false", "ACTIVITY_ALBUM:false", "GUEST_VISIT:false", "CLUB_EXCHANGE:false", "MEMBER_MARKET:false"
                 );
         assertThat(clubFeatureService.isFeatureEnabled(clubId, "SCHEDULE_MANAGE")).isTrue();
@@ -582,6 +587,7 @@ class ClubFeatureServiceTest {
                         "CLUB_RULES:false",
                         "SURVEY:false",
                         "MEMBER_QA:false",
+                        "FREE_RAFFLE:false",
                         "TRAINING_COURSE:false", "ACTIVITY_ALBUM:false", "GUEST_VISIT:false", "CLUB_EXCHANGE:false", "MEMBER_MARKET:false"
                 );
         assertThat(clubFeatureService.isFeatureEnabled(clubId, "MEMBER_DIRECTORY")).isTrue();
