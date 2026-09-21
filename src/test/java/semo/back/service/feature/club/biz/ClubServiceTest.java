@@ -353,8 +353,8 @@ class ClubServiceTest {
         var response = clubService.updateClubSettings(created.clubId(), "photo-owner", photoSettings("temp/new.png", null));
         assertThat(java.util.List.of(response.fileName(), response.imageUrl(), response.thumbnailUrl(),
                 clubRepository.findById(created.clubId()).orElseThrow().getImageFileName()))
-                .containsExactly("semo/clubs/new.png", "http://localhost:8081/images/semo/clubs/new.png",
-                        "http://localhost:8081/images/semo/clubs/new_thumb.png", "semo/clubs/new.png");
+                .containsExactly("semo/clubs/new.png", "http://localhost:20380/images/semo/clubs/new.png",
+                        "http://localhost:20380/images/semo/clubs/new_thumb.png", "semo/clubs/new.png");
     }
 
     @Test

@@ -42,6 +42,20 @@ class ResourceAttachmentServiceTest {
     private ResourceAttachmentService resourceAttachmentService;
 
     @Test
+    void readPreview_marketPhoto_usesProtectedPreviewClient() {
+        var download = new ResourceAttachmentService.AttachmentDownload("semo/attachments/market-item/1/photo.png", "photo.png", "image/png", 10L);
+        resourceAttachmentService.readPreview(download);
+        verify(attachmentFinalizeClient).readPreview(download.fileName());
+    }
+
+    @Test
+    void readPreview_otherResourceImage_remainsBlocked() {
+        var download = new ResourceAttachmentService.AttachmentDownload("semo/attachments/feedback/1/photo.png", "photo.png", "image/png", 10L);
+        assertThatThrownBy(() -> resourceAttachmentService.readPreview(download))
+                .isInstanceOf(SemoException.ValidationException.class);
+    }
+
+    @Test
     void createAttachment_authorizedResource_persistsFinalizedServerMetadata() {
         ClubAccessResolver.ClubAccess access = access(11L);
         when(clubAccessResolver.requireActiveMember(1L, "user-key")).thenReturn(access);
@@ -235,7 +249,7 @@ class ResourceAttachmentServiceTest {
                 "file.pdf",
                 "application/pdf",
                 128L,
-                "http://localhost:8081/files/final.pdf",
+                "http://localhost:20380/files/final.pdf",
                 null,
                 false,
                 true

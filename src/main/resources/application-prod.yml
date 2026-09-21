@@ -47,4 +47,5 @@ database:
 
 integration:
   image:
+    base-url: ${IMAGE_BACK_BASE_URL:http://localhost:10380}
     internal-token: ${ATTACHMENT_INTERNAL_TOKEN}

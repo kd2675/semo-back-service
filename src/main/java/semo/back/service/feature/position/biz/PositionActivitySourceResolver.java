@@ -11,6 +11,8 @@ import semo.back.service.feature.clubfeature.biz.ClubFeatureService;
 @Component
 @RequiredArgsConstructor
 public class PositionActivitySourceResolver {
+    private final MarketItemRepository marketItems;
+    private final semo.back.service.feature.marketplace.biz.MarketAccessPolicy marketPolicy;
     private final semo.back.service.database.pub.repository.ClubExchangeRepository exchanges;
     private final semo.back.service.database.pub.repository.ExchangeParticipationRepository exchangeParticipants;
     private final GuestApplicationRepository guestApplications;
@@ -44,6 +46,13 @@ public class PositionActivitySourceResolver {
                 // Feature-wide operator activity must not expose someone else's personal task to a successor.
                 if (todo == null || !positionId.equals(todo.getResponsiblePositionId())) yield null;
                 yield new Source("업무 내용과 처리 기록", base + (admin ? "roles/activity" : "roles") + "?positionId=" + positionId + "&todoId=" + id);
+            }
+            case "MARKET_ITEM" -> {
+                if (!features.isFeatureEnabled(clubId,"MEMBER_MARKET")) yield null;
+                var item=marketItems.findByItemIdAndClubId(id,clubId).orElse(null);
+                if(item==null) yield null;
+                try { marketPolicy.visible(access,item,admin); } catch(semo.back.service.common.exception.SemoException e) { yield null; }
+                yield new Source("회원 장터 기록",base+"marketplace/"+id);
             }
             case "CLUB_EXCHANGE" -> {
                 if(!features.isFeatureEnabled(clubId,"CLUB_EXCHANGE")) yield null;

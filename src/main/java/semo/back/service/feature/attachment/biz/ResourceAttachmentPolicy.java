@@ -27,6 +27,8 @@ import semo.back.service.feature.todo.biz.policy.ClubTodoPermissionService;
 @Component
 @RequiredArgsConstructor
 public class ResourceAttachmentPolicy {
+    private final semo.back.service.feature.marketplace.biz.MarketAccessPolicy marketPolicy;
+    private final semo.back.service.database.pub.repository.MarketItemRepository marketItems;
     public static final String RESOURCE_TODO_ITEM = "TODO_ITEM";
     public static final String RESOURCE_FINANCE_REQUEST = "FINANCE_REQUEST";
     public static final String RESOURCE_FINANCE_EXPENSE = "FINANCE_EXPENSE";
@@ -56,6 +58,7 @@ public class ResourceAttachmentPolicy {
             Long resourceId
     ) {
         return switch (resourceType) {
+            case "MARKET_ITEM" -> marketPolicy.attach(access, resourceId);
             case "ALBUM_PHOTO" -> albumPolicy.attach(access, resourceId, false);
             case RESOURCE_TODO_ITEM -> {
                 TodoItem todo = requireTodo(access.club().getClubId(), resourceId);
@@ -122,6 +125,7 @@ public class ResourceAttachmentPolicy {
             Long resourceId
     ) {
         switch (resourceType) {
+            case "MARKET_ITEM" -> marketPolicy.viewAttachment(access, resourceId);
             case "ALBUM_PHOTO" -> albumPolicy.viewAttachment(access, resourceId);
             case RESOURCE_TODO_ITEM -> {
                 TodoItem todo = requireTodo(access.club().getClubId(), resourceId);
@@ -184,6 +188,7 @@ public class ResourceAttachmentPolicy {
             ClubAccessResolver.ClubAccess access,
             ResourceAttachment attachment
     ) {
+        if ("MARKET_ITEM".equals(attachment.getResourceType())) { marketPolicy.attach(access, attachment.getResourceId()); return; }
         if ("ALBUM_PHOTO".equals(attachment.getResourceType())) throw new SemoException.ForbiddenException("사진 삭제는 앨범에서 처리해주세요.");
         if (!RESOURCE_DECISION_RECORD.equals(attachment.getResourceType())
                 && access.clubProfile().getClubProfileId().equals(attachment.getUploaderClubProfileId())) {
@@ -287,6 +292,7 @@ public class ResourceAttachmentPolicy {
 
     private void lockResource(Long clubId, String resourceType, Long resourceId) {
         switch (resourceType) {
+            case "MARKET_ITEM" -> marketItems.lock(resourceId, clubId).orElseThrow(() -> new SemoException.ResourceNotFoundException("장터 물품", "id", resourceId));
             case "ALBUM_PHOTO" -> albumPolicy.lock(clubId, resourceId);
             case RESOURCE_TODO_ITEM -> todoItemRepository.findForUpdate(resourceId, clubId)
                     .orElseThrow(() -> new SemoException.ResourceNotFoundException("TodoItem", "todoItemId", resourceId));

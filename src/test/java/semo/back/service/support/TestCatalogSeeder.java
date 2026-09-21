@@ -39,6 +39,7 @@ public final class TestCatalogSeeder {
                 "CONSUMABLE_VIEW|CONSUMABLE_STOCK|소모품 재고 조회|CLUB", "CONSUMABLE_MANAGE|CONSUMABLE_STOCK|소모품 재고 관리|CLUB",
                 "EQUIPMENT_VIEW|EQUIPMENT_RENTAL|공용물품 대여 조회|CLUB", "EQUIPMENT_MANAGE|EQUIPMENT_RENTAL|공용물품 대여 관리|CLUB",
                 "RESERVATION_VIEW|SPACE_RESERVATION|공간 예약 조회|CLUB", "RESERVATION_MANAGE|SPACE_RESERVATION|공간 예약 관리|CLUB",
+                "MARKET_VIEW|MEMBER_MARKET|장터 조회|CLUB", "MARKET_MANAGE|MEMBER_MARKET|장터 운영|CLUB",
                 "EXCHANGE_VIEW|CLUB_EXCHANGE|교류 조회|CLUB", "EXCHANGE_MANAGE|CLUB_EXCHANGE|교류 관리|CLUB",
                 "GUEST_VIEW|GUEST_VISIT|게스트 조회|CLUB", "GUEST_MANAGE|GUEST_VISIT|게스트 운영|CLUB",
                 "ALBUM_VIEW|ACTIVITY_ALBUM|앨범 조회|CLUB", "ALBUM_MANAGE|ACTIVITY_ALBUM|앨범 관리|CLUB",
@@ -58,6 +59,7 @@ public final class TestCatalogSeeder {
     public static void seedFeatureCatalogs(FeatureCatalogRepository featureCatalogRepository) {
         featureCatalogRepository.deleteAll();
         featureCatalogRepository.saveAll(List.of(
+                FeatureCatalog.builder().featureKey("MEMBER_MARKET").displayName("회원 나눔·중고 장터").description("개인 물품 신청·예약·전달").iconName("storefront").navigationScope("USER_AND_ADMIN").active(true).sortOrder(340).build(),
                 FeatureCatalog.builder().featureKey("CLUB_EXCHANGE").displayName("모임 간 교류").description("다른 모임의 참가 신청·제안과 확정").iconName("handshake").navigationScope("USER_AND_ADMIN").active(true).sortOrder(330).build(),
                 FeatureCatalog.builder().featureKey("GUEST_VISIT").displayName("게스트 참여").description("게스트 초대와 체험 신청").iconName("person_add").navigationScope("USER_AND_ADMIN").active(true).sortOrder(320).build(),
                 FeatureCatalog.builder().featureKey("ACTIVITY_ALBUM").displayName("활동 앨범").description("공동 사진과 공개 검토").iconName("photo_library").navigationScope("USER_AND_ADMIN").active(true).sortOrder(310).build(),

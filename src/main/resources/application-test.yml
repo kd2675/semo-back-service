@@ -49,6 +49,7 @@ database:
 
 integration:
   image:
+    base-url: ${IMAGE_BACK_BASE_URL:http://localhost:30380}
     internal-token: test-semo-attachment-token
 
 semo:

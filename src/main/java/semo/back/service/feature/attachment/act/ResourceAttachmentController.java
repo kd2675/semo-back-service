@@ -78,11 +78,12 @@ public class ResourceAttachmentController {
     }
 
     @GetMapping("/{attachmentId}/preview")
-    public ResponseEntity<StreamingResponseBody> preview(@PathVariable Long clubId, @PathVariable Long attachmentId, UserContext userContext) {
+    public ResponseEntity<byte[]> preview(@PathVariable Long clubId, @PathVariable Long attachmentId, UserContext userContext) {
         var download = resourceAttachmentService.preparePreviewDownload(clubId, attachmentId, requireUserKey(userContext));
+        byte[] preview = resourceAttachmentService.readPreview(download);
         return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "private, no-store")
                 .header("X-Content-Type-Options", "nosniff").contentType(MediaType.IMAGE_JPEG)
-                .body(output -> resourceAttachmentService.writePreview(download, output));
+                .body(preview);
     }
 
     @GetMapping("/{attachmentId}/download")

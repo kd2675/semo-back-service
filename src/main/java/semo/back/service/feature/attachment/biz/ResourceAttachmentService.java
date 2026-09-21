@@ -108,8 +108,8 @@ public class ResourceAttachmentService {
         }
 
         try {
-            if ("ALBUM_PHOTO".equals(resourceType) && !java.util.Set.of("image/jpeg", "image/png").contains(finalized.contentType())) {
-                throw new SemoException.ValidationException("앨범에는 JPG·PNG 사진만 등록할 수 있습니다.");
+            if (java.util.Set.of("ALBUM_PHOTO", "MARKET_ITEM").contains(resourceType) && !java.util.Set.of("image/jpeg", "image/png").contains(finalized.contentType())) {
+                throw new SemoException.ValidationException("사진 첨부에는 JPG·PNG만 등록할 수 있습니다.");
             }
             ResourceAttachment saved = resourceAttachmentRepository.saveAndFlush(ResourceAttachment.builder()
                     .clubId(clubId)
@@ -171,15 +171,16 @@ public class ResourceAttachmentService {
     }
 
     private void requirePreview(AttachmentDownload download) {
-        if (!download.fileName().startsWith("semo/attachments/album-photo/")
+        if (!(download.fileName().startsWith("semo/attachments/album-photo/")
+                || download.fileName().startsWith("semo/attachments/market-item/"))
                 || !java.util.Set.of("image/jpeg", "image/png").contains(download.contentType())) {
-            throw new SemoException.ValidationException("활동 앨범 사진만 미리 볼 수 있습니다.");
+            throw new SemoException.ValidationException("활동 앨범과 장터 사진만 미리 볼 수 있습니다.");
         }
     }
 
-    public void writePreview(AttachmentDownload download, OutputStream outputStream) {
+    public byte[] readPreview(AttachmentDownload download) {
         requirePreview(download);
-        attachmentFinalizeClient.writePreview(download.fileName(), outputStream);
+        return attachmentFinalizeClient.readPreview(download.fileName());
     }
 
     public void writeAttachment(AttachmentDownload download, OutputStream outputStream) {

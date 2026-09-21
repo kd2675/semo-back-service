@@ -110,6 +110,9 @@ class ClubPublicContentServiceTest {
     }
 
     @Test void board_allPublicSources_areDiscoverableAndPageable() {
+        em.persist(MarketItem.builder().clubId(clubId).sellerProfileId(profileId).requestKey(UUID.randomUUID().toString())
+            .title("회원 장터").description("개인 물품").category("SPORTS").tradeType("FREE").price(0L).conditionLabel("사용 가능").area("모임 장소")
+            .status("OPEN").hidden(false).moderationReason("").contentVersion(1L).revision(1L).build());
         em.persist(ClubExchange.builder().clubId(clubId).requestKey(UUID.randomUUID().toString()).title("교류").description("여러 모임 교류").location("운동장").startsAt(date.plusMonths(1)).endsAt(date.plusMonths(1).plusHours(2)).statusCode("OPEN").cancelReason("").revision(1L).build());
         em.persist(ActivityAlbum.builder().clubId(clubId).requestKey(UUID.randomUUID().toString()).title("앨범").description("사진 기록").statusCode("PUBLISHED").revision(0L).build());
         em.persist(CourseCohort.builder().clubId(clubId).title("강습").cohortLabel("1기").description("강습 안내").statusCode("OPEN").capacity(20).tuitionAmount(java.math.BigDecimal.ZERO).tuitionInstructions("").attendancePercent(80).recruitmentOpen(true).revision(0L).build());

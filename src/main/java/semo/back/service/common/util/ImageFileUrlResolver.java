@@ -9,7 +9,7 @@ import java.net.URI;
 public class ImageFileUrlResolver {
     private final String imageBaseUrl;
 
-    public ImageFileUrlResolver(@Value("${integration.image.base-url:http://localhost:8081}") String imageBaseUrl) {
+    public ImageFileUrlResolver(@Value("${integration.image.base-url:http://localhost:20380}") String imageBaseUrl) {
         this.imageBaseUrl = normalizeBaseUrl(imageBaseUrl);
     }
 

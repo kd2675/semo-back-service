@@ -3,15 +3,18 @@ package semo.back.service.common.util;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.time.LocalDateTime;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import semo.back.service.common.exception.SemoException;
+import web.common.core.response.base.vo.Code;
 
 @Component
 public class AttachmentFinalizeClient {
@@ -21,14 +24,18 @@ public class AttachmentFinalizeClient {
     private final String internalToken;
 
     public AttachmentFinalizeClient(
-            @Value("${integration.image.base-url:http://localhost:8081}") String imageBaseUrl,
+            @Value("${integration.image.base-url:http://localhost:20380}") String imageBaseUrl,
             @Value("${integration.image.internal-token}") String internalToken
     ) {
         if (internalToken == null || internalToken.isBlank()) {
             throw new IllegalStateException("integration.image.internal-token must be configured");
         }
+        var requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(Duration.ofSeconds(3));
+        requestFactory.setReadTimeout(Duration.ofSeconds(15));
         this.restClient = RestClient.builder()
                 .baseUrl(imageBaseUrl)
+                .requestFactory(requestFactory)
                 .build();
         this.internalToken = internalToken;
     }
@@ -95,8 +102,28 @@ public class AttachmentFinalizeClient {
         return writeFile(fileName, outputStream, false);
     }
 
-    public long writePreview(String fileName, OutputStream outputStream) {
-        return writeFile(fileName, outputStream, true);
+    /** 작은 미리보기를 먼저 확보해 응답 시작 전에 이미지 서버 장애를 전달한다. */
+    public byte[] readPreview(String fileName) {
+        try {
+            byte[] data = restClient.get()
+                    .uri(builder -> builder.path("/internal/files/preview").queryParam("fileName", fileName).build())
+                    .header(INTERNAL_TOKEN_HEADER, internalToken)
+                    .exchange((request, response) -> {
+                        if (response.getStatusCode().is5xxServerError() || response.getStatusCode().value() == 429)
+                            throw new SemoException(Code.BAD_GATEWAY, "사진 서버가 혼잡합니다. 잠시 후 다시 시도해주세요.");
+                        if (response.getStatusCode().isError())
+                            throw new SemoException.ValidationException("사진 미리보기를 불러올 수 없습니다.");
+                        try (var input = response.getBody()) { return input.readNBytes(2 * 1024 * 1024 + 1); }
+                    });
+            if (data == null || data.length < 3 || data.length > 2 * 1024 * 1024
+                    || data[0] != (byte) 0xff || data[1] != (byte) 0xd8 || data[2] != (byte) 0xff)
+                throw new SemoException(Code.BAD_GATEWAY, "사진 서버의 미리보기 응답이 올바르지 않습니다.");
+            return data;
+        } catch (SemoException exception) {
+            throw exception;
+        } catch (Exception exception) {
+            throw new SemoException(Code.BAD_GATEWAY, "사진 서버에 연결하지 못했습니다. 잠시 후 다시 시도해주세요.");
+        }
     }
 
     private long writeFile(String fileName, OutputStream outputStream, boolean preview) {

@@ -55,6 +55,8 @@ import semo.back.service.feature.finance.vo.ClubAdminFinanceSummaryAggregate;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ClubMoreWorkQueueService {
+    private final semo.back.service.database.pub.repository.MarketApplicationRepository marketApplications;
+    private final semo.back.service.database.pub.repository.MarketReportRepository marketReports;
     private static final String FINANCE_REQUEST_STATUS_SUBMITTED = "SUBMITTED";
     private static final Set<String> FEEDBACK_IN_PROGRESS_STATUSES = Set.of("RECEIVED", "IN_REVIEW");
 
@@ -173,6 +175,7 @@ public class ClubMoreWorkQueueService {
                 case "CLUB_RULES" -> FeatureQueueCounts.of(
                         ruleVersionRepository.countPending(clubId, clubProfileId, LocalDate.now(ZoneId.of("Asia/Seoul"))), 0,
                         adminAccessible ? ruleRepository.countByClubIdAndArchivedAtIsNullAndDraftPendingTrue(clubId) : 0, 0);
+                case "MEMBER_MARKET" -> FeatureQueueCounts.of(marketApplications.attention(clubId, clubProfileId), 0, adminAccessible ? marketReports.countByClubIdAndStatus(clubId, "OPEN") : 0, 0);
                 case "CLUB_EXCHANGE" -> adminOnlyCounts(adminAccessible ? exchangeParticipants.pending(clubId,now) : 0);
                 case "GUEST_VISIT" -> adminOnlyCounts(adminAccessible ? guestApplications.pending(clubId, "PENDING", now) : 0);
                 case "ACTIVITY_ALBUM" -> adminOnlyCounts(adminAccessible ? albumPhotos.pending(clubId) : 0);

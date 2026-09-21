@@ -105,7 +105,8 @@ class ClubFeatureServiceTest {
             "VOLUNTEER_HOURS,volunteer-hours",
             "LOCKER_ALLOCATION,lockers",
             "ACTIVITY_QUALIFICATION,qualifications",
-            "CLUB_RULES,rules"
+            "CLUB_RULES,rules",
+            "MEMBER_MARKET,marketplace"
     })
     void getClubFeatures_newOperation_exposesIndependentCanonicalRoutesAndStartsDisabled(String featureKey, String slug) {
         String userKey = "catalog-" + featureKey.toLowerCase();
@@ -143,7 +144,7 @@ class ClubFeatureServiceTest {
                 new UpdateClubFeaturesRequest(java.util.List.of("ATTENDANCE"))
         );
 
-        assertThat(responses).hasSize(30);
+        assertThat(responses).hasSize((int) featureCatalogRepository.count());
         assertThat(responses)
                 .extracting(response -> response.featureKey() + ":" + response.enabled())
                 .containsExactlyInAnyOrder(
@@ -176,7 +177,8 @@ class ClubFeatureServiceTest {
                         "VOLUNTEER_HOURS:false",
                         "LOCKER_ALLOCATION:false",
                         "ACTIVITY_QUALIFICATION:false",
-                        "CLUB_RULES:false"
+                        "CLUB_RULES:false",
+                        "TRAINING_COURSE:false", "ACTIVITY_ALBUM:false", "GUEST_VISIT:false", "CLUB_EXCHANGE:false", "MEMBER_MARKET:false"
                 );
         assertThat(clubFeatureService.isFeatureEnabled(clubId, "ATTENDANCE")).isTrue();
         assertThat(clubFeatureService.isFeatureEnabled(clubId, "NOTICE")).isFalse();
@@ -354,7 +356,7 @@ class ClubFeatureServiceTest {
                 new UpdateClubFeaturesRequest(java.util.List.of("NOTICE"))
         );
 
-        assertThat(responses).hasSize(30);
+        assertThat(responses).hasSize((int) featureCatalogRepository.count());
         assertThat(responses)
                 .extracting(response -> response.featureKey() + ":" + response.enabled())
                 .containsExactlyInAnyOrder(
@@ -387,7 +389,8 @@ class ClubFeatureServiceTest {
                         "VOLUNTEER_HOURS:false",
                         "LOCKER_ALLOCATION:false",
                         "ACTIVITY_QUALIFICATION:false",
-                        "CLUB_RULES:false"
+                        "CLUB_RULES:false",
+                        "TRAINING_COURSE:false", "ACTIVITY_ALBUM:false", "GUEST_VISIT:false", "CLUB_EXCHANGE:false", "MEMBER_MARKET:false"
                 );
         assertThat(clubFeatureService.isFeatureEnabled(clubId, "NOTICE")).isTrue();
     }
@@ -413,7 +416,7 @@ class ClubFeatureServiceTest {
                 new UpdateClubFeaturesRequest(java.util.List.of("POLL"))
         );
 
-        assertThat(responses).hasSize(30);
+        assertThat(responses).hasSize((int) featureCatalogRepository.count());
         assertThat(responses)
                 .extracting(response -> response.featureKey() + ":" + response.enabled())
                 .containsExactlyInAnyOrder(
@@ -446,7 +449,8 @@ class ClubFeatureServiceTest {
                         "VOLUNTEER_HOURS:false",
                         "LOCKER_ALLOCATION:false",
                         "ACTIVITY_QUALIFICATION:false",
-                        "CLUB_RULES:false"
+                        "CLUB_RULES:false",
+                        "TRAINING_COURSE:false", "ACTIVITY_ALBUM:false", "GUEST_VISIT:false", "CLUB_EXCHANGE:false", "MEMBER_MARKET:false"
                 );
         assertThat(clubFeatureService.isFeatureEnabled(clubId, "POLL")).isTrue();
     }
@@ -472,7 +476,7 @@ class ClubFeatureServiceTest {
                 new UpdateClubFeaturesRequest(java.util.List.of("SCHEDULE_MANAGE"))
         );
 
-        assertThat(responses).hasSize(30);
+        assertThat(responses).hasSize((int) featureCatalogRepository.count());
         assertThat(responses)
                 .extracting(response -> response.featureKey() + ":" + response.enabled())
                 .containsExactlyInAnyOrder(
@@ -505,7 +509,8 @@ class ClubFeatureServiceTest {
                         "VOLUNTEER_HOURS:false",
                         "LOCKER_ALLOCATION:false",
                         "ACTIVITY_QUALIFICATION:false",
-                        "CLUB_RULES:false"
+                        "CLUB_RULES:false",
+                        "TRAINING_COURSE:false", "ACTIVITY_ALBUM:false", "GUEST_VISIT:false", "CLUB_EXCHANGE:false", "MEMBER_MARKET:false"
                 );
         assertThat(clubFeatureService.isFeatureEnabled(clubId, "SCHEDULE_MANAGE")).isTrue();
     }
@@ -531,7 +536,7 @@ class ClubFeatureServiceTest {
                 new UpdateClubFeaturesRequest(java.util.List.of("MEMBER_DIRECTORY"))
         );
 
-        assertThat(responses).hasSize(30);
+        assertThat(responses).hasSize((int) featureCatalogRepository.count());
         assertThat(responses)
                 .extracting(response -> response.featureKey() + ":" + response.enabled())
                 .containsExactlyInAnyOrder(
@@ -564,7 +569,8 @@ class ClubFeatureServiceTest {
                         "VOLUNTEER_HOURS:false",
                         "LOCKER_ALLOCATION:false",
                         "ACTIVITY_QUALIFICATION:false",
-                        "CLUB_RULES:false"
+                        "CLUB_RULES:false",
+                        "TRAINING_COURSE:false", "ACTIVITY_ALBUM:false", "GUEST_VISIT:false", "CLUB_EXCHANGE:false", "MEMBER_MARKET:false"
                 );
         assertThat(clubFeatureService.isFeatureEnabled(clubId, "MEMBER_DIRECTORY")).isTrue();
     }
