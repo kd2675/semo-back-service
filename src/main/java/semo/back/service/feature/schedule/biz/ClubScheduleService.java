@@ -20,6 +20,8 @@ import semo.back.service.database.pub.repository.ClubEventParticipantRepository;
 import semo.back.service.database.pub.repository.ClubScheduleEventRepository;
 import semo.back.service.database.pub.repository.ClubScheduleVoteOptionRepository;
 import semo.back.service.database.pub.repository.ClubScheduleVoteRepository;
+import semo.back.service.database.pub.repository.ScheduleAttendanceQrRepository;
+import semo.back.service.database.pub.repository.ScheduleVoteReminderRepository;
 import semo.back.service.database.pub.repository.ClubScheduleVoteSelectionRepository;
 import semo.back.service.feature.activity.biz.ClubActivityContextHolder;
 import semo.back.service.feature.activity.biz.RecordClubActivity;
@@ -71,6 +73,8 @@ public class ClubScheduleService {
     private static final String PARTICIPATION_GOING = "GOING";
     private static final String PARTICIPATION_CANCELED = "CANCELED";
 
+    private final ScheduleAttendanceQrRepository attendanceQrSessions;
+    private final ScheduleVoteReminderRepository voteReminders;
     private final ClubScheduleEventRepository clubScheduleEventRepository;
     private final ClubEventParticipantRepository clubEventParticipantRepository;
     private final ClubScheduleVoteRepository clubScheduleVoteRepository;
@@ -308,6 +312,7 @@ public class ClubScheduleService {
         clubEventParticipantRepository.deleteByEventId(current.getEventId());
         clubContentShareService.removeAllShares(clubId, ClubContentShareService.CONTENT_SCHEDULE_EVENT, eventId);
         guestScheduleNotifier.changed(current, null);
+        attendanceQrSessions.deleteById(eventId);
         clubScheduleEventRepository.delete(current);
     }
 
@@ -399,7 +404,7 @@ public class ClubScheduleService {
     ) {
         requirePollFeature(clubId);
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
-        ClubScheduleVote current = getVote(clubId, voteId);
+        ClubScheduleVote current = lockVote(clubId, voteId);
         requireVoteEditPermission(access, current.getAuthorClubProfileId());
         ClubScheduleCommandSupport.VoteDraft draft = clubScheduleCommandSupport.toVoteDraft(request);
         ClubActivityContextHolder.setDetails(
@@ -451,7 +456,7 @@ public class ClubScheduleService {
     public void deleteScheduleVote(Long clubId, Long voteId, String userKey) {
         requirePollFeature(clubId);
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
-        ClubScheduleVote current = getVote(clubId, voteId);
+        ClubScheduleVote current = lockVote(clubId, voteId);
         requireVoteDeletePermission(access, current.getAuthorClubProfileId());
         ClubActivityContextHolder.setDetails(
                 "투표 '" + current.getTitle() + "'를 삭제했습니다.",
@@ -460,6 +465,7 @@ public class ClubScheduleService {
         clubScheduleVoteSelectionRepository.deleteByVoteId(voteId);
         clubScheduleVoteOptionRepository.deleteByVoteId(voteId);
         clubContentShareService.removeAllShares(clubId, ClubContentShareService.CONTENT_SCHEDULE_VOTE, voteId);
+        voteReminders.deleteById(voteId);
         clubScheduleVoteRepository.delete(current);
     }
 
@@ -469,7 +475,7 @@ public class ClubScheduleService {
     public ScheduleVoteDetailResponse closeScheduleVote(Long clubId, Long voteId, String userKey) {
         requirePollFeature(clubId);
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
-        ClubScheduleVote current = getVote(clubId, voteId);
+        ClubScheduleVote current = lockVote(clubId, voteId);
         requireVoteClosePermission(access, current.getAuthorClubProfileId());
         ClubActivityContextHolder.setDetails(
                 "투표 '" + current.getTitle() + "'를 종료했습니다.",
@@ -516,7 +522,7 @@ public class ClubScheduleService {
     ) {
         requirePollFeature(clubId);
         ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
-        ClubScheduleVote vote = getVote(clubId, voteId);
+        ClubScheduleVote vote = lockVote(clubId, voteId);
         if (!clubScheduleResponseAssembler.isVoteOpen(vote)) {
             throw new SemoException.ValidationException("현재 투표 기간이 아닙니다.");
         }
@@ -556,6 +562,11 @@ public class ClubScheduleService {
     private ClubScheduleEvent getEvent(Long clubId, Long eventId) {
         return clubScheduleEventRepository.findByEventIdAndClubId(eventId, clubId)
                 .orElseThrow(() -> new SemoException.ResourceNotFoundException("ScheduleEvent", "eventId", eventId));
+    }
+
+    private ClubScheduleVote lockVote(Long clubId, Long voteId) {
+        return clubScheduleVoteRepository.findForUpdate(clubId, voteId)
+                .orElseThrow(() -> new SemoException.ResourceNotFoundException("ScheduleVote", "voteId", voteId));
     }
 
     private ClubScheduleVote getVote(Long clubId, Long voteId) {

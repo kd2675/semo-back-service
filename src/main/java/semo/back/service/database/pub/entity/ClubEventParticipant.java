@@ -50,6 +50,13 @@ public class ClubEventParticipant extends CommonDateEntity {
         }
     }
 
+    public void checkInByQr(LocalDateTime at, Long issuer) {
+        checkedInAt = at;
+        attendanceStatus = "PRESENT";
+        verifiedByClubProfileId = issuer;
+        attendanceNote = "현장 QR 본인 확인";
+    }
+
     @Column(name = "checked_in_at")
     private LocalDateTime checkedInAt;
 

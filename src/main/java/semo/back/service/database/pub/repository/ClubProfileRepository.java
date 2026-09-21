@@ -11,6 +11,9 @@ import org.springframework.data.jpa.repository.Query;
 import semo.back.service.database.pub.entity.ClubProfile;
 
 public interface ClubProfileRepository extends JpaRepository<ClubProfile, Long> {
+    @Query("select p.clubProfileId from ClubProfile p, ClubMember m where p.clubMemberId=m.clubMemberId and m.clubId=:clubId and m.membershipStatus='ACTIVE' and p.clubProfileId>:afterId and not exists(select s.voteSelectionId from ClubScheduleVoteSelection s where s.voteId=:voteId and s.clubProfileId=p.clubProfileId) order by p.clubProfileId")
+    List<Long> findUnansweredVoteProfiles(Long clubId,Long voteId,Long afterId,org.springframework.data.domain.Pageable page);
+
     Optional<ClubProfile> findByClubMemberId(Long clubMemberId);
 
     List<ClubProfile> findByClubMemberIdIn(Collection<Long> clubMemberIds);

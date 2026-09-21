@@ -28,7 +28,7 @@ import semo.back.service.database.pub.repository.FeatureCatalogRepository;
 /** Disposable H2 server for HTTP/browser journeys. Never included in the production jar. */
 public final class JourneyTestServer {
     public static void main(String[] args) {
-        SpringApplication application = new SpringApplication(SemoBackServiceApplication.class, JourneyConfiguration.class, ProfileBadgeJourneyFixture.class, StatisticsJourneyFixture.class);
+        SpringApplication application = new SpringApplication(SemoBackServiceApplication.class, JourneyConfiguration.class, ProfileBadgeJourneyFixture.class, StatisticsJourneyFixture.class, PollReminderJourneyFixture.class);
         application.addInitializers(context -> validateDatabase(context.getEnvironment()));
         application.addListeners((ApplicationListener<ApplicationReadyEvent>) event -> {
             var context = event.getApplicationContext();

@@ -751,3 +751,13 @@ DB는 `semo_guests_apply.sql` → `semo_guests_seed.sql` → `semo_guest_request
 - `wheel_record`, `wheel_event`에서 후보·상태·설정 버전과 당시 후보·결과·행위자·회차를 보존합니다. 서버 `SecureRandom.nextInt`로 같은 확률로 선택하고, 행 잠금·revision·UUID/요청 해시로 동시 수정과 재전송을 처리합니다. 같은 요청은 동일한 결과를 반환하며 설정 수정 후에도 기존 결과 스냅샷을 유지합니다.
 - 기존 DB에는 `src/main/resources/db/ddl/semo_wheels_apply.sql` 다음 `src/main/resources/db/seed/semo_wheels_seed.sql`을 적용합니다. 전체 DDL·seed도 동기화했으며 기존 DB에 전체 DDL을 실행하지 않습니다. 2026-09-21 사용자 요청으로 로컬 설정이 가리키는 `kimd0.iptime.org:23306/SEMO`(MySQL 8.0.32)에 두 SQL을 적용했습니다. 2개 테이블의 27개 컬럼·13개 제약·4개 외래키·2개 조회 인덱스를 대조했고 기존 활성화 205건·직책 권한 68건의 건수와 체크섬이 유지됨을 확인했습니다. 실제 DB에 테스트 기록은 넣지 않았으며 새 기능은 기본 OFF입니다. 애플리케이션 배포는 별도입니다.
 - 집중 검증: `./gradlew :semo-back-service:test --tests '*Wheel*Test'`. 실제 HTTP·Chrome: 격리 H2 `journeyServer`(30280), 격리 Next(31303, `NEXT_PUBLIC_SEMO_API_URL=http://127.0.0.1:30280`, `NEXT_PUBLIC_AUTH_API_URL=http://127.0.0.1:31281`, `NEXT_PUBLIC_API_MODE=direct`)를 실행한 뒤 프론트 `node scripts/verify-wheels.mjs`. 인증만 모의 처리하며 기능 API는 폐기 가능한 H2를 사용합니다. 캡처는 `/tmp/semo-wheel-browser`에 보관합니다. 제품 계약은 프론트 기능 가이드의 돌림판 절을 따릅니다.
+
+### QR 출석과 투표 마감 알림
+
+기존 출석 관리에서 QR을 발급하고 확정 참석 회원이 본인 출석을 확인합니다. 기존 투표에는 기본 OFF인 미응답자 마감 알림을 설정합니다. 제품·권한·주기·재발송 계약은 [기능 가이드](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md)의 QR 현장 출석·투표 미응답 알림을 따릅니다.
+
+기존 DB 배포 전 `src/main/resources/db/ddl/semo_attendance_qr_poll_reminder_apply.sql`로 2개 테이블을 추가합니다. seed 변경은 없습니다. 처리 주기는 `semo.poll.reminder.poll-ms`(기본 30000), 시작 지연은 `semo.poll.reminder.initial-delay-ms`(기본 30000)입니다. `test` 프로필에서는 자동 발송 worker를 실행하지 않습니다.
+
+검증: `./gradlew :semo-back-service:test --tests '*AttendanceQrPollReminderTest'`. 테스트는 폐기 가능한 H2를 사용하며 실제 운영 DB 적용과 실제 기기 푸시 수신을 증명하지 않습니다.
+
+2026-09-21 설정된 SEMO DB에 QR 출석·투표 알림 추가 SQL 적용을 완료했습니다. 2개 테이블·15개 컬럼·외래키 3개·마감 시점 CHECK와 인덱스를 확인했고, 기존 출석·투표·카탈로그·활성화·직책 권한의 행 수와 체크섬은 유지되었습니다. 잠금 대기와 배치 처리 중에도 매 발송 직전 현재 시각을 확인하여 마감 이후 알림을 차단합니다.

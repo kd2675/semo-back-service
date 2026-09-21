@@ -11,6 +11,13 @@ import org.springframework.data.jpa.repository.Query;
 import semo.back.service.database.pub.entity.ClubScheduleVote;
 
 public interface ClubScheduleVoteRepository extends JpaRepository<ClubScheduleVote, Long> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select v from ClubScheduleVote v where v.clubId=:clubId and v.voteId=:voteId")
+    Optional<ClubScheduleVote> findForUpdate(Long clubId,Long voteId);
+
+    @Query("select v from ClubScheduleVote v, ScheduleVoteReminder r where r.voteId=v.voteId and r.enabled=true and v.closedAt is null and v.voteId>:afterId and v.voteEndDate>=:today order by v.voteId")
+    List<ClubScheduleVote> findReminderCandidates(Long afterId, LocalDate today, org.springframework.data.domain.Pageable page);
+
     Optional<ClubScheduleVote> findByVoteIdAndClubId(Long voteId, Long clubId);
 
     Optional<ClubScheduleVote> findByLinkedNoticeId(Long linkedNoticeId);
