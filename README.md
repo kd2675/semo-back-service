@@ -113,7 +113,7 @@
 - `local-direct`는 `local` DB 설정을 재사용하면서 Eureka 등록/탐색을 끄고 `127.0.0.1`에만 바인딩한 뒤 `SEMO_AUTH_BASE_URL`로 auth 서버를 직접 찾습니다.
 - Cloud Gateway/Eureka 경유가 필요하면 기존 `local` profile을 사용합니다.
 - 테스트 profile: H2 in-memory datasource 사용
-- `muse-back-service`와 기본 포트가 같아서 로컬 동시 실행 시 포트 조정이 필요합니다.
+- 로컬 기본 포트는 SEMO `20280`, Muse `20281`로 분리돼 있습니다. 다른 프로필로 함께 실행할 때는 각 `server.port`를 확인합니다.
 
 ## Related Docs
 
@@ -292,7 +292,7 @@
   - 활성 OWNER/ADMIN 전용. `days`는 7/30/90, 기준일은 한국 시간 어제까지이며 기본값은 30일/어제입니다.
   - 이전 같은 기간과 비교하는 가입·성공 활동·일정·업무 완료·통화별 수납 집계와 현재 멤버/대기·지연 항목을 반환합니다. 출석은 참석 신청과 구분한 실제 확인 기록입니다.
   - `ClubStatisticsRepository`의 DB 합계/일별 그룹 조회를 사용합니다. 목록 일부를 전체로 세거나 개인 목록을 브라우저에 내려보내 집계하지 않습니다. 기능 비활성화는 `null`, 정상 조회 결과 없음은 0/빈 목록으로 구분하며 응답은 `no-store`입니다.
-  - 현재 원장의 조회 통계이며 영구 보고서 스냅샷이 아닙니다. 기록 정정 시 과거 기간 집계도 달라집니다. 지표 정의는 프론트 `SEMO_MORE_FEATURE_GUIDE.md`의 관리자 통계 계약을 따릅니다. 이번 API는 추가 DDL이 없습니다.
+  - 현재 원장의 조회 통계이며 영구 보고서 스냅샷이 아닙니다. 기록 정정 시 과거 기간 집계도 달라집니다. 지표 정의는 프론트 [SEMO_MORE_FEATURE_GUIDE.md](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md)의 관리자 통계 계약을 따릅니다. 이번 API는 추가 DDL이 없습니다.
   - 검증: 루트에서 `./gradlew :semo-back-service:test --tests '*ClubStatisticsServiceTest'`, 폐기 가능한 H2 `journeyServer` 실행 후 앱 폴더에서 `node scripts/verify-club-statistics.mjs`.
 
 ### Notification / attachment
@@ -367,9 +367,9 @@
 
 추가된 독립 기능은 공용물품 대여(`equipment`), 공간 예약(`reservations`), 문서 자료실(`documents`), 공동구매(`group-buy`), 분실물 찾기(`lost-found`)입니다. 각 API는 `/api/semo/v1/clubs/{clubId}/more/<slug>`와 `/admin/more/<slug>`를 사용합니다. 활성 회원의 본인 신청과 VIEW/MANAGE 운영 권한을 분리하며, 기능을 꺼도 원장은 보존합니다.
 
-문서 자료실은 본문·HTTPS 참조 링크의 불변 발행본을 관리하며 파일 업로드는 포함하지 않습니다. 공동구매는 모집·신청·배부 기록이며 실제 결제·발주를 실행하지 않습니다. 카탈로그의 제품 경계와 권한·UI 계약은 [`SEMO_MORE_FEATURE_GUIDE.md`](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md)를 따릅니다.
+문서 자료실은 본문·HTTPS 참조 링크의 불변 발행본을 관리하며 파일 업로드는 포함하지 않습니다. 공동구매는 모집·신청·배부 기록이며 실제 결제·발주를 실행하지 않습니다. 카탈로그의 제품 경계와 권한·UI 계약은 [[SEMO_MORE_FEATURE_GUIDE.md](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md)](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md)를 따릅니다.
 
-소모품 재고(`CONSUMABLE_STOCK`, `consumables`)는 반환하지 않는 물품의 수량 원장입니다. 입고·실사 조정·회원 신청·지급·반려·본인 취소와 품목별 원장을 제공하며, 지급 시 재고를 차감합니다. `CONSUMABLE_VIEW`/`CONSUMABLE_MANAGE`로 운영 권한을 위임합니다. 순차 확장의 검증 결과는 [`SEMO_MORE_EXPANSION_PLAN.md`](../semo-front-service/SEMO_MORE_EXPANSION_PLAN.md)에 기록합니다.
+소모품 재고(`CONSUMABLE_STOCK`, `consumables`)는 반환하지 않는 물품의 수량 원장입니다. 입고·실사 조정·회원 신청·지급·반려·본인 취소와 품목별 원장을 제공하며, 지급 시 재고를 차감합니다. `CONSUMABLE_VIEW`/`CONSUMABLE_MANAGE`로 운영 권한을 위임합니다. 순차 확장의 검증 결과는 [[SEMO_MORE_EXPANSION_PLAN.md](../semo-front-service/SEMO_MORE_EXPANSION_PLAN.md)](../semo-front-service/SEMO_MORE_EXPANSION_PLAN.md)에 기록합니다.
 
 시설 점검·수리(`FACILITY_MAINTENANCE`, `maintenance`)는 점검 기한·결과와 고장 조치·복구 확인을 관리합니다. `MAINTENANCE_VIEW`/`MAINTENANCE_MANAGE` 운영 권한, 본인 신고·담당 티켓 범위, 시설/티켓 변경 번호와 멱등 작업 원장을 함께 검증합니다. 기능별 검증 완료 여부는 위 확장 기록을 확인합니다.
 
@@ -451,7 +451,7 @@
 ./gradlew :semo-back-service:test --rerun-tasks
 ```
 
-2026-08-31 현재 루트 wrapper 기준으로 `compileJava`와 전체 230개 테스트를 검증했습니다.
+명령은 워크스페이스 루트 wrapper 기준입니다. 모듈에는 `gradle/wrapper`의 독립 wrapper도 있으므로 실행 위치와 버전을 확인합니다. 강제 테스트 재실행은 `--rerun-tasks`를 사용합니다.
 
 ## Test Coverage Snapshot
 
@@ -510,19 +510,19 @@
 
 교대·당번(`SHIFT_DUTY`, `duties`)은 `DUTY_VIEW`/`DUTY_MANAGE`로 운영 조회·승인을 위임합니다. `src/main/resources/db/ddl/semo_duties_apply.sql`과 `src/main/resources/db/seed/semo_duties_seed.sql`로 새 테이블 5개·기능 1개·권한 2개를 추가하며 초기 OFF와 기존 권한을 보존합니다. 확정 담당은 대체 동의·운영 승인이 끝날 때까지 유지하며, 같은 모임의 교대 간 중복 승인도 클럽 행 잠금으로 직렬화합니다. 현재 검증 기록은 프론트 확장 계획을 따릅니다.
 
-카풀(`CARPOOL`, `carpool`)은 `CARPOOL_VIEW`/`CARPOOL_MANAGE`로 운영 조회·반려·취소를 위임합니다. 승차 승인은 해당 운전자만 수행합니다. `semo_carpool_apply.sql`과 `semo_carpool_seed.sql`로 4개 테이블·기능 1개·권한 2개를 추가하고 초기 OFF·기존 위임을 보존합니다. 상세 집결 정보는 별도 참가자 권한 검사로 반환합니다. 현재 검증 기록은 `SEMO_MORE_EXPANSION_PLAN.md`를 따릅니다.
+카풀(`CARPOOL`, `carpool`)은 `CARPOOL_VIEW`/`CARPOOL_MANAGE`로 운영 조회·반려·취소를 위임합니다. 승차 승인은 해당 운전자만 수행합니다. `semo_carpool_apply.sql`과 `semo_carpool_seed.sql`로 4개 테이블·기능 1개·권한 2개를 추가하고 초기 OFF·기존 위임을 보존합니다. 상세 집결 정보는 별도 참가자 권한 검사로 반환합니다. 현재 검증 기록은 [SEMO_MORE_EXPANSION_PLAN.md](../semo-front-service/SEMO_MORE_EXPANSION_PLAN.md)를 따릅니다.
 
-멘토링(`MENTORING`, `mentoring`)은 `MENTORING_VIEW`/`MENTORING_MANAGE`로 운영 조회·제안·관계 정리를 위임합니다. 수락은 각 당사자가 직접 처리합니다. `semo_mentoring_apply.sql`과 `semo_mentoring_seed.sql`로 5개 테이블·기능 1개·권한 2개를 추가하며 기존 활성화·위임·기록을 보존합니다. 현재 구현·검증 상태는 `SEMO_MORE_EXPANSION_PLAN.md`를 따릅니다.
+멘토링(`MENTORING`, `mentoring`)은 `MENTORING_VIEW`/`MENTORING_MANAGE`로 운영 조회·제안·관계 정리를 위임합니다. 수락은 각 당사자가 직접 처리합니다. `semo_mentoring_apply.sql`과 `semo_mentoring_seed.sql`로 5개 테이블·기능 1개·권한 2개를 추가하며 기존 활성화·위임·기록을 보존합니다. 현재 구현·검증 상태는 [SEMO_MORE_EXPANSION_PLAN.md](../semo-front-service/SEMO_MORE_EXPANSION_PLAN.md)를 따릅니다.
 
-회원 혜택(`MEMBERSHIP_BENEFIT`, `benefits`)은 `BENEFIT_VIEW`/`BENEFIT_MANAGE`로 발급·사용 이력 조회와 운영 처리를 위임합니다. `semo_benefits_apply.sql`·`semo_benefits_seed.sql`로 4개 테이블·기능 1개·권한 2개를 추가하며 초기 비활성, 기존 위임·원장 보존을 유지합니다. 수량·회원별 한도와 사용 정정은 잠금·변경 번호·UUID 불변 이력으로 검증합니다. 현재 검증 상태는 `SEMO_MORE_EXPANSION_PLAN.md`를 따릅니다.
+회원 혜택(`MEMBERSHIP_BENEFIT`, `benefits`)은 `BENEFIT_VIEW`/`BENEFIT_MANAGE`로 발급·사용 이력 조회와 운영 처리를 위임합니다. `semo_benefits_apply.sql`·`semo_benefits_seed.sql`로 4개 테이블·기능 1개·권한 2개를 추가하며 초기 비활성, 기존 위임·원장 보존을 유지합니다. 수량·회원별 한도와 사용 정정은 잠금·변경 번호·UUID 불변 이력으로 검증합니다. 현재 검증 상태는 [SEMO_MORE_EXPANSION_PLAN.md](../semo-front-service/SEMO_MORE_EXPANSION_PLAN.md)를 따릅니다.
 
-후원·협력(`SPONSORSHIP`, `sponsorships`)은 `SPONSORSHIP_VIEW`/`SPONSORSHIP_MANAGE`로 운영 조회와 조건·제공 항목·증빙 검토를 위임합니다. `semo_sponsorships_apply.sql`·`semo_sponsorships_seed.sql`로 4개 테이블·기능 1개·권한 2개를 추가하며 초기 비활성, 기존 활성화·위임·원장 보존을 유지합니다. 같은 분야의 배타 기간, 최신 증빙 지정, 현재 담당자의 조회·재시도 권한을 모임 잠금 안에서 검증합니다. 현재 검증 상태는 `SEMO_MORE_EXPANSION_PLAN.md`를 따릅니다.
+후원·협력(`SPONSORSHIP`, `sponsorships`)은 `SPONSORSHIP_VIEW`/`SPONSORSHIP_MANAGE`로 운영 조회와 조건·제공 항목·증빙 검토를 위임합니다. `semo_sponsorships_apply.sql`·`semo_sponsorships_seed.sql`로 4개 테이블·기능 1개·권한 2개를 추가하며 초기 비활성, 기존 활성화·위임·원장 보존을 유지합니다. 같은 분야의 배타 기간, 최신 증빙 지정, 현재 담당자의 조회·재시도 권한을 모임 잠금 안에서 검증합니다. 현재 검증 상태는 [SEMO_MORE_EXPANSION_PLAN.md](../semo-front-service/SEMO_MORE_EXPANSION_PLAN.md)를 따릅니다.
 
-봉사시간 확인(`VOLUNTEER_HOURS`, `volunteer-hours`)은 `VOLUNTEER_VIEW`/`VOLUNTEER_MANAGE`로 시간·증빙 조회와 다른 회원의 검토를 위임합니다. `semo_volunteer_hours_apply.sql`·`semo_volunteer_hours_seed.sql`로 3개 테이블·기능 1개·권한 2개를 추가하며 초기 비활성, 기존 활성화·위임·원장 보존을 유지합니다. 자기 인정 금지·전체 구간 중복·최신 제출 참조·인정 취소의 분 단위 증감 이력을 모임 잠금 안에서 검증합니다. 현재 검증 상태는 `SEMO_MORE_EXPANSION_PLAN.md`를 따릅니다.
+봉사시간 확인(`VOLUNTEER_HOURS`, `volunteer-hours`)은 `VOLUNTEER_VIEW`/`VOLUNTEER_MANAGE`로 시간·증빙 조회와 다른 회원의 검토를 위임합니다. `semo_volunteer_hours_apply.sql`·`semo_volunteer_hours_seed.sql`로 3개 테이블·기능 1개·권한 2개를 추가하며 초기 비활성, 기존 활성화·위임·원장 보존을 유지합니다. 자기 인정 금지·전체 구간 중복·최신 제출 참조·인정 취소의 분 단위 증감 이력을 모임 잠금 안에서 검증합니다. 현재 검증 상태는 [SEMO_MORE_EXPANSION_PLAN.md](../semo-front-service/SEMO_MORE_EXPANSION_PLAN.md)를 따릅니다.
 
-사물함 배정(`LOCKER_ALLOCATION`, `lockers`)은 `LOCKER_VIEW`/`LOCKER_MANAGE`로 조회·관리를 위임합니다. `semo_lockers_apply.sql`·`semo_lockers_seed.sql`은 4개 테이블·기능 1개·권한 2개를 추가하며 초기 비활성입니다. 대기 순서·회원당 한 건·사물함당 한 명의 점유와 갱신 공정성, 명시적 비움 확인을 모임 잠금 안에서 검증합니다. 현재 검증 상태는 `SEMO_MORE_EXPANSION_PLAN.md`를 따릅니다.
+사물함 배정(`LOCKER_ALLOCATION`, `lockers`)은 `LOCKER_VIEW`/`LOCKER_MANAGE`로 조회·관리를 위임합니다. `semo_lockers_apply.sql`·`semo_lockers_seed.sql`은 4개 테이블·기능 1개·권한 2개를 추가하며 초기 비활성입니다. 대기 순서·회원당 한 건·사물함당 한 명의 점유와 갱신 공정성, 명시적 비움 확인을 모임 잠금 안에서 검증합니다. 현재 검증 상태는 [SEMO_MORE_EXPANSION_PLAN.md](../semo-front-service/SEMO_MORE_EXPANSION_PLAN.md)를 따릅니다.
 
-활동 자격·수료(`ACTIVITY_QUALIFICATION`, `qualifications`)는 `QUALIFICATION_VIEW`/`QUALIFICATION_MANAGE`로 운영 조회·심사를 위임합니다. `semo_qualifications_apply.sql`·`semo_qualifications_seed.sql`은 5개 테이블·기능 1개·권한 2개를 추가하며 초기 비활성입니다. 불변 기준·증빙·승인 원장과 현재 인정의 대체·취소 관계를 모임 잠금 안에서 검증합니다. 본인 신청은 다른 담당자가 심사하며, 법정 자격 발급이나 서비스 권한 부여와 연동하지 않습니다. 현재 검증 상태는 프론트 `SEMO_MORE_EXPANSION_PLAN.md`를 따릅니다.
+활동 자격·수료(`ACTIVITY_QUALIFICATION`, `qualifications`)는 `QUALIFICATION_VIEW`/`QUALIFICATION_MANAGE`로 운영 조회·심사를 위임합니다. `semo_qualifications_apply.sql`·`semo_qualifications_seed.sql`은 5개 테이블·기능 1개·권한 2개를 추가하며 초기 비활성입니다. 불변 기준·증빙·승인 원장과 현재 인정의 대체·취소 관계를 모임 잠금 안에서 검증합니다. 본인 신청은 다른 담당자가 심사하며, 법정 자격 발급이나 서비스 권한 부여와 연동하지 않습니다. 현재 검증 상태는 프론트 [SEMO_MORE_EXPANSION_PLAN.md](../semo-front-service/SEMO_MORE_EXPANSION_PLAN.md)를 따릅니다.
 
 ### 가입 안내와 기본 정보 편집 (2026-09-09)
 
@@ -543,18 +543,18 @@
 - `GET /api/semo/v1/profile/join-requests?page=0`: 검색 추천 제한과 분리한 본인 가입 대기 목록.
 - `PUT /api/semo/v1/profile`: 본인 개인 이름(1~100자)·한 줄 소개(255자 이내) 수정.
 
-계정 식별자는 `UserContext`에서 가져옵니다. 개인 피드는 20개 페이지이며 모든 원장은 `club_member.profile_id` 소유권을 확인합니다. 개인 응답은 HTTP 캐시를 허용하지 않습니다. 활동/인정 피드는 읽기 트랜잭션입니다. 개인 개요와 전시·소개 조회는 누락 획득을 보완하므로 pub master의 쓰기 트랜잭션을 사용합니다. 트로피 전시/다음 목표와 가입 신청별 공개 선택에는 별도 설정 테이블을 사용합니다. 이전 모임의 본인 기록은 조회할 수 있지만 현재 접근 권한을 부여하지 않습니다. 원장 정정 시 미달성 진행률과 현재 통계만 갱신하며 획득한 보상은 영구 유지합니다. 기준·UI 계약은 프론트의 `SEMO_MORE_FEATURE_GUIDE.md`에 있습니다.
+계정 식별자는 `UserContext`에서 가져옵니다. 개인 피드는 20개 페이지이며 모든 원장은 `club_member.profile_id` 소유권을 확인합니다. 개인 응답은 HTTP 캐시를 허용하지 않습니다. 활동/인정 피드는 읽기 트랜잭션입니다. 개인 개요와 전시·소개 조회는 누락 획득을 보완하므로 pub master의 쓰기 트랜잭션을 사용합니다. 트로피 전시/다음 목표와 가입 신청별 공개 선택에는 별도 설정 테이블을 사용합니다. 이전 모임의 본인 기록은 조회할 수 있지만 현재 접근 권한을 부여하지 않습니다. 원장 정정 시 미달성 진행률과 현재 통계만 갱신하며 획득한 보상은 영구 유지합니다. 기준·UI 계약은 프론트의 [SEMO_MORE_FEATURE_GUIDE.md](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md)에 있습니다.
 
 
 ### 트로피 전시와 가입 심사 활동 소개
 
-개인 도전은 13개 분야·64개입니다. `PersonalAchievementCatalog`가 기존 24개를 포함한 달성 기준을 관리하고 `PersonalAchievementService`가 가입·출석·꾸준함·봉사·자격·업무·멘토링·당번·카풀·물품 반납·대회·투표·분실물 인계를 같은 계정 소유권 기준으로 집계합니다. 진행률은 계정별 그룹 집계 14개와 활성 모임 수 조회 1개를 사용합니다. `personal_achievement`의 불변 획득 기록은 모임 탈퇴·원장 취소·카탈로그 변경에도 유지하며, 상세 기준과 공개 범위는 프론트 `SEMO_MORE_FEATURE_GUIDE.md`를 따릅니다.
+개인 도전은 13개 분야·64개입니다. `PersonalAchievementCatalog`가 기존 24개를 포함한 달성 기준을 관리하고 `PersonalAchievementService`가 가입·출석·꾸준함·봉사·자격·업무·멘토링·당번·카풀·물품 반납·대회·투표·분실물 인계를 같은 계정 소유권 기준으로 집계합니다. 진행률은 계정별 그룹 집계 14개와 활성 모임 수 조회 1개를 사용합니다. `personal_achievement`의 불변 획득 기록은 모임 탈퇴·원장 취소·카탈로그 변경에도 유지하며, 상세 기준과 공개 범위는 프론트 [SEMO_MORE_FEATURE_GUIDE.md](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md)를 따릅니다.
 
 `PersonalShowcaseService`는 GET/PUT `/profile/showcase`의 대표 성취 3개·다음 목표를 저장합니다. 가입 신청 POST의 선택 필드 `showcase`는 신청별 공개 선택을 같은 트랜잭션으로 저장하며 이전 신청의 공개 선택을 승계하지 않습니다. 운영자 GET `/clubs/{clubId}/admin/more/join-requests/{requestId}/showcase`는 같은 모임의 대기 신청만 허용하고 일반 회원·다른 모임·종료 신청을 차단합니다. 전체 개인 프로필·활동 원장의 임의 계정 조회는 제공하지 않습니다. 본인이 별도로 공개한 대표 뱃지 조회는 아래 별도 계약을 따릅니다.
 
 본인은 GET/PUT `/clubs/{clubId}/join-requests/me/showcase`에서 공개 내용을 확인·변경·철회합니다. 다른 모임 이름/ID·계정 식별자·활동 본문·증빙은 공유 응답에 없으며, 선택한 보유 성취의 획득 당시 기준·기록일과 동의한 현재 합계만 반환합니다. 모든 공개 응답은 `Cache-Control: no-store`입니다.
 
-설정은 `personal_showcase`, `club_join_request_showcase`에, 획득은 `personal_achievement`에 저장합니다. 기존 DB에는 `src/main/resources/db/ddl/semo_personal_showcase_apply.sql`과 `semo_personal_achievements_apply.sql`을 적용합니다. 기본 비공개 선택은 유지합니다. 활동 쓰기와 획득은 같은 트랜잭션이며, 100계정씩 60초 간격의 재확인 작업이 시간 조건과 기존 데이터의 현재 달성 조건을 보완합니다. 최초 과거 달성일을 추정하지 않고 처음 확인한 날짜를 저장합니다. 기준과 모바일 UI 계약은 프론트 `SEMO_MORE_FEATURE_GUIDE.md`를 따릅니다.
+설정은 `personal_showcase`, `club_join_request_showcase`에, 획득은 `personal_achievement`에 저장합니다. 기존 DB에는 `src/main/resources/db/ddl/semo_personal_showcase_apply.sql`과 `semo_personal_achievements_apply.sql`을 적용합니다. 기본 비공개 선택은 유지합니다. 활동 쓰기와 획득은 같은 트랜잭션이며, 100계정씩 60초 간격의 재확인 작업이 시간 조건과 기존 데이터의 현재 달성 조건을 보완합니다. 최초 과거 달성일을 추정하지 않고 처음 확인한 날짜를 저장합니다. 기준과 모바일 UI 계약은 프론트 [SEMO_MORE_FEATURE_GUIDE.md](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md)를 따릅니다.
 
 회귀 검사: `./gradlew :semo-back-service:test --tests '*PersonalSpaceServiceTest' --tests '*PersonalShowcaseServiceTest' --tests '*ClubJoinRequestServiceTest'`. H2 검증과 실제 MySQL 반영/실행 결과는 구분합니다.
 
@@ -573,7 +573,7 @@
 
 `PersonalProfileBadgeService`는 `personal_profile_badge`에 보유 뱃지 최대 3개와 순서를 저장합니다. GET/PUT `/api/semo/v1/profile/badges/featured`는 인증된 본인 전용이며, POST `/api/semo/v1/profile/badges/lookup`은 로그인한 회원에게 명시적으로 공개한 뱃지의 ID·제목·분야·단계만 묶어서 반환합니다. 요청 대상은 계정/모임 프로필/모임 회원 ID 공간을 구분합니다. 공개 선택을 지워도 영구 획득, 수령 확인, 대표 트로피와 가입 신청의 별도 소개 설정은 유지합니다.
 
-기존 DB에는 `src/main/resources/db/ddl/semo_profile_badges_apply.sql`을 먼저 적용하고 새 백엔드를 실행합니다. 계정 슬롯/보유 ID 중복 방지와 획득 원장 외래키를 사용하며 기존 개인 전시를 공개 선택으로 백필하지 않습니다. 프론트의 `SEMO_MORE_FEATURE_GUIDE.md`가 공개 범위·화면·캐시·배포 계약의 단일 기준입니다.
+기존 DB에는 `src/main/resources/db/ddl/semo_profile_badges_apply.sql`을 먼저 적용하고 새 백엔드를 실행합니다. 계정 슬롯/보유 ID 중복 방지와 획득 원장 외래키를 사용하며 기존 개인 전시를 공개 선택으로 백필하지 않습니다. 프론트의 [SEMO_MORE_FEATURE_GUIDE.md](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md)가 공개 범위·화면·캐시·배포 계약의 단일 기준입니다.
 
 검증: `./gradlew :semo-back-service:test`와 폐기 가능한 H2 `journeyServer`의 `node scripts/verify-profile-badges.mjs`. 테스트 fixture는 `src/test`에만 있으며 loopback의 메모리 H2임을 확인한 뒤에만 예시 획득을 준비합니다.
 
@@ -644,15 +644,15 @@
 
 ### 사용 모드 기록
 
-모임 API의 `X-Semo-Usage-Mode`는 USER/ADMIN 사용 의도이며 서버의 기존 권한 검증을 유지합니다. 공지·일정·투표·대회 작성 모드와 활동·도구별 처리 이력을 별도로 보존합니다. 기존 DB에는 `src/main/resources/db/ddl/semo_usage_mode_apply.sql`의 누락 컬럼만 추가해야 합니다. dev 세모동에는 2026-09-14 적용했습니다. 전체 계약은 프론트 `SEMO_MORE_FEATURE_GUIDE.md`의 사용자·운영자 사용 구분을 따릅니다.
+모임 API의 `X-Semo-Usage-Mode`는 USER/ADMIN 사용 의도이며 서버의 기존 권한 검증을 유지합니다. 공지·일정·투표·대회 작성 모드와 활동·도구별 처리 이력을 별도로 보존합니다. 기존 DB에는 `src/main/resources/db/ddl/semo_usage_mode_apply.sql`의 누락 컬럼만 추가해야 합니다. dev 세모동에는 2026-09-14 적용했습니다. 전체 계약은 프론트 [SEMO_MORE_FEATURE_GUIDE.md](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md)의 사용자·운영자 사용 구분을 따릅니다.
 
 ### 반복 업무 자동 생성
 
 업무 생성/수정의 `recurrenceMode`는 기존 완료 후 생성 `AFTER_COMPLETION`과 날짜 기준 `CALENDAR`를 구분합니다. 날짜 기준은 시작일(없으면 마감일)의 한국 날짜에 생성하며 이전 미완료 회차도 보존합니다. `ClubTodoCalendarWorker`는 기본 60초마다 처리하고, `semo.todo.recurrence.initial-delay-ms`/`poll-ms`로 기동 지연과 간격을 조정합니다. 테스트 프로필에서는 자동 스케줄러를 실행하지 않고 서비스를 직접 검증합니다. 최근 회차의 반복 중단은 `PUT /api/semo/v1/clubs/{clubId}/admin/more/todos/{todoItemId}/recurrence/stop`입니다.
 
-기존 DB는 `src/main/resources/db/ddl/semo_todo_recurrence_mode_apply.sql`의 누락 컬럼·인덱스를 적용한 뒤 재시작합니다. 전체 DDL은 기존 DB에 실행하지 않습니다. 회차 생성·수정·중단과 UI 기준은 프론트 `SEMO_MORE_FEATURE_GUIDE.md`의 반복 업무 생성 방식 절을 따릅니다.
+기존 DB는 `src/main/resources/db/ddl/semo_todo_recurrence_mode_apply.sql`의 누락 컬럼·인덱스를 적용한 뒤 재시작합니다. 전체 DDL은 기존 DB에 실행하지 않습니다. 회차 생성·수정·중단과 UI 기준은 프론트 [SEMO_MORE_FEATURE_GUIDE.md](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md)의 반복 업무 생성 방식 절을 따릅니다.
 
-일정 정원·선착순 대기: 참석 요청은 일정 행 잠금 안에서 `GOING` 또는 `WAITLISTED`로 결정하며 취소·정원 확대 시 기존 대기자부터 자동 확정합니다. 상세·목록 응답의 `waitingCount`, `myWaitlistPosition`, `participationOpen`이 화면 기준입니다. 기존 DB에는 `src/main/resources/db/ddl/semo_schedule_waitlist_apply.sql` 적용 후 재시작이 필요합니다. 승급 앱 알림은 같은 트랜잭션에 저장하고 기존 Web Push 전달 경로를 사용합니다. VAPID·기기 등록·수신 설정·조용한 시간을 따릅니다. 제품 기준과 예외는 프론트 `SEMO_MORE_FEATURE_GUIDE.md`의 일정 정원·선착순 대기 계약을 확인합니다.
+일정 정원·선착순 대기: 참석 요청은 일정 행 잠금 안에서 `GOING` 또는 `WAITLISTED`로 결정하며 취소·정원 확대 시 기존 대기자부터 자동 확정합니다. 상세·목록 응답의 `waitingCount`, `myWaitlistPosition`, `participationOpen`이 화면 기준입니다. 기존 DB에는 `src/main/resources/db/ddl/semo_schedule_waitlist_apply.sql` 적용 후 재시작이 필요합니다. 승급 앱 알림은 같은 트랜잭션에 저장하고 기존 Web Push 전달 경로를 사용합니다. VAPID·기기 등록·수신 설정·조용한 시간을 따릅니다. 제품 기준과 예외는 프론트 [SEMO_MORE_FEATURE_GUIDE.md](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md)의 일정 정원·선착순 대기 계약을 확인합니다.
 
 ### 모임 회칙 (CLUB_RULES)
 
@@ -670,15 +670,15 @@
 
 운영자는 소개 작성과 강사 배정, 공개·숨김을 관리하고 배정된 강사는 `내 소개 관리`에서 내용을 편집합니다. 공개된 소개만 회원 목록과 게시판에 나타나며 캘린더에는 노출하지 않습니다. 화면/API 경로는 기존 `courses`를 유지합니다.
 
-신규 DB는 `semo_courses_apply.sql`과 `semo_courses_seed.sql`, 기존 DB는 `semo_course_directory_apply.sql`과 최신 seed를 적용합니다. 공개용 연락처는 빈 값으로 추가하며 기존 비공개 연락처·계좌를 노출하지 않습니다. 이전 신청·수강·금전 기록은 DB에서 보존합니다. 상세 기준은 프론트 `SEMO_MORE_FEATURE_GUIDE.md`의 강의·레슨 안내 계약입니다.
+신규 DB는 `semo_courses_apply.sql`과 `semo_courses_seed.sql`, 기존 DB는 `semo_course_directory_apply.sql`과 최신 seed를 적용합니다. 공개용 연락처는 빈 값으로 추가하며 기존 비공개 연락처·계좌를 노출하지 않습니다. 이전 신청·수강·금전 기록은 DB에서 보존합니다. 상세 기준은 프론트 [SEMO_MORE_FEATURE_GUIDE.md](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md)의 강의·레슨 안내 계약입니다.
 
-- 활동 앨범 `feature/album`: `ACTIVITY_ALBUM` 카탈로그와 `ALBUM_VIEW`/`ALBUM_MANAGE` 권한, 회원/운영 API, 사진별 공개 검토·삭제 요청·운영 이력. 기존 DB에는 `semo_albums_apply.sql` 및 `semo_albums_seed.sql`을 적용합니다. 이미지 서버의 보호된 사진 첨부 지원도 함께 배포합니다. 단일 제품 계약은 프론트 `SEMO_MORE_FEATURE_GUIDE.md`를 따릅니다.
+- 활동 앨범 `feature/album`: `ACTIVITY_ALBUM` 카탈로그와 `ALBUM_VIEW`/`ALBUM_MANAGE` 권한, 회원/운영 API, 사진별 공개 검토·삭제 요청·운영 이력. 기존 DB에는 `semo_albums_apply.sql` 및 `semo_albums_seed.sql`을 적용합니다. 이미지 서버의 보호된 사진 첨부 지원도 함께 배포합니다. 단일 제품 계약은 프론트 [SEMO_MORE_FEATURE_GUIDE.md](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md)를 따릅니다.
 
 ### 게스트 신청·회원 대신 신청
 
 `GUEST_VISIT` 활성화 → `GUEST_VIEW`/`GUEST_MANAGE` → `feature/guest` API로 연결합니다. 본인 신청과 기존 회원의 앱 사용자·미사용자 게스트 신청은 모두 운영자 승인 대기입니다. 희망 시간 직접 입력/명시적으로 게스트 신청을 허용한 기존 일정 선택을 지원하며 모임 가입·일반 참석 정원과 분리합니다. 운영자의 별도 회차 생성·모집 운영·초대 토큰 발급은 제거했습니다.
 
-DB는 `semo_guests_apply.sql` → `semo_guests_seed.sql` → `semo_guest_requests_apply.sql` → `semo_guest_external_apply.sql` 후 재시작합니다. 기존 회차/초대 행은 역사 기록으로 보존하고 신규 일정 공개는 기본 OFF입니다. 상세 권한·알림·검증 계약은 프론트 `SEMO_MORE_FEATURE_GUIDE.md`를 따릅니다.
+DB는 `semo_guests_apply.sql` → `semo_guests_seed.sql` → `semo_guest_requests_apply.sql` → `semo_guest_external_apply.sql` 후 재시작합니다. 기존 회차/초대 행은 역사 기록으로 보존하고 신규 일정 공개는 기본 OFF입니다. 상세 권한·알림·검증 계약은 프론트 [SEMO_MORE_FEATURE_GUIDE.md](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md)를 따릅니다.
 
 앱 미사용자는 이름과 선택 연락처로 등록하며, 신청한 회원이 승인 안내를 전달합니다. 운영자 승인이 최종 단계이고 이후 출석·불참 처리는 하지 않습니다.
 
