@@ -261,6 +261,10 @@ public class ClubPositionAccessPolicy {
                     level(ACCESS_VIEWER, "추첨 조회자", "응모와 추첨 이력을 조회합니다.", ClubCapability.RAFFLE_VIEW),
                     level(ACCESS_MANAGER, "추첨 운영자", "무료 응모와 추첨 및 재추첨을 운영합니다.", ClubCapability.RAFFLE_VIEW, ClubCapability.RAFFLE_MANAGE)
             )),
+            Map.entry("HELP_REQUEST", policy(
+                    level(ACCESS_VIEWER, "도움 요청 조회자", "요청과 지원 이력을 조회합니다.", ClubCapability.HELP_VIEW),
+                    level(ACCESS_MANAGER, "도움 요청 운영자", "사유를 남겨 도움 요청을 운영 취소합니다.", ClubCapability.HELP_VIEW, ClubCapability.HELP_MANAGE)
+            )),
             Map.entry("MEMBER_QA", policy(
                     level(ACCESS_VIEWER, "Q&A 조회자", "질문과 운영 이력을 조회합니다.", ClubCapability.QA_VIEW),
                     level(ACCESS_MANAGER, "Q&A 운영자", "질문과 답변을 숨기거나 복원합니다.", ClubCapability.QA_VIEW, ClubCapability.QA_MANAGE)

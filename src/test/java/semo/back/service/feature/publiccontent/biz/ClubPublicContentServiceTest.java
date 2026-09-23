@@ -110,6 +110,7 @@ class ClubPublicContentServiceTest {
     }
 
     @Test void board_allPublicSources_areDiscoverableAndPageable() {
+        em.persist(HelpRequest.builder().clubId(clubId).authorProfileId(profileId).authorName("회원").title("설치 도움").body("공개 도움 요청").location("체육관").statusCode("OPEN").revision(0L).requestKey(UUID.randomUUID().toString()).requestHash("hash").build());
         em.persist(WheelRecord.builder().clubId(clubId).title("돌림판").description("장소 선택").candidatesJson("[]").statusCode("ACTIVE").revision(0L).spinCount(0L).createdByProfileId(profileId).requestKey(UUID.randomUUID().toString()).requestHash("hash").build());
         em.persist(RaffleCampaign.builder().clubId(clubId).title("무료 추첨").prizeDescription("경품").rules("회원 응모").winnerCount(1).statusCode("OPEN").revision(0L).createdByProfileId(profileId).requestKey(UUID.randomUUID().toString()).requestHash("hash").build());
         em.persist(QaQuestion.builder().clubId(clubId).authorProfileId(profileId).authorName("회원").requestKey(UUID.randomUUID().toString()).requestHash("hash").title("회원 질문").body("공개 내용").statusCode("OPEN").moderationReason("").revision(0L).build());

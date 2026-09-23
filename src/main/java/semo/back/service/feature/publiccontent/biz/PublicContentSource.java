@@ -8,6 +8,7 @@ public record PublicContentSource(String key, String label, String table, String
     public static final List<PublicContentSource> ALL = List.of(
         new PublicContentSource("RANDOM_WHEEL", "돌림판", "wheel_record", "wheel_id", "title", "description", "status_code", "1=1", "null", "null", "", "wheels/{id}"),
         new PublicContentSource("FREE_RAFFLE", "무료 추첨", "raffle_campaign", "raffle_id", "title", "prize_description", "status_code", "deleted=false and status_code<>'DRAFT'", "null", "null", "", "raffles/{id}"),
+        new PublicContentSource("HELP_REQUEST", "일회성 도움 요청", "help_request", "help_request_id", "title", "body", "status_code", "1=1", "help_date", "help_date", "도움 예정일", "help-requests/{id}"),
         new PublicContentSource("MEMBER_QA", "회원 Q&A", "qa_question", "question_id", "title", "body", "status_code", "deleted=false and hidden=false", "null", "null", "", "questions/{id}"),
         new PublicContentSource("SURVEY", "설문조사", "survey_form", "survey_id", "title", "description", "status_code", "deleted=false and status_code in ('OPEN','CLOSED')", "null", "null", "", "surveys/{id}"),
         new PublicContentSource("MEMBER_MARKET", "회원 장터", "market_item", "item_id", "title", "description", "status_code", "hidden=false and status_code in ('OPEN','RESERVED','COMPLETED')", "null", "null", "", "marketplace/{id}"),

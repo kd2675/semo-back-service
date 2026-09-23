@@ -302,6 +302,7 @@ public class ClubFeatureService {
             case "TRAINING_COURSE" -> "/clubs/%d/more/courses".formatted(clubId);
             case "RANDOM_WHEEL" -> "/clubs/%d/more/wheels".formatted(clubId);
             case "FREE_RAFFLE" -> "/clubs/%d/more/raffles".formatted(clubId);
+            case "HELP_REQUEST" -> "/clubs/%d/more/help-requests".formatted(clubId);
             case "MEMBER_QA" -> "/clubs/%d/more/questions".formatted(clubId);
             case "SURVEY" -> "/clubs/%d/more/surveys".formatted(clubId);
             case "CLUB_RULES" -> "/clubs/%d/more/rules".formatted(clubId);
@@ -346,6 +347,7 @@ public class ClubFeatureService {
             case "TRAINING_COURSE" -> "/clubs/%d/admin/more/courses".formatted(clubId);
             case "RANDOM_WHEEL" -> "/clubs/%d/admin/more/wheels".formatted(clubId);
             case "FREE_RAFFLE" -> "/clubs/%d/admin/more/raffles".formatted(clubId);
+            case "HELP_REQUEST" -> "/clubs/%d/admin/more/help-requests".formatted(clubId);
             case "MEMBER_QA" -> "/clubs/%d/admin/more/questions".formatted(clubId);
             case "SURVEY" -> "/clubs/%d/admin/more/surveys".formatted(clubId);
             case "CLUB_RULES" -> "/clubs/%d/admin/more/rules".formatted(clubId);

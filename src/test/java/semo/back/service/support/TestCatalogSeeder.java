@@ -46,6 +46,7 @@ public final class TestCatalogSeeder {
                 "COURSE_VIEW|TRAINING_COURSE|소개 조회|CLUB", "COURSE_MANAGE|TRAINING_COURSE|소개 편집·공개|CLUB",
                 "WHEEL_VIEW|RANDOM_WHEEL|돌림판 조회|CLUB", "WHEEL_MANAGE|RANDOM_WHEEL|돌림판 운영|CLUB",
                 "RAFFLE_VIEW|FREE_RAFFLE|추첨 조회|CLUB", "RAFFLE_MANAGE|FREE_RAFFLE|추첨 운영|CLUB",
+                "HELP_VIEW|HELP_REQUEST|도움 요청 조회|CLUB", "HELP_MANAGE|HELP_REQUEST|도움 요청 운영|CLUB",
                 "QA_VIEW|MEMBER_QA|Q&A 조회|CLUB", "QA_MANAGE|MEMBER_QA|Q&A 운영|CLUB",
                 "SURVEY_VIEW|SURVEY|설문 조회|CLUB", "SURVEY_MANAGE|SURVEY|설문 운영|CLUB",
                 "RULE_VIEW|CLUB_RULES|회칙 조회|CLUB", "RULE_MANAGE|CLUB_RULES|회칙 관리|CLUB",
@@ -63,6 +64,7 @@ public final class TestCatalogSeeder {
     public static void seedFeatureCatalogs(FeatureCatalogRepository featureCatalogRepository) {
         featureCatalogRepository.deleteAll();
         featureCatalogRepository.saveAll(List.of(
+                FeatureCatalog.builder().featureKey("HELP_REQUEST").displayName("일회성 도움 요청").description("회원끼리 일회성 도움 요청·지원·완료 확인").iconName("volunteer_activism").navigationScope("USER_AND_ADMIN").active(true).sortOrder(390).build(),
                 FeatureCatalog.builder().featureKey("RANDOM_WHEEL").displayName("돌림판").description("여러 후보 중 무작위 선택").iconName("casino").navigationScope("USER_AND_ADMIN").active(true).sortOrder(380).build(),
                 FeatureCatalog.builder().featureKey("FREE_RAFFLE").displayName("무료 추첨").description("회원 무료 응모와 경품 추첨").iconName("redeem").navigationScope("USER_AND_ADMIN").active(true).sortOrder(370).build(),
                 FeatureCatalog.builder().featureKey("MEMBER_QA").displayName("회원 Q&A").description("회원끼리 질문과 답변을 나눕니다.").iconName("question_answer").navigationScope("USER_AND_ADMIN").active(true).sortOrder(360).build(),

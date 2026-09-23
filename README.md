@@ -761,3 +761,7 @@ DB는 `semo_guests_apply.sql` → `semo_guests_seed.sql` → `semo_guest_request
 검증: `./gradlew :semo-back-service:test --tests '*AttendanceQrPollReminderTest'`. 테스트는 폐기 가능한 H2를 사용하며 실제 운영 DB 적용과 실제 기기 푸시 수신을 증명하지 않습니다.
 
 2026-09-21 설정된 SEMO DB에 QR 출석·투표 알림 추가 SQL 적용을 완료했습니다. 2개 테이블·15개 컬럼·외래키 3개·마감 시점 CHECK와 인덱스를 확인했고, 기존 출석·투표·카탈로그·활성화·직책 권한의 행 수와 체크섬은 유지되었습니다. 잠금 대기와 배치 처리 중에도 매 발송 직전 현재 시각을 확인하여 마감 이후 알림을 차단합니다.
+
+### 일회성 도움 요청
+
+`HELP_REQUEST`는 요청·회원 지원·지원자 선택·진행·완료 확인을 독립적으로 제공합니다. 사용자 `/clubs/{clubId}/more/help-requests`, 운영 `/clubs/{clubId}/admin/more/help-requests`에서 사용합니다. 기존 DB에는 백엔드의 `semo_help_requests_apply.sql`과 `semo_help_requests_seed.sql`을 순서대로 적용해야 하며 최초에는 OFF입니다. 공개 범위·상태·권한·검증 계약은 [기능 가이드](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md)의 일회성 도움 요청 절을 따릅니다.
