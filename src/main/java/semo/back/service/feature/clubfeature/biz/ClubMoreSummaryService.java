@@ -168,6 +168,7 @@ public class ClubMoreSummaryService {
         permissions.put("TRAINING_COURSE", Set.of(ClubCapability.COURSE_VIEW, ClubCapability.COURSE_MANAGE));
         permissions.put("RANDOM_WHEEL", Set.of(ClubCapability.WHEEL_VIEW, ClubCapability.WHEEL_MANAGE));
         permissions.put("FREE_RAFFLE", Set.of(ClubCapability.RAFFLE_VIEW, ClubCapability.RAFFLE_MANAGE));
+        permissions.put("MANITTO", Set.of(ClubCapability.MANITTO_VIEW, ClubCapability.MANITTO_MANAGE));
         permissions.put("HELP_REQUEST", Set.of(ClubCapability.HELP_VIEW, ClubCapability.HELP_MANAGE));
         permissions.put("MEMBER_QA", Set.of(ClubCapability.QA_VIEW, ClubCapability.QA_MANAGE));
         permissions.put("SURVEY", Set.of(ClubCapability.SURVEY_VIEW, ClubCapability.SURVEY_MANAGE));

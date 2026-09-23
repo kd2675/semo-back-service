@@ -20,6 +20,7 @@ public class PositionActivitySourceResolver {
     private final CourseCohortRepository courses;
     private final TodoItemRepository todos;
     private final SurveyFormRepository surveys;
+    private final ManittoCampaignRepository manittoCampaigns;
     private final HelpRequestRepository helpRequests;
     private final QaQuestionRepository qaQuestions;
     private final RaffleCampaignRepository raffles;
@@ -90,6 +91,12 @@ public class PositionActivitySourceResolver {
                 var raffle = raffles.findByRaffleIdAndClubIdAndDeletedFalse(id, clubId).orElse(null);
                 if (raffle == null || (admin ? !canRead(access, ClubCapability.RAFFLE_VIEW, ClubCapability.RAFFLE_MANAGE) : "DRAFT".equals(raffle.getStatusCode()))) yield null;
                 yield new Source("무료 추첨", base + "raffles/" + id);
+            }
+            case "MANITTO" -> {
+                if (!features.isFeatureEnabled(clubId, "MANITTO")) yield null;
+                var campaign = manittoCampaigns.findByManittoIdAndClubId(id, clubId).orElse(null);
+                if (campaign == null || (admin && !canRead(access, ClubCapability.MANITTO_VIEW, ClubCapability.MANITTO_MANAGE))) yield null;
+                yield new Source("마니또·비밀 친구", base + "manitto/" + id);
             }
             case "HELP_REQUEST" -> {
                 if (!features.isFeatureEnabled(clubId, "HELP_REQUEST")) yield null;

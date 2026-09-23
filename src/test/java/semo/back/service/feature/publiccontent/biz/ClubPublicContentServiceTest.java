@@ -110,6 +110,7 @@ class ClubPublicContentServiceTest {
     }
 
     @Test void board_allPublicSources_areDiscoverableAndPageable() {
+        em.persist(ManittoCampaign.builder().clubId(clubId).createdByProfileId(profileId).title("비밀 친구 모집").description("회원 공개 안내").statusCode("OPEN").revision(0L).requestKey(UUID.randomUUID().toString()).requestHash("hash").build());
         em.persist(HelpRequest.builder().clubId(clubId).authorProfileId(profileId).authorName("회원").title("설치 도움").body("공개 도움 요청").location("체육관").statusCode("OPEN").revision(0L).requestKey(UUID.randomUUID().toString()).requestHash("hash").build());
         em.persist(WheelRecord.builder().clubId(clubId).title("돌림판").description("장소 선택").candidatesJson("[]").statusCode("ACTIVE").revision(0L).spinCount(0L).createdByProfileId(profileId).requestKey(UUID.randomUUID().toString()).requestHash("hash").build());
         em.persist(RaffleCampaign.builder().clubId(clubId).title("무료 추첨").prizeDescription("경품").rules("회원 응모").winnerCount(1).statusCode("OPEN").revision(0L).createdByProfileId(profileId).requestKey(UUID.randomUUID().toString()).requestHash("hash").build());

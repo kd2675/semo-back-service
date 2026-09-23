@@ -261,6 +261,10 @@ public class ClubPositionAccessPolicy {
                     level(ACCESS_VIEWER, "추첨 조회자", "응모와 추첨 이력을 조회합니다.", ClubCapability.RAFFLE_VIEW),
                     level(ACCESS_MANAGER, "추첨 운영자", "무료 응모와 추첨 및 재추첨을 운영합니다.", ClubCapability.RAFFLE_VIEW, ClubCapability.RAFFLE_MANAGE)
             )),
+            Map.entry("MANITTO", policy(
+                    level(ACCESS_VIEWER, "마니또 조회자", "참가와 진행 현황을 조회합니다.", ClubCapability.MANITTO_VIEW),
+                    level(ACCESS_MANAGER, "마니또 운영자", "모집·비공개 배정·종료·공개를 운영합니다.", ClubCapability.MANITTO_VIEW, ClubCapability.MANITTO_MANAGE)
+            )),
             Map.entry("HELP_REQUEST", policy(
                     level(ACCESS_VIEWER, "도움 요청 조회자", "요청과 지원 이력을 조회합니다.", ClubCapability.HELP_VIEW),
                     level(ACCESS_MANAGER, "도움 요청 운영자", "사유를 남겨 도움 요청을 운영 취소합니다.", ClubCapability.HELP_VIEW, ClubCapability.HELP_MANAGE)

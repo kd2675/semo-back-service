@@ -56,6 +56,7 @@ import semo.back.service.feature.finance.vo.ClubAdminFinanceSummaryAggregate;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ClubMoreWorkQueueService {
+    private final semo.back.service.database.pub.repository.ManittoCampaignRepository manittoCampaigns;
     private final semo.back.service.database.pub.repository.HelpRequestRepository helpRequests;
     private final semo.back.service.database.pub.repository.MarketApplicationRepository marketApplications;
     private final semo.back.service.database.pub.repository.MarketReportRepository marketReports;
@@ -191,6 +192,7 @@ public class ClubMoreWorkQueueService {
                 case "SPACE_RESERVATION" -> reservationCounts(clubId, clubProfileId, now, adminAccessible);
                 case "FREE_RAFFLE" -> FeatureQueueCounts.of(raffles.pending(clubId, clubProfileId), 0,
                         adminAccessible ? raffles.countByClubIdAndDeletedFalseAndStatusCodeIn(clubId, java.util.List.of("DRAFT", "CLOSED")) : 0, 0);
+                case "MANITTO" -> FeatureQueueCounts.of(manittoCampaigns.countPending(clubId, clubProfileId, false), 0, adminAccessible ? manittoCampaigns.countPending(clubId, clubProfileId, true) : 0, 0);
                 case "HELP_REQUEST" -> FeatureQueueCounts.of(helpRequests.countPending(clubId, clubProfileId, false), 0,
                         adminAccessible ? helpRequests.countPending(clubId, clubProfileId, true) : 0, 0);
                 case "MEMBER_QA" -> FeatureQueueCounts.of(qaQuestions.countByClubIdAndDeletedFalseAndHiddenFalseAndStatusCode(clubId, "OPEN"), 0,

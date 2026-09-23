@@ -765,3 +765,7 @@ DB는 `semo_guests_apply.sql` → `semo_guests_seed.sql` → `semo_guest_request
 ### 일회성 도움 요청
 
 `HELP_REQUEST`는 요청·회원 지원·지원자 선택·진행·완료 확인을 독립적으로 제공합니다. 사용자 `/clubs/{clubId}/more/help-requests`, 운영 `/clubs/{clubId}/admin/more/help-requests`에서 사용합니다. 기존 DB에는 백엔드의 `semo_help_requests_apply.sql`과 `semo_help_requests_seed.sql`을 순서대로 적용해야 하며 최초에는 OFF입니다. 공개 범위·상태·권한·검증 계약은 [기능 가이드](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md)의 일회성 도움 요청 절을 따릅니다.
+
+### 마니또·비밀 친구
+
+`MANITTO`는 참가 신청·양방향 제외 조건·비공개 일대일 배정·본인 확인·종료·공개를 독립적으로 제공합니다. 사용자 `/clubs/{clubId}/more/manitto`, 운영 `/clubs/{clubId}/admin/more/manitto`에서 사용하며 다른 More 기능이 필요하지 않습니다. 기존 DB에는 `semo_manitto_apply.sql` 이후 `semo_manitto_seed.sql`을 적용해야 하며 기본 OFF입니다. 2026-09-23 연결된 SEMO DB에 테이블 4개·기능 1개·권한 2개를 추가하고 기존 데이터·활성화·직책 권한 보존을 확인했습니다. 기본 OFF이며 애플리케이션 배포는 별도입니다. 공개 범위·권한·상태·검증 계약은 [기능 가이드](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md)의 마니또·비밀 친구 절을 따릅니다.
