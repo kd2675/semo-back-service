@@ -11,6 +11,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 @Entity
@@ -66,8 +67,7 @@ public class FinanceAccount extends CommonDateEntity {
             String holderName,
             String usageScopeCode,
             boolean defaultCollection,
-            boolean defaultExpense
-    ) {
+            boolean defaultExpense) {
         this.displayName = displayName;
         this.accountTypeCode = accountTypeCode;
         this.providerName = providerName;

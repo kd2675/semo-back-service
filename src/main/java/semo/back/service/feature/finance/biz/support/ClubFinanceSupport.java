@@ -2,6 +2,7 @@ package semo.back.service.feature.finance.biz.support;
 
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.feature.finance.vo.ClubFinanceUserObligationResponse;
 
@@ -21,45 +22,37 @@ public class ClubFinanceSupport {
     private static final String STATUS_PAID = "PAID";
     private static final String STATUS_WAIVED = "WAIVED";
 
-    private static final Set<String> ALLOWED_REQUEST_TYPES = Set.of(
-            "ADVANCE",
-            "REFUND_REQUEST",
-            "SETTLEMENT_REQUEST"
-    );
-    private static final Set<String> ALLOWED_REVIEW_REQUEST_STATUSES = Set.of(
-            "APPROVED",
-            "REJECTED"
-    );
-    private static final Set<String> KNOWN_EXPENSE_CATEGORIES = Set.of(
-            "MEMBERSHIP_FEE",
-            "EVENT_FEE",
-            "MEAL",
-            "VENUE",
-            "SUPPLIES",
-            "TRANSPORT",
-            "REFUND",
-            "OTHER"
-    );
-    private static final Set<String> ALLOWED_TARGET_SCOPES = Set.of(
-            "ALL_ACTIVE_MEMBERS",
-            "SELECTED_MEMBERS"
-    );
-    private static final Set<String> ALLOWED_ADMIN_OBLIGATION_FILTERS = Set.of(
-            "OPEN",
-            "SETTLED"
-    );
-    private static final Set<String> ALLOWED_UPDATE_STATUSES = Set.of(
-            STATUS_PENDING,
-            STATUS_PAID,
-            STATUS_WAIVED
-    );
-    private static final Set<String> ALLOWED_ACCOUNT_TYPES = Set.of("BANK", "CASH", "CARD", "OTHER");
-    private static final Set<String> ALLOWED_ACCOUNT_USAGE_SCOPES = Set.of("COLLECTION", "EXPENSE", "BOTH");
-    private static final Set<String> ALLOWED_PAYMENT_METHODS = Set.of("TRANSFER", "CASH", "CARD", "OTHER");
-    private static final Set<String> ALLOWED_RECURRENCE_FREQUENCIES = Set.of("NONE", "MONTHLY", "YEARLY");
+    private static final Set<String> ALLOWED_REQUEST_TYPES =
+            Set.of("ADVANCE", "REFUND_REQUEST", "SETTLEMENT_REQUEST");
+    private static final Set<String> ALLOWED_REVIEW_REQUEST_STATUSES =
+            Set.of("APPROVED", "REJECTED");
+    private static final Set<String> KNOWN_EXPENSE_CATEGORIES =
+            Set.of(
+                    "MEMBERSHIP_FEE",
+                    "EVENT_FEE",
+                    "MEAL",
+                    "VENUE",
+                    "SUPPLIES",
+                    "TRANSPORT",
+                    "REFUND",
+                    "OTHER");
+    private static final Set<String> ALLOWED_TARGET_SCOPES =
+            Set.of("ALL_ACTIVE_MEMBERS", "SELECTED_MEMBERS");
+    private static final Set<String> ALLOWED_ADMIN_OBLIGATION_FILTERS = Set.of("OPEN", "SETTLED");
+    private static final Set<String> ALLOWED_UPDATE_STATUSES =
+            Set.of(STATUS_PENDING, STATUS_PAID, STATUS_WAIVED);
+    private static final Set<String> ALLOWED_ACCOUNT_TYPES =
+            Set.of("BANK", "CASH", "CARD", "OTHER");
+    private static final Set<String> ALLOWED_ACCOUNT_USAGE_SCOPES =
+            Set.of("COLLECTION", "EXPENSE", "BOTH");
+    private static final Set<String> ALLOWED_PAYMENT_METHODS =
+            Set.of("TRANSFER", "CASH", "CARD", "OTHER");
+    private static final Set<String> ALLOWED_RECURRENCE_FREQUENCIES =
+            Set.of("NONE", "MONTHLY", "YEARLY");
     private static final int DEFAULT_ADMIN_OBLIGATION_PAGE_SIZE = 10;
     private static final int MAX_ADMIN_OBLIGATION_PAGE_SIZE = 50;
-    private static final DateTimeFormatter DATE_TIME_VALUE_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
+    private static final DateTimeFormatter DATE_TIME_VALUE_FORMATTER =
+            DateTimeFormatter.ISO_LOCAL_DATE_TIME;
     private static final DateTimeFormatter DATE_TIME_LABEL_FORMATTER =
             DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm", Locale.KOREAN);
 
@@ -77,41 +70,53 @@ public class ClubFinanceSupport {
 
     public String normalizeRequestType(String requestTypeCode) {
         String upperCased = normalizeUpperCase(requestTypeCode, "재정 요청 타입은 필수입니다.");
+
         if (!ALLOWED_REQUEST_TYPES.contains(upperCased)) {
             throw new SemoException.ValidationException("지원하지 않는 재정 요청 타입입니다.");
         }
+
         return upperCased;
     }
 
     public String normalizeReviewStatus(String statusCode) {
         String upperCased = normalizeUpperCase(statusCode, "요청 검토 상태는 필수입니다.");
+
         if (!ALLOWED_REVIEW_REQUEST_STATUSES.contains(upperCased)) {
             throw new SemoException.ValidationException("지원하지 않는 요청 검토 상태입니다.");
         }
+
         return upperCased;
     }
 
     public String normalizeExpenseCategory(String categoryCode) {
         String normalized = trimToNull(categoryCode);
+
         if (normalized == null) {
             return "OTHER";
         }
+
         String upperCased = normalized.toUpperCase(Locale.ROOT);
+
         if (!KNOWN_EXPENSE_CATEGORIES.contains(upperCased)) {
             throw new SemoException.ValidationException("지원하지 않는 지출 카테고리입니다.");
         }
+
         return upperCased;
     }
 
     public String normalizeTargetScope(String targetScopeCode) {
         String normalized = trimToNull(targetScopeCode);
+
         if (normalized == null) {
             return "ALL_ACTIVE_MEMBERS";
         }
+
         String upperCased = normalized.toUpperCase(Locale.ROOT);
+
         if (!ALLOWED_TARGET_SCOPES.contains(upperCased)) {
             throw new SemoException.ValidationException("지원하지 않는 발행 대상 타입입니다.");
         }
+
         return upperCased;
     }
 
@@ -119,6 +124,7 @@ public class ClubFinanceSupport {
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new SemoException.ValidationException("청구 금액은 0보다 커야 합니다.");
         }
+
         return normalizeStoredAmount(amount, MAX_TRANSACTION_AMOUNT);
     }
 
@@ -126,20 +132,26 @@ public class ClubFinanceSupport {
         if (amount == null) {
             return BigDecimal.ZERO.setScale(2);
         }
+
         if (amount.compareTo(BigDecimal.ZERO) < 0) {
             throw new SemoException.ValidationException(message);
         }
+
         return normalizeStoredAmount(amount, MAX_BALANCE_AMOUNT);
     }
 
     private BigDecimal normalizeStoredAmount(BigDecimal amount, BigDecimal maximum) {
         if (amount.compareTo(maximum) > 0) {
-            throw new SemoException.ValidationException("금액은 " + maximum.toPlainString() + " 이하여야 합니다.");
+            throw new SemoException.ValidationException(
+                    "금액은 " + maximum.toPlainString() + " 이하여야 합니다.");
         }
+
         BigDecimal normalized = amount.stripTrailingZeros();
+
         if (normalized.scale() > 2) {
             throw new SemoException.ValidationException("금액은 소수점 둘째 자리까지 입력해주세요.");
         }
+
         return normalized.setScale(2);
     }
 
@@ -153,49 +165,63 @@ public class ClubFinanceSupport {
 
     public String normalizeAccountType(String accountTypeCode) {
         String normalized = normalizeUpperCase(accountTypeCode, "계좌·결제수단 타입은 필수입니다.");
+
         if (!ALLOWED_ACCOUNT_TYPES.contains(normalized)) {
             throw new SemoException.ValidationException("지원하지 않는 계좌·결제수단 타입입니다.");
         }
+
         return normalized;
     }
 
     public String normalizeAccountUsageScope(String usageScopeCode) {
         String normalized = normalizeUpperCase(usageScopeCode, "사용 범위는 필수입니다.");
+
         if (!ALLOWED_ACCOUNT_USAGE_SCOPES.contains(normalized)) {
             throw new SemoException.ValidationException("지원하지 않는 계좌·결제수단 사용 범위입니다.");
         }
+
         return normalized;
     }
 
     public String normalizePaymentMethod(String paymentMethodCode) {
         String normalized = trimToNull(paymentMethodCode);
+
         if (normalized == null) {
             return null;
         }
+
         String upperCased = normalized.toUpperCase(Locale.ROOT);
+
         if (!ALLOWED_PAYMENT_METHODS.contains(upperCased)) {
             throw new SemoException.ValidationException("지원하지 않는 결제수단입니다.");
         }
+
         return upperCased;
     }
 
     public String normalizeRecurrenceFrequency(String recurrenceFrequency) {
         String normalized = trimToNull(recurrenceFrequency);
+
         if (normalized == null) {
             return "NONE";
         }
+
         String upperCased = normalized.toUpperCase(Locale.ROOT);
+
         if (!ALLOWED_RECURRENCE_FREQUENCIES.contains(upperCased)) {
             throw new SemoException.ValidationException("지원하지 않는 반복 회비 주기입니다.");
         }
+
         return upperCased;
     }
 
     public int normalizeRecurrenceInterval(Integer recurrenceInterval) {
         int normalized = recurrenceInterval == null ? 1 : recurrenceInterval;
+
         if (normalized < 1 || normalized > 12) {
             throw new SemoException.ValidationException("반복 간격은 1부터 12 사이여야 합니다.");
         }
+
         return normalized;
     }
 
@@ -205,9 +231,11 @@ public class ClubFinanceSupport {
 
     public LocalDate parseDate(String rawValue, String errorMessage) {
         String normalized = trimToNull(rawValue);
+
         if (normalized == null) {
             return null;
         }
+
         try {
             return LocalDate.parse(normalized);
         } catch (RuntimeException exception) {
@@ -217,9 +245,11 @@ public class ClubFinanceSupport {
 
     public String normalizeUpdateStatus(String paymentStatusCode) {
         String upperCased = normalizeUpperCase(paymentStatusCode, "재정 상태는 필수입니다.");
+
         if (!ALLOWED_UPDATE_STATUSES.contains(upperCased)) {
             throw new SemoException.ValidationException("지원하지 않는 재정 상태입니다.");
         }
+
         return upperCased;
     }
 
@@ -227,23 +257,29 @@ public class ClubFinanceSupport {
         if (size == null || size < 1) {
             return DEFAULT_ADMIN_OBLIGATION_PAGE_SIZE;
         }
+
         return Math.min(size, MAX_ADMIN_OBLIGATION_PAGE_SIZE);
     }
 
     public String normalizeSearchQuery(String query) {
         String normalized = trimToNull(query);
+
         return normalized == null ? null : normalized.toLowerCase(Locale.ROOT);
     }
 
     public String normalizeAdminObligationFilter(String obligationFilter) {
         String normalized = trimToNull(obligationFilter);
+
         if (normalized == null || "ALL".equalsIgnoreCase(normalized)) {
             return null;
         }
+
         String upperCased = normalized.toUpperCase(Locale.ROOT);
+
         if (!ALLOWED_ADMIN_OBLIGATION_FILTERS.contains(upperCased)) {
             throw new SemoException.ValidationException("지원하지 않는 재정 필터입니다.");
         }
+
         return upperCased;
     }
 
@@ -251,11 +287,14 @@ public class ClubFinanceSupport {
         return parseDateTime(rawValue, errorMessage, null);
     }
 
-    public LocalDateTime parseDateTime(String rawValue, String errorMessage, LocalDateTime defaultValue) {
+    public LocalDateTime parseDateTime(
+            String rawValue, String errorMessage, LocalDateTime defaultValue) {
         String normalized = trimToNull(rawValue);
+
         if (normalized == null) {
             return defaultValue;
         }
+
         try {
             return LocalDateTime.parse(normalized, DATE_TIME_VALUE_FORMATTER);
         } catch (RuntimeException exception) {
@@ -267,14 +306,17 @@ public class ClubFinanceSupport {
         if (!StringUtils.hasText(rawValue)) {
             return null;
         }
+
         return LocalDateTime.parse(rawValue, DATE_TIME_VALUE_FORMATTER);
     }
 
     public LocalDateTime resolvePaidActivityAt(ClubFinanceUserObligationResponse obligation) {
         LocalDateTime paidAt = parseNullableDateTime(obligation.payment().paidAt());
+
         if (paidAt != null) {
             return paidAt;
         }
+
         return parseNullableDateTime(obligation.issuedAt());
     }
 
@@ -289,10 +331,13 @@ public class ClubFinanceSupport {
     public String formatAmount(BigDecimal amount, String currencyCode) {
         BigDecimal normalized = amount == null ? BigDecimal.ZERO : amount.stripTrailingZeros();
         String pattern = normalized.scale() > 0 ? "#,##0.##" : "#,##0";
-        String formatted = new DecimalFormat(pattern).format(amount == null ? BigDecimal.ZERO : amount);
+        String formatted =
+                new DecimalFormat(pattern).format(amount == null ? BigDecimal.ZERO : amount);
+
         if ("KRW".equalsIgnoreCase(currencyCode)) {
             return formatted + "원";
         }
+
         return (StringUtils.hasText(currencyCode) ? currencyCode.toUpperCase(Locale.ROOT) : "KRW")
                 + " "
                 + formatted;
@@ -354,6 +399,7 @@ public class ClubFinanceSupport {
         if (overdue) {
             return "연체";
         }
+
         return switch (paymentStatusCode) {
             case STATUS_PAID -> "납부 완료";
             case STATUS_WAIVED -> "면제";
@@ -382,6 +428,7 @@ public class ClubFinanceSupport {
         if (paymentMethodCode == null) {
             return null;
         }
+
         return switch (paymentMethodCode) {
             case "TRANSFER" -> "계좌이체";
             case "CASH" -> "현금";
@@ -402,22 +449,27 @@ public class ClubFinanceSupport {
         if (!StringUtils.hasText(value)) {
             return null;
         }
+
         return value.trim();
     }
 
     private String normalizeRequiredText(String value, String message) {
         String normalized = trimToNull(value);
+
         if (normalized == null) {
             throw new SemoException.ValidationException(message);
         }
+
         return normalized;
     }
 
     private String normalizeUpperCase(String value, String message) {
         String normalized = trimToNull(value);
+
         if (normalized == null) {
             throw new SemoException.ValidationException(message);
         }
+
         return normalized.toUpperCase(Locale.ROOT);
     }
 }

@@ -35,14 +35,17 @@ import java.util.List;
 @ComponentScan(basePackages = {"semo.back.service"})
 public class MvcConfig implements WebMvcConfigurer {
 
-    private final semo.back.service.feature.activity.biz.ClubUsageModeInterceptor usageModeInterceptor;
+    private final semo.back.service.feature.activity.biz.ClubUsageModeInterceptor
+            usageModeInterceptor;
 
-    public MvcConfig(semo.back.service.feature.activity.biz.ClubUsageModeInterceptor usageModeInterceptor) {
+    public MvcConfig(
+            semo.back.service.feature.activity.biz.ClubUsageModeInterceptor usageModeInterceptor) {
         this.usageModeInterceptor = usageModeInterceptor;
     }
 
     @Override
-    public void addInterceptors(org.springframework.web.servlet.config.annotation.InterceptorRegistry registry) {
+    public void addInterceptors(
+            org.springframework.web.servlet.config.annotation.InterceptorRegistry registry) {
         registry.addInterceptor(usageModeInterceptor).addPathPatterns("/api/semo/v1/clubs/**");
     }
 
@@ -61,10 +64,12 @@ public class MvcConfig implements WebMvcConfigurer {
 
     @Override
     public void addCorsMappings(CorsRegistry registry) {
-        List<String> origins = Arrays.stream(allowedOrigins.split(","))
-                .map(String::trim)
-                .filter(origin -> !origin.isEmpty())
-                .toList();
+        List<String> origins =
+                Arrays.stream(allowedOrigins.split(","))
+                        .map(String::trim)
+                        .filter(origin -> !origin.isEmpty())
+                        .toList();
+
         if (origins.isEmpty()) {
             return;
         }
@@ -79,28 +84,36 @@ public class MvcConfig implements WebMvcConfigurer {
 
     @Bean
     public FilterRegistrationBean<RequirePrincipalRoleFilter> requirePrincipalRoleFilter(
-            @Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping handlerMapping
-    ) {
-        FilterRegistrationBean<RequirePrincipalRoleFilter> registration = new FilterRegistrationBean<>();
+            @Qualifier("requestMappingHandlerMapping")
+                    RequestMappingHandlerMapping handlerMapping) {
+        FilterRegistrationBean<RequirePrincipalRoleFilter> registration =
+                new FilterRegistrationBean<>();
+
         registration.setFilter(new RequirePrincipalRoleFilter(handlerMapping));
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 50);
         registration.addUrlPatterns("/*");
+
         return registration;
     }
 
     @Bean
     public ByteArrayHttpMessageConverter byteArrayHttpMessageConverter() {
-        ByteArrayHttpMessageConverter arrayHttpMessageConverter = new ByteArrayHttpMessageConverter();
+        ByteArrayHttpMessageConverter arrayHttpMessageConverter =
+                new ByteArrayHttpMessageConverter();
+
         arrayHttpMessageConverter.setSupportedMediaTypes(getSupportedMediaTypes());
+
         return arrayHttpMessageConverter;
     }
 
     private List<MediaType> getSupportedMediaTypes() {
         List<MediaType> list = new ArrayList<>();
+
         list.add(MediaType.IMAGE_JPEG);
         list.add(MediaType.IMAGE_PNG);
         list.add(MediaType.APPLICATION_OCTET_STREAM);
         list.add(MediaType.TEXT_HTML);
+
         return list;
     }
 }

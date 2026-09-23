@@ -11,6 +11,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 import java.math.BigDecimal;
@@ -63,8 +64,7 @@ public class FinancePayment extends CommonDateEntity {
             LocalDateTime paidAt,
             Long financeAccountId,
             String paymentMethodCode,
-            String note
-    ) {
+            String note) {
         this.paymentStatusCode = paymentStatusCode;
         this.paidAt = paidAt;
         this.financeAccountId = financeAccountId;

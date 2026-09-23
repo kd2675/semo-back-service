@@ -6,6 +6,4 @@ public record UpsertBracketParticipantRequest(
         Long clubProfileId,
         @Size(max = 100) String displayName,
         Integer seedNumber,
-        Long sourceTournamentApplicationId
-) {
-}
+        Long sourceTournamentApplicationId) {}

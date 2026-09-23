@@ -52,6 +52,4 @@ public record TodoSummaryResponse(
         Long responsiblePositionId,
         String responsiblePositionName,
         String recurrenceMode,
-        String nextOccurrenceAt
-) {
-}
+        String nextOccurrenceAt) {}

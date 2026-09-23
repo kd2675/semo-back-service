@@ -9,6 +9,4 @@ public record UpsertExecutiveAssignmentRequest(
         @NotNull Long clubMemberId,
         @NotNull Long clubPositionId,
         @Size(max = 1000) String responsibility,
-        @Min(0) @Max(10000) Integer sortOrder
-) {
-}
+        @Min(0) @Max(10000) Integer sortOrder) {}

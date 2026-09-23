@@ -29,6 +29,4 @@ public record ClubNoticeDetailResponse(
         boolean canEdit,
         boolean canDelete,
         String linkedTargetType,
-        Long linkedTargetId
-) {
-}
+        Long linkedTargetId) {}

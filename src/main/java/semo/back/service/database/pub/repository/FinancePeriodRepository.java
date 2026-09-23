@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+
 import semo.back.service.database.pub.entity.FinancePeriod;
 
 public interface FinancePeriodRepository extends JpaRepository<FinancePeriod, Long> {
@@ -17,18 +18,18 @@ public interface FinancePeriodRepository extends JpaRepository<FinancePeriod, Lo
     Optional<FinancePeriod> findByFinancePeriodIdAndClubId(Long financePeriodId, Long clubId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
+    @Query(
+            """
             select period
             from FinancePeriod period
             where period.financePeriodId = :financePeriodId
               and period.clubId = :clubId
             """)
     Optional<FinancePeriod> findForUpdate(
-            @Param("financePeriodId") Long financePeriodId,
-            @Param("clubId") Long clubId
-    );
+            @Param("financePeriodId") Long financePeriodId, @Param("clubId") Long clubId);
 
-    @Query("""
+    @Query(
+            """
             select period
             from FinancePeriod period
             where period.clubId = :clubId
@@ -39,14 +40,16 @@ public interface FinancePeriodRepository extends JpaRepository<FinancePeriod, Lo
     List<FinancePeriod> findContainingDate(Long clubId, LocalDate date);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
+    @Query(
+            """
             select period from FinancePeriod period
             where period.clubId = :clubId and period.startDate <= :date and period.endDate >= :date
             order by period.financePeriodId
             """)
     List<FinancePeriod> findContainingDateForUpdate(Long clubId, LocalDate date);
 
-    @Query("""
+    @Query(
+            """
             select count(period)
             from FinancePeriod period
             where period.clubId = :clubId

@@ -34,6 +34,4 @@ public record ClubAdminFinanceObligationResponse(
         int paidPaymentCount,
         int waivedPaymentCount,
         int overduePaymentCount,
-        int collectionRate
-) {
-}
+        int collectionRate) {}

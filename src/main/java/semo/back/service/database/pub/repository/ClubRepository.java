@@ -7,6 +7,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+
 import semo.back.service.database.pub.entity.Club;
 
 import java.util.Collection;
@@ -20,7 +21,8 @@ public interface ClubRepository extends JpaRepository<Club, Long>, JpaSpecificat
     @Query("select club from Club club where club.clubId = :clubId")
     Optional<Club> findForUpdate(Long clubId);
 
-    String PUBLIC_SEARCH_QUERY = """
+    String PUBLIC_SEARCH_QUERY =
+            """
             select c
             from Club c
             where c.active = true

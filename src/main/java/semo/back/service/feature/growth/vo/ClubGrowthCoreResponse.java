@@ -11,6 +11,4 @@ public record ClubGrowthCoreResponse(
         int memberCount,
         int activityLevel,
         int policyVersion,
-        String lastProjectedAt
-) {
-}
+        String lastProjectedAt) {}

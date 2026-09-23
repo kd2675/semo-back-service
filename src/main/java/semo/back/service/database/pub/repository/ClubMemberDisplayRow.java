@@ -6,8 +6,8 @@ public record ClubMemberDisplayRow(
         String displayName,
         String avatarFileName,
         String roleCode,
-        String membershipStatus
-) {
+        String membershipStatus) {
+
     public boolean active() {
         return "ACTIVE".equals(membershipStatus);
     }

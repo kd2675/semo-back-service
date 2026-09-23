@@ -7,6 +7,4 @@ public record ScheduleOverviewResponse(
         int boardPostedEventCount,
         int boardPostedVoteCount,
         int pendingAttendanceCount,
-        int pendingVoteCount
-) {
-}
+        int pendingVoteCount) {}

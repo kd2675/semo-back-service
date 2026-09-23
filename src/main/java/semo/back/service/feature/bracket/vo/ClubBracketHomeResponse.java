@@ -13,6 +13,4 @@ public record ClubBracketHomeResponse(
         BracketSummaryResponse featuredBracket,
         List<BracketSummaryResponse> publishedBrackets,
         List<BracketSummaryResponse> myBrackets,
-        List<BracketImportTournamentResponse> importableTournaments
-) {
-}
+        List<BracketImportTournamentResponse> importableTournaments) {}

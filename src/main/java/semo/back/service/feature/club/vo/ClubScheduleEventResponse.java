@@ -7,6 +7,4 @@ public record ClubScheduleEventResponse(
         String subtitle,
         String startTime,
         String durationLabel,
-        String tone
-) {
-}
+        String tone) {}

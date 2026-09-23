@@ -9,6 +9,4 @@ public record ClubBoardNoticeResponse(
         String thumbnailUrl,
         String author,
         String timeAgo,
-        String category
-) {
-}
+        String category) {}

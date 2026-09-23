@@ -23,6 +23,4 @@ public record FinancePeriodResponse(
         String closingBalanceLabel,
         String closedAt,
         String note,
-        List<FinanceBudgetResponse> budgets
-) {
-}
+        List<FinanceBudgetResponse> budgets) {}

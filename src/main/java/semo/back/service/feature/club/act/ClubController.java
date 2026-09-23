@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.feature.club.biz.ClubJoinRequestService;
 import semo.back.service.feature.club.biz.ClubService;
@@ -25,6 +26,7 @@ import semo.back.service.feature.club.vo.CreateClubRequest;
 import semo.back.service.feature.club.vo.MyClubSummaryResponse;
 import semo.back.service.feature.club.vo.UpdateClubSettingsRequest;
 import semo.back.service.feature.club.vo.UpdateClubProfileRequest;
+
 import web.common.core.response.base.dto.ResponseDataDTO;
 
 import java.util.List;
@@ -39,81 +41,68 @@ public class ClubController {
 
     @PostMapping
     public ResponseDataDTO<ClubCreateResponse> createClub(
-            @Valid @RequestBody CreateClubRequest request,
-            UserContext userContext
-    ) {
+            @Valid @RequestBody CreateClubRequest request, UserContext userContext) {
         String userKey = requireUserKey(userContext);
+
         return ResponseDataDTO.of(
-                clubService.createClub(userKey, userContext.getUserName(), request),
-                "클럽 생성 성공"
-        );
+                clubService.createClub(userKey, userContext.getUserName(), request), "클럽 생성 성공");
     }
 
     @GetMapping("/my")
     public ResponseDataDTO<List<MyClubSummaryResponse>> getMyClubs(UserContext userContext) {
         String userKey = requireUserKey(userContext);
-        return ResponseDataDTO.of(
-                clubService.getMyClubs(userKey),
-                "내 클럽 조회 성공"
-        );
+
+        return ResponseDataDTO.of(clubService.getMyClubs(userKey), "내 클럽 조회 성공");
     }
 
     @GetMapping("/discover")
     public ResponseDataDTO<ClubDiscoverResponse> getDiscoverClubs(
-            String query,
-            UserContext userContext
-    ) {
+            String query, UserContext userContext) {
         return ResponseDataDTO.of(
                 clubJoinRequestService.getDiscoverClubs(requireUserKey(userContext), query),
-                "클럽 탐색 조회 성공"
-        );
+                "클럽 탐색 조회 성공");
     }
 
     @GetMapping("/{clubId}/join-preview")
-    public ResponseDataDTO<ClubJoinPreviewResponse> getJoinPreview(@PathVariable Long clubId, UserContext userContext) {
-        return ResponseDataDTO.of(clubJoinRequestService.getJoinPreview(clubId, requireUserKey(userContext)), "가입 안내 조회 성공");
+    public ResponseDataDTO<ClubJoinPreviewResponse> getJoinPreview(
+            @PathVariable Long clubId, UserContext userContext) {
+        return ResponseDataDTO.of(
+                clubJoinRequestService.getJoinPreview(clubId, requireUserKey(userContext)),
+                "가입 안내 조회 성공");
     }
 
     @GetMapping("/{clubId}")
     public ResponseDataDTO<MyClubSummaryResponse> getMyClub(
-            @PathVariable Long clubId,
-            UserContext userContext
-    ) {
+            @PathVariable Long clubId, UserContext userContext) {
         String userKey = requireUserKey(userContext);
-        return ResponseDataDTO.of(
-                clubService.getMyClub(clubId, userKey),
-                "내 클럽 상세 조회 성공"
-        );
+
+        return ResponseDataDTO.of(clubService.getMyClub(clubId, userKey), "내 클럽 상세 조회 성공");
     }
 
     @PatchMapping("/{clubId}/admin/settings")
     public ResponseDataDTO<MyClubSummaryResponse> updateClubSettings(
             @PathVariable Long clubId,
             @Valid @RequestBody UpdateClubSettingsRequest request,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         String userKey = requireUserKey(userContext);
+
         return ResponseDataDTO.of(
-                clubService.updateClubSettings(clubId, userKey, request),
-                "클럽 기본 정보 수정 성공"
-        );
+                clubService.updateClubSettings(clubId, userKey, request), "클럽 기본 정보 수정 성공");
     }
 
     @GetMapping("/{clubId}/board")
     public ResponseDataDTO<ClubBoardResponse> getClubBoard(
-            @PathVariable Long clubId,
-            UserContext userContext
-    ) {
+            @PathVariable Long clubId, UserContext userContext) {
         String userKey = requireUserKey(userContext);
+
         return ResponseDataDTO.of(clubService.getClubBoard(clubId, userKey), "클럽 게시판 조회 성공");
     }
 
     @GetMapping("/{clubId}/profile")
     public ResponseDataDTO<ClubProfileResponse> getClubProfile(
-            @PathVariable Long clubId,
-            UserContext userContext
-    ) {
+            @PathVariable Long clubId, UserContext userContext) {
         String userKey = requireUserKey(userContext);
+
         return ResponseDataDTO.of(clubService.getClubProfile(clubId, userKey), "클럽 프로필 조회 성공");
     }
 
@@ -121,17 +110,18 @@ public class ClubController {
     public ResponseDataDTO<ClubProfileResponse> updateClubProfile(
             @PathVariable Long clubId,
             @Valid @RequestBody UpdateClubProfileRequest request,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         String userKey = requireUserKey(userContext);
-        return ResponseDataDTO.of(clubService.updateClubProfile(clubId, userKey, request), "클럽 프로필 수정 성공");
+
+        return ResponseDataDTO.of(
+                clubService.updateClubProfile(clubId, userKey, request), "클럽 프로필 수정 성공");
     }
 
     private String requireUserKey(UserContext userContext) {
         if (userContext == null || !StringUtils.hasText(userContext.getUserKey())) {
             throw new SemoException.UnauthorizedException("Login required");
         }
+
         return userContext.getUserKey();
     }
-
 }

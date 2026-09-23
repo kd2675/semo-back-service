@@ -12,6 +12,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 @Entity

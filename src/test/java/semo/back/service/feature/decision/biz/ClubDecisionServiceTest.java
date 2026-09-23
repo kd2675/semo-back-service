@@ -16,6 +16,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.Club;
 import semo.back.service.database.pub.entity.ClubMember;
@@ -51,8 +52,7 @@ class ClubDecisionServiceTest {
     @Mock private DecisionResourceResolver decisionResourceResolver;
     @Mock private ClubNotificationPublisher clubNotificationPublisher;
 
-    @InjectMocks
-    private ClubDecisionService clubDecisionService;
+    @InjectMocks private ClubDecisionService clubDecisionService;
 
     @Test
     void createRecord_meetingMinutesWithoutMeetingAt_rejectsBeforeSave() {
@@ -60,11 +60,11 @@ class ClubDecisionServiceTest {
         when(clubAccessResolver.requireActiveMember(1L, "owner-key")).thenReturn(access);
         when(clubRepository.findForUpdate(1L)).thenReturn(Optional.of(access.club()));
 
-        assertThatThrownBy(() -> clubDecisionService.createRecord(
-                1L,
-                "owner-key",
-                request("MEETING_MINUTES")
-        )).isInstanceOf(SemoException.ValidationException.class)
+        assertThatThrownBy(
+                        () ->
+                                clubDecisionService.createRecord(
+                                        1L, "owner-key", request("MEETING_MINUTES")))
+                .isInstanceOf(SemoException.ValidationException.class)
                 .hasMessageContaining("회의 일시");
     }
 
@@ -72,9 +72,11 @@ class ClubDecisionServiceTest {
     void getAdminCenter_memberWithoutDelegatedPermission_rejects() {
         ClubAccessResolver.ClubAccess access = memberAccess();
         when(clubAccessResolver.requireActiveMember(1L, "member-key")).thenReturn(access);
-        when(clubPositionPermissionEvaluator.hasPermission(access, ClubPositionPermissionEvaluator.PERMISSION_DECISION_VIEW))
+        when(clubPositionPermissionEvaluator.hasPermission(
+                        access, ClubPositionPermissionEvaluator.PERMISSION_DECISION_VIEW))
                 .thenReturn(false);
-        when(clubPositionPermissionEvaluator.hasPermission(access, ClubPositionPermissionEvaluator.PERMISSION_DECISION_MANAGE))
+        when(clubPositionPermissionEvaluator.hasPermission(
+                        access, ClubPositionPermissionEvaluator.PERMISSION_DECISION_MANAGE))
                 .thenReturn(false);
 
         assertThatThrownBy(() -> clubDecisionService.getAdminCenter(1L, "member-key"))
@@ -97,58 +99,64 @@ class ClubDecisionServiceTest {
 
         clubDecisionService.confirmRecord(1L, 11L, "owner-key");
 
-        verify(clubNotificationPublisher).notifyClubProfile(
-                org.mockito.ArgumentMatchers.eq(21L),
-                any(ClubNotificationPublisher.NotificationCommand.class)
-        );
+        verify(clubNotificationPublisher)
+                .notifyClubProfile(
+                        org.mockito.ArgumentMatchers.eq(21L),
+                        any(ClubNotificationPublisher.NotificationCommand.class));
     }
 
     private ConfirmFixture stubConfirmFixture() {
         ClubAccessResolver.ClubAccess access = ownerAccess();
-        DecisionRecord previous = DecisionRecord.builder()
-                .decisionRecordId(10L)
-                .clubId(1L)
-                .recordType("DECISION")
-                .statusCode("CONFIRMED")
-                .visibilityScope("MEMBERS")
-                .title("기존 결정")
-                .decisionContent("기존 운영안")
-                .createdByClubProfileId(20L)
-                .confirmedByClubProfileId(20L)
-                .deleted(false)
-                .build();
-        DecisionRecord replacement = DecisionRecord.builder()
-                .decisionRecordId(11L)
-                .clubId(1L)
-                .recordType("DECISION")
-                .statusCode("DRAFT")
-                .visibilityScope("MEMBERS")
-                .title("새 결정")
-                .decisionContent("변경된 운영안")
-                .supersedesDecisionRecordId(10L)
-                .createdByClubProfileId(20L)
-                .deleted(false)
-                .build();
-        List<DecisionParticipant> participants = List.of(
-                participant(1L, 20L, "DECIDER", "운영자"),
-                participant(2L, 21L, "PARTICIPANT", "참여자")
-        );
+        DecisionRecord previous =
+                DecisionRecord.builder()
+                        .decisionRecordId(10L)
+                        .clubId(1L)
+                        .recordType("DECISION")
+                        .statusCode("CONFIRMED")
+                        .visibilityScope("MEMBERS")
+                        .title("기존 결정")
+                        .decisionContent("기존 운영안")
+                        .createdByClubProfileId(20L)
+                        .confirmedByClubProfileId(20L)
+                        .deleted(false)
+                        .build();
+        DecisionRecord replacement =
+                DecisionRecord.builder()
+                        .decisionRecordId(11L)
+                        .clubId(1L)
+                        .recordType("DECISION")
+                        .statusCode("DRAFT")
+                        .visibilityScope("MEMBERS")
+                        .title("새 결정")
+                        .decisionContent("변경된 운영안")
+                        .supersedesDecisionRecordId(10L)
+                        .createdByClubProfileId(20L)
+                        .deleted(false)
+                        .build();
+        List<DecisionParticipant> participants =
+                List.of(
+                        participant(1L, 20L, "DECIDER", "운영자"),
+                        participant(2L, 21L, "PARTICIPANT", "참여자"));
         when(clubAccessResolver.requireActiveMember(1L, "owner-key")).thenReturn(access);
         when(clubRepository.findForUpdate(1L)).thenReturn(Optional.of(access.club()));
         when(decisionRecordRepository.findForUpdate(11L, 1L)).thenReturn(Optional.of(replacement));
         when(decisionRecordRepository.findForUpdate(10L, 1L)).thenReturn(Optional.of(previous));
-        when(decisionParticipantRepository.findByDecisionRecordIdInOrderByDecisionParticipantIdAsc(any()))
+        when(decisionParticipantRepository.findByDecisionRecordIdInOrderByDecisionParticipantIdAsc(
+                        any()))
                 .thenReturn(participants);
         when(decisionRecordRepository.findByDecisionRecordIdAndClubIdAndDeletedFalse(11L, 1L))
                 .thenReturn(Optional.of(replacement));
-        when(decisionResourceLinkRepository.findByDecisionRecordIdInOrderByDecisionResourceLinkIdAsc(any()))
+        when(decisionResourceLinkRepository
+                        .findByDecisionRecordIdInOrderByDecisionResourceLinkIdAsc(any()))
                 .thenReturn(List.of());
         when(clubProfileRepository.findAllById(any())).thenReturn(List.of(access.clubProfile()));
         when(decisionRecordRepository.findAllById(Set.of(10L))).thenReturn(List.of(previous));
+
         return new ConfirmFixture(previous);
     }
 
-    private DecisionParticipant participant(Long id, Long profileId, String role, String displayName) {
+    private DecisionParticipant participant(
+            Long id, Long profileId, String role, String displayName) {
         return DecisionParticipant.builder()
                 .decisionParticipantId(id)
                 .decisionRecordId(11L)
@@ -174,8 +182,7 @@ class ClubDecisionServiceTest {
                 List.of(20L),
                 List.of(),
                 List.of(),
-                List.of()
-        );
+                List.of());
     }
 
     private ClubAccessResolver.ClubAccess ownerAccess() {
@@ -187,32 +194,31 @@ class ClubDecisionServiceTest {
     }
 
     private ClubAccessResolver.ClubAccess access(
-            String userKey,
-            String roleCode,
-            Long clubProfileId,
-            String displayName
-    ) {
+            String userKey, String roleCode, Long clubProfileId, String displayName) {
         Club club = Club.builder().clubId(1L).name("세모 클럽").active(true).build();
-        ClubMember member = ClubMember.builder()
-                .clubMemberId(clubProfileId + 100L)
-                .clubId(1L)
-                .profileId(clubProfileId + 200L)
-                .roleCode(roleCode)
-                .membershipStatus("ACTIVE")
-                .build();
-        ClubProfile profile = ClubProfile.builder()
-                .clubProfileId(clubProfileId)
-                .clubMemberId(member.getClubMemberId())
-                .displayName(displayName)
-                .build();
-        ProfileUser user = ProfileUser.builder()
-                .profileId(member.getProfileId())
-                .userKey(userKey)
-                .displayName(displayName)
-                .build();
+        ClubMember member =
+                ClubMember.builder()
+                        .clubMemberId(clubProfileId + 100L)
+                        .clubId(1L)
+                        .profileId(clubProfileId + 200L)
+                        .roleCode(roleCode)
+                        .membershipStatus("ACTIVE")
+                        .build();
+        ClubProfile profile =
+                ClubProfile.builder()
+                        .clubProfileId(clubProfileId)
+                        .clubMemberId(member.getClubMemberId())
+                        .displayName(displayName)
+                        .build();
+        ProfileUser user =
+                ProfileUser.builder()
+                        .profileId(member.getProfileId())
+                        .userKey(userKey)
+                        .displayName(displayName)
+                        .build();
+
         return new ClubAccessResolver.ClubAccess(club, member, profile, user);
     }
 
-    private record ConfirmFixture(DecisionRecord previous) {
-    }
+    private record ConfirmFixture(DecisionRecord previous) {}
 }

@@ -14,6 +14,4 @@ public record ClubDashboardWidgetResponse(
         int rowSpan,
         String title,
         String userPath,
-        String adminPath
-) {
-}
+        String adminPath) {}

@@ -4,7 +4,4 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 public record UpdateScheduleEventAttendanceRequest(
-        @NotBlank String attendanceStatus,
-        @Size(max = 500) String note
-) {
-}
+        @NotBlank String attendanceStatus, @Size(max = 500) String note) {}

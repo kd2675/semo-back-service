@@ -7,6 +7,4 @@ public record ClubAdminFinanceObligationFeedResponse(
         String clubName,
         List<ClubAdminFinanceObligationResponse> items,
         Long nextCursorObligationId,
-        boolean hasNext
-) {
-}
+        boolean hasNext) {}

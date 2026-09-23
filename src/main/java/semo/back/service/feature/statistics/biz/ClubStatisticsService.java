@@ -29,6 +29,7 @@ import semo.back.service.feature.statistics.vo.ClubStatisticsResponse.*;
 @Transactional(transactionManager = "pubTransactionManager", readOnly = true)
 public class ClubStatisticsService {
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+
     private final ClubAccessResolver accessResolver;
     private final ClubFeatureService featureService;
     private final ClubStatisticsRepository repository;
@@ -42,69 +43,177 @@ public class ClubStatisticsService {
      *
      * 주의: 실시간 오늘 수치와 종료된 일자 통계를 혼합하지 않는다.
      */
-    public ClubStatisticsResponse getStatistics(Long clubId, String userKey, Integer requestedDays, String requestedEndDate) {
+    public ClubStatisticsResponse getStatistics(
+            Long clubId, String userKey, Integer requestedDays, String requestedEndDate) {
         var access = accessResolver.requireAdmin(clubId, userKey);
         int days = requestedDays == null ? 30 : requestedDays;
-        if (!Set.of(7, 30, 90).contains(days)) throw new SemoException.ValidationException("통계 기간은 7일, 30일, 90일 중 선택해주세요.");
+
+        if (!Set.of(7, 30, 90).contains(days)) {
+            throw new SemoException.ValidationException("통계 기간은 7일, 30일, 90일 중 선택해주세요.");
+        }
+
         OffsetDateTime generatedAt = OffsetDateTime.now(clock.withZone(SEOUL));
         LocalDate yesterday = generatedAt.toLocalDate().minusDays(1);
         LocalDate end;
-        try { end = requestedEndDate == null ? yesterday : LocalDate.parse(requestedEndDate); }
-        catch (DateTimeParseException exception) { throw new SemoException.ValidationException("기준일은 YYYY-MM-DD 형식이어야 합니다."); }
+
+        try {
+            end = requestedEndDate == null ? yesterday : LocalDate.parse(requestedEndDate);
+        } catch (DateTimeParseException exception) {
+            throw new SemoException.ValidationException("기준일은 YYYY-MM-DD 형식이어야 합니다.");
+        }
+
         if (end.isAfter(yesterday) || end.isBefore(LocalDate.of(1900, 1, 1))) {
             throw new SemoException.ValidationException("통계 기준일은 1900년 이후부터 어제까지 선택할 수 있습니다.");
         }
+
         LocalDate start = end.minusDays(days - 1L);
         LocalDate previousStart = start.minusDays(days);
-        LocalDateTime from = previousStart.atStartOfDay(), split = start.atStartOfDay(), to = end.plusDays(1).atStartOfDay();
+        LocalDateTime from = previousStart.atStartOfDay(),
+                split = start.atStartOfDay(),
+                to = end.plusDays(1).atStartOfDay();
         LocalDateTime now = generatedAt.toLocalDateTime();
         Set<String> enabled = featureService.getEnabledFeatureKeys(clubId);
         var memberRows = repository.members(clubId);
-        long active = memberCount(memberRows, "ACTIVE"), dormant = memberCount(memberRows, "DORMANT"), pending = memberCount(memberRows, "PENDING");
-        Members members = new Members(active, dormant, pending,
-                memberRows.stream().mapToLong(ClubStatisticsRepository.MemberRow::getCount).sum() - active - dormant - pending,
-                memberRows.stream().filter(row -> "ACTIVE".equals(row.getStatus()) && Set.of("OWNER", "ADMIN").contains(row.getRole())).mapToLong(ClubStatisticsRepository.MemberRow::getCount).sum());
+        long active = memberCount(memberRows, "ACTIVE"),
+                dormant = memberCount(memberRows, "DORMANT"),
+                pending = memberCount(memberRows, "PENDING");
+        Members members =
+                new Members(
+                        active,
+                        dormant,
+                        pending,
+                        memberRows.stream()
+                                        .mapToLong(ClubStatisticsRepository.MemberRow::getCount)
+                                        .sum()
+                                - active
+                                - dormant
+                                - pending,
+                        memberRows.stream()
+                                .filter(
+                                        row ->
+                                                "ACTIVE".equals(row.getStatus())
+                                                        && Set.of("OWNER", "ADMIN")
+                                                                .contains(row.getRole()))
+                                .mapToLong(ClubStatisticsRepository.MemberRow::getCount)
+                                .sum());
         var activity = repository.activity(clubId, from, split, to);
         Map<LocalDate, Long> joins = days(repository.joins(clubId, from, to));
         Map<LocalDate, Long> activityDays = days(repository.activityDays(clubId, from, to));
         List<DailyPoint> daily = new ArrayList<>(days);
+
         for (int i = 0; i < days; i++) {
             LocalDate date = start.plusDays(i), previous = previousStart.plusDays(i);
-            daily.add(new DailyPoint(date, joins.getOrDefault(date, 0L), activityDays.getOrDefault(date, 0L),
-                    joins.getOrDefault(previous, 0L), activityDays.getOrDefault(previous, 0L)));
+
+            daily.add(
+                    new DailyPoint(
+                            date,
+                            joins.getOrDefault(date, 0L),
+                            activityDays.getOrDefault(date, 0L),
+                            joins.getOrDefault(previous, 0L),
+                            activityDays.getOrDefault(previous, 0L)));
         }
+
         Schedule schedule = null;
+
         if (enabled.contains("SCHEDULE_MANAGE")) {
             var row = repository.schedule(clubId, from, split, to);
+
             schedule = new Schedule(new Comparison(row.getCurrent(), row.getPrevious()));
         }
+
         Attendance attendance = null;
+
         if (enabled.contains("ATTENDANCE") && schedule != null) {
             var rows = repository.attendance(clubId, split, to);
-            Map<String, Long> counts = rows.stream().collect(Collectors.toMap(ClubStatisticsRepository.AttendanceRow::getStatus, ClubStatisticsRepository.AttendanceRow::getCount));
-            long marked = counts.getOrDefault("PRESENT", 0L) + counts.getOrDefault("LATE", 0L) + counts.getOrDefault("ABSENT", 0L) + counts.getOrDefault("EXCUSED", 0L);
-            attendance = new Attendance(counts.getOrDefault("PRESENT", 0L), counts.getOrDefault("LATE", 0L), counts.getOrDefault("ABSENT", 0L), counts.getOrDefault("EXCUSED", 0L),
-                    rows.stream().mapToLong(ClubStatisticsRepository.AttendanceRow::getCount).sum() - marked);
+            Map<String, Long> counts =
+                    rows.stream()
+                            .collect(
+                                    Collectors.toMap(
+                                            ClubStatisticsRepository.AttendanceRow::getStatus,
+                                            ClubStatisticsRepository.AttendanceRow::getCount));
+            long marked =
+                    counts.getOrDefault("PRESENT", 0L)
+                            + counts.getOrDefault("LATE", 0L)
+                            + counts.getOrDefault("ABSENT", 0L)
+                            + counts.getOrDefault("EXCUSED", 0L);
+
+            attendance =
+                    new Attendance(
+                            counts.getOrDefault("PRESENT", 0L),
+                            counts.getOrDefault("LATE", 0L),
+                            counts.getOrDefault("ABSENT", 0L),
+                            counts.getOrDefault("EXCUSED", 0L),
+                            rows.stream()
+                                            .mapToLong(
+                                                    ClubStatisticsRepository.AttendanceRow
+                                                            ::getCount)
+                                            .sum()
+                                    - marked);
         }
+
         Tasks tasks = null;
+
         if (enabled.contains("TODO")) {
             var row = repository.tasks(clubId, from, split, to, now);
-            tasks = new Tasks(new Comparison(row.getCompleted(), row.getPreviousCompleted()), row.getOpen(), row.getInProgress(), row.getOverdue());
+
+            tasks =
+                    new Tasks(
+                            new Comparison(row.getCompleted(), row.getPreviousCompleted()),
+                            row.getOpen(),
+                            row.getInProgress(),
+                            row.getOverdue());
         }
-        List<Finance> finance = enabled.contains("FINANCE") ? repository.finance(clubId, from, split, to, now).stream()
-                .map(row -> new Finance(row.getCurrency(), row.getCollected(), row.getPreviousCollected(), row.getPendingAmount(), row.getOverdueAmount(), row.getPendingCount(), row.getOverdueCount(), row.getUndatedPaidCount())).toList() : null;
-        return new ClubStatisticsResponse(clubId, access.club().getName(), generatedAt,
-                new Period(days, start, end, previousStart, start.minusDays(1), SEOUL.getId()), enabled, members,
-                new Comparison(daily.stream().mapToLong(DailyPoint::joined).sum(), daily.stream().mapToLong(DailyPoint::previousJoined).sum()),
+
+        List<Finance> finance =
+                enabled.contains("FINANCE")
+                        ? repository.finance(clubId, from, split, to, now).stream()
+                                .map(
+                                        row ->
+                                                new Finance(
+                                                        row.getCurrency(),
+                                                        row.getCollected(),
+                                                        row.getPreviousCollected(),
+                                                        row.getPendingAmount(),
+                                                        row.getOverdueAmount(),
+                                                        row.getPendingCount(),
+                                                        row.getOverdueCount(),
+                                                        row.getUndatedPaidCount()))
+                                .toList()
+                        : null;
+
+        return new ClubStatisticsResponse(
+                clubId,
+                access.club().getName(),
+                generatedAt,
+                new Period(days, start, end, previousStart, start.minusDays(1), SEOUL.getId()),
+                enabled,
+                members,
+                new Comparison(
+                        daily.stream().mapToLong(DailyPoint::joined).sum(),
+                        daily.stream().mapToLong(DailyPoint::previousJoined).sum()),
                 new Comparison(activity.getCurrentActors(), activity.getPreviousActors()),
-                new Comparison(activity.getCurrentSuccess(), activity.getPreviousSuccess()), new Comparison(activity.getCurrentFailures(), activity.getPreviousFailures()),
-                List.copyOf(daily), schedule, attendance, tasks, finance, joinRepository.countByClubIdAndRequestStatus(clubId, "PENDING"));
+                new Comparison(activity.getCurrentSuccess(), activity.getPreviousSuccess()),
+                new Comparison(activity.getCurrentFailures(), activity.getPreviousFailures()),
+                List.copyOf(daily),
+                schedule,
+                attendance,
+                tasks,
+                finance,
+                joinRepository.countByClubIdAndRequestStatus(clubId, "PENDING"));
     }
 
     private long memberCount(List<ClubStatisticsRepository.MemberRow> rows, String status) {
-        return rows.stream().filter(row -> status.equals(row.getStatus())).mapToLong(ClubStatisticsRepository.MemberRow::getCount).sum();
+        return rows.stream()
+                .filter(row -> status.equals(row.getStatus()))
+                .mapToLong(ClubStatisticsRepository.MemberRow::getCount)
+                .sum();
     }
+
     private Map<LocalDate, Long> days(List<ClubStatisticsRepository.DayRow> rows) {
-        return rows.stream().collect(Collectors.toMap(ClubStatisticsRepository.DayRow::getDay, ClubStatisticsRepository.DayRow::getCount));
+        return rows.stream()
+                .collect(
+                        Collectors.toMap(
+                                ClubStatisticsRepository.DayRow::getDay,
+                                ClubStatisticsRepository.DayRow::getCount));
     }
 }

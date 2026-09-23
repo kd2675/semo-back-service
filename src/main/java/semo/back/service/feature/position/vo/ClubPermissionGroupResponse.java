@@ -9,6 +9,4 @@ public record ClubPermissionGroupResponse(
         String iconName,
         int policyVersion,
         List<ClubFeatureAccessLevelResponse> accessLevels,
-        List<ClubPermissionItemResponse> permissions
-) {
-}
+        List<ClubPermissionItemResponse> permissions) {}

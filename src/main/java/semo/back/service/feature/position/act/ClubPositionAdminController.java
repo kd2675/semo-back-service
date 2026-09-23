@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.feature.position.biz.ClubPositionService;
 import semo.back.service.feature.position.biz.ClubPositionAssignmentService;
@@ -24,6 +25,7 @@ import semo.back.service.feature.position.vo.ClubPositionHistoryResponse;
 import semo.back.service.feature.position.vo.ClubPositionDetailResponse;
 import semo.back.service.feature.position.vo.CreateClubPositionRequest;
 import semo.back.service.feature.position.vo.UpdateClubPositionRequest;
+
 import web.common.core.response.base.dto.ResponseDataDTO;
 
 @RequirePrincipalRole
@@ -41,9 +43,12 @@ public class ClubPositionAdminController {
      */
     @PostMapping("/assignments/preview")
     public ResponseDataDTO<ClubPositionAssignmentPreviewResponse> previewAssignments(
-            @PathVariable Long clubId, @Valid @RequestBody ClubPositionAssignmentRequest request, UserContext userContext
-    ) {
-        return ResponseDataDTO.of(clubPositionAssignmentService.preview(clubId, requireUserKey(userContext), request), "직책 변경 미리보기 성공");
+            @PathVariable Long clubId,
+            @Valid @RequestBody ClubPositionAssignmentRequest request,
+            UserContext userContext) {
+        return ResponseDataDTO.of(
+                clubPositionAssignmentService.preview(clubId, requireUserKey(userContext), request),
+                "직책 변경 미리보기 성공");
     }
 
     /**
@@ -53,55 +58,47 @@ public class ClubPositionAdminController {
      */
     @PutMapping("/assignments")
     public ResponseDataDTO<ClubPositionAssignmentPreviewResponse> applyAssignments(
-            @PathVariable Long clubId, @Valid @RequestBody ClubPositionAssignmentRequest request, UserContext userContext
-    ) {
-        return ResponseDataDTO.of(clubPositionAssignmentService.apply(clubId, requireUserKey(userContext), request), "직책 배정 변경 성공");
+            @PathVariable Long clubId,
+            @Valid @RequestBody ClubPositionAssignmentRequest request,
+            UserContext userContext) {
+        return ResponseDataDTO.of(
+                clubPositionAssignmentService.apply(clubId, requireUserKey(userContext), request),
+                "직책 배정 변경 성공");
     }
 
     @GetMapping
     public ResponseDataDTO<ClubAdminRoleManagementResponse> getRoleManagement(
-            @PathVariable Long clubId,
-            UserContext userContext
-    ) {
+            @PathVariable Long clubId, UserContext userContext) {
         return ResponseDataDTO.of(
                 clubPositionService.getRoleManagement(clubId, requireUserKey(userContext)),
-                "직책관리 조회 성공"
-        );
+                "직책관리 조회 성공");
     }
 
     @GetMapping("/history")
     public ResponseDataDTO<ClubPositionHistoryResponse> getPositionHistory(
-            @PathVariable Long clubId,
-            UserContext userContext
-    ) {
+            @PathVariable Long clubId, UserContext userContext) {
         return ResponseDataDTO.of(
                 clubPositionService.getPositionHistory(clubId, requireUserKey(userContext)),
-                "직책 보유 이력 조회 성공"
-        );
+                "직책 보유 이력 조회 성공");
     }
 
     @PostMapping
     public ResponseDataDTO<ClubPositionDetailResponse> createPosition(
             @PathVariable Long clubId,
             @Valid @RequestBody CreateClubPositionRequest request,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         return ResponseDataDTO.of(
                 clubPositionService.createPosition(clubId, requireUserKey(userContext), request),
-                "직책 생성 성공"
-        );
+                "직책 생성 성공");
     }
 
     @GetMapping("/{clubPositionId}")
     public ResponseDataDTO<ClubPositionDetailResponse> getPositionDetail(
-            @PathVariable Long clubId,
-            @PathVariable Long clubPositionId,
-            UserContext userContext
-    ) {
+            @PathVariable Long clubId, @PathVariable Long clubPositionId, UserContext userContext) {
         return ResponseDataDTO.of(
-                clubPositionService.getPositionDetail(clubId, clubPositionId, requireUserKey(userContext)),
-                "직책 상세 조회 성공"
-        );
+                clubPositionService.getPositionDetail(
+                        clubId, clubPositionId, requireUserKey(userContext)),
+                "직책 상세 조회 성공");
     }
 
     @PutMapping("/{clubPositionId}")
@@ -109,12 +106,11 @@ public class ClubPositionAdminController {
             @PathVariable Long clubId,
             @PathVariable Long clubPositionId,
             @Valid @RequestBody UpdateClubPositionRequest request,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         return ResponseDataDTO.of(
-                clubPositionService.updatePosition(clubId, clubPositionId, requireUserKey(userContext), request),
-                "직책 수정 성공"
-        );
+                clubPositionService.updatePosition(
+                        clubId, clubPositionId, requireUserKey(userContext), request),
+                "직책 수정 성공");
     }
 
     @DeleteMapping("/{clubPositionId}")
@@ -122,9 +118,10 @@ public class ClubPositionAdminController {
             @PathVariable Long clubId,
             @PathVariable Long clubPositionId,
             @RequestParam Long version,
-            UserContext userContext
-    ) {
-        clubPositionService.deletePosition(clubId, clubPositionId, version, requireUserKey(userContext));
+            UserContext userContext) {
+        clubPositionService.deletePosition(
+                clubId, clubPositionId, version, requireUserKey(userContext));
+
         return ResponseDataDTO.of(true, "직책 사용 종료 성공");
     }
 
@@ -132,7 +129,7 @@ public class ClubPositionAdminController {
         if (userContext == null || !StringUtils.hasText(userContext.getUserKey())) {
             throw new SemoException.UnauthorizedException("Login required");
         }
+
         return userContext.getUserKey();
     }
-
 }

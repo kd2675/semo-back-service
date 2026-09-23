@@ -15,18 +15,17 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 @Entity
 @Table(
         name = "club_operating_term",
         uniqueConstraints = {
-                @UniqueConstraint(
-                        name = "uk_club_operating_term_name_start",
-                        columnNames = {"club_id", "term_name", "start_date"}
-                )
-        }
-)
+            @UniqueConstraint(
+                    name = "uk_club_operating_term_name_start",
+                    columnNames = {"club_id", "term_name", "start_date"})
+        })
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor
@@ -73,7 +72,12 @@ public class ClubOperatingTerm extends CommonDateEntity {
     @Column(name = "closed_at")
     private LocalDateTime closedAt;
 
-    public void update(String termName, String termType, LocalDate startDate, LocalDate endDate, String description) {
+    public void update(
+            String termName,
+            String termType,
+            LocalDate startDate,
+            LocalDate endDate,
+            String description) {
         this.termName = termName;
         this.termType = termType;
         this.startDate = startDate;

@@ -8,6 +8,4 @@ public record UpsertTournamentScheduleSlotRequest(
         @Size(max = 100) String courtLabel,
         @NotBlank String startAt,
         @NotBlank String endAt,
-        @Size(max = 500) String note
-) {
-}
+        @Size(max = 500) String note) {}

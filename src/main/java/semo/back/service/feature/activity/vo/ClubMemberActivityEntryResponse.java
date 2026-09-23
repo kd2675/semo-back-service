@@ -9,6 +9,4 @@ public record ClubMemberActivityEntryResponse(
         String detail,
         String status,
         String createdAt,
-        String createdAtLabel
-) {
-}
+        String createdAtLabel) {}

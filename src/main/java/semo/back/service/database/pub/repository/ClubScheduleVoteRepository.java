@@ -8,15 +8,19 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+
 import semo.back.service.database.pub.entity.ClubScheduleVote;
 
 public interface ClubScheduleVoteRepository extends JpaRepository<ClubScheduleVote, Long> {
-    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Lock(
+            jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("select v from ClubScheduleVote v where v.clubId=:clubId and v.voteId=:voteId")
-    Optional<ClubScheduleVote> findForUpdate(Long clubId,Long voteId);
+    Optional<ClubScheduleVote> findForUpdate(Long clubId, Long voteId);
 
-    @Query("select v from ClubScheduleVote v, ScheduleVoteReminder r where r.voteId=v.voteId and r.enabled=true and v.closedAt is null and v.voteId>:afterId and v.voteEndDate>=:today order by v.voteId")
-    List<ClubScheduleVote> findReminderCandidates(Long afterId, LocalDate today, org.springframework.data.domain.Pageable page);
+    @Query(
+            "select v from ClubScheduleVote v, ScheduleVoteReminder r where r.voteId=v.voteId and r.enabled=true and v.closedAt is null and v.voteId>:afterId and v.voteEndDate>=:today order by v.voteId")
+    List<ClubScheduleVote> findReminderCandidates(
+            Long afterId, LocalDate today, org.springframework.data.domain.Pageable page);
 
     Optional<ClubScheduleVote> findByVoteIdAndClubId(Long voteId, Long clubId);
 
@@ -26,7 +30,8 @@ public interface ClubScheduleVoteRepository extends JpaRepository<ClubScheduleVo
 
     List<ClubScheduleVote> findAllByVoteIdIn(Collection<Long> voteIds);
 
-    @Query("""
+    @Query(
+            """
             select v
             from ClubScheduleVote v
             where v.clubId = :clubId
@@ -35,7 +40,8 @@ public interface ClubScheduleVoteRepository extends JpaRepository<ClubScheduleVo
             """)
     List<ClubScheduleVote> findAllByClubIdAndSharedToBoardTrue(Long clubId);
 
-    @Query("""
+    @Query(
+            """
             select v
             from ClubScheduleVote v
             where v.clubId = :clubId
@@ -44,7 +50,8 @@ public interface ClubScheduleVoteRepository extends JpaRepository<ClubScheduleVo
             """)
     List<ClubScheduleVote> findAllByClubIdAndSharedToCalendarTrue(Long clubId);
 
-    @Query("""
+    @Query(
+            """
             select v
             from ClubScheduleVote v
             where v.clubId = :clubId
@@ -53,9 +60,11 @@ public interface ClubScheduleVoteRepository extends JpaRepository<ClubScheduleVo
               and v.voteEndDate >= :monthStart
             order by v.voteStartDate asc, v.voteStartTime asc, v.voteId desc
             """)
-    List<ClubScheduleVote> findAllByClubIdForMonth(Long clubId, LocalDate monthStart, LocalDate monthEnd);
+    List<ClubScheduleVote> findAllByClubIdForMonth(
+            Long clubId, LocalDate monthStart, LocalDate monthEnd);
 
-    @Query("""
+    @Query(
+            """
             select v
             from ClubScheduleVote v
             where v.clubId = :clubId
@@ -67,7 +76,8 @@ public interface ClubScheduleVoteRepository extends JpaRepository<ClubScheduleVo
             """)
     List<ClubScheduleVote> findAllByClubIdForPollHome(Long clubId, String queryText);
 
-    @Query("""
+    @Query(
+            """
             select count(vote)
             from ClubScheduleVote vote
             where vote.clubId = :clubId
@@ -93,5 +103,6 @@ public interface ClubScheduleVoteRepository extends JpaRepository<ClubScheduleVo
                       and selection.clubProfileId = :clubProfileId
                   )
             """)
-    long countPendingSelections(Long clubId, Long clubProfileId, LocalDate today, LocalTime nowTime);
+    long countPendingSelections(
+            Long clubId, Long clubProfileId, LocalDate today, LocalTime nowTime);
 }

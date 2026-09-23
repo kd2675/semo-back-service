@@ -7,6 +7,4 @@ public record TodoChecklistItemResponse(
         boolean completed,
         Long completedByClubProfileId,
         String completedByDisplayName,
-        String completedAt
-) {
-}
+        String completedAt) {}

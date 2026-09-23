@@ -13,6 +13,4 @@ public record TournamentParticipantSummaryResponse(
         String checkedInAtLabel,
         Integer placement,
         String resultNote,
-        java.util.List<TournamentRosterMemberResponse> rosterMembers
-) {
-}
+        java.util.List<TournamentRosterMemberResponse> rosterMembers) {}

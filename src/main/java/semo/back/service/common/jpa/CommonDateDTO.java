@@ -11,11 +11,11 @@ import java.time.LocalDateTime;
 public abstract class CommonDateDTO {
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "Asia/Seoul")
     private LocalDateTime createDate;
+
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "Asia/Seoul")
     private LocalDateTime updateDate;
 
-    protected CommonDateDTO() {
-    }
+    protected CommonDateDTO() {}
 
     protected <T extends CommonDateEntity> CommonDateDTO(T t) {
         this.createDate = t.getCreateDate();

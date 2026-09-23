@@ -26,6 +26,4 @@ public record ScheduleVoteSummaryResponse(
         List<ScheduleVoteOptionSummaryResponse> options,
         boolean votingOpen,
         boolean canEdit,
-        boolean canDelete
-) {
-}
+        boolean canDelete) {}

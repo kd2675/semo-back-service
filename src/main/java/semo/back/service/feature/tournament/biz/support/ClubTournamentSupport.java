@@ -3,6 +3,7 @@ package semo.back.service.feature.tournament.biz.support;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.common.util.ImageFileUrlResolver;
 import semo.back.service.database.pub.entity.ClubProfile;
@@ -26,7 +27,8 @@ public class ClubTournamentSupport {
     private static final String MATCH_FORMAT_TEAM = "TEAM";
 
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE;
-    private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
+    private static final DateTimeFormatter DATE_TIME_FORMATTER =
+            DateTimeFormatter.ISO_LOCAL_DATE_TIME;
     private static final DateTimeFormatter DATE_TIME_LABEL_FORMATTER =
             DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm", Locale.KOREAN);
     private static final DateTimeFormatter DATE_LABEL_FORMATTER =
@@ -36,9 +38,7 @@ public class ClubTournamentSupport {
     private final ImageFileUrlResolver imageFileUrlResolver;
 
     public TournamentDraft toTournamentDraft(
-            UpsertTournamentRequest request,
-            ClubAccessResolver.ClubAccess access
-    ) {
+            UpsertTournamentRequest request, ClubAccessResolver.ClubAccess access) {
         if (request == null) {
             throw new SemoException.ValidationException("대회 요청이 비어 있습니다.");
         }
@@ -49,6 +49,7 @@ public class ClubTournamentSupport {
         LocalDateTime applicationEndAt = parseDateTime(request.applicationEndAt());
         LocalDate startDate = parseRequiredDate(request.startDate());
         LocalDate endDate = parseRequiredDate(request.endDate());
+
         if (applicationEndAt.isBefore(applicationStartAt)) {
             throw new SemoException.ValidationException("신청 종료일시는 시작일시 이후여야 합니다.");
         }
@@ -61,6 +62,7 @@ public class ClubTournamentSupport {
 
         boolean feeRequired = request.feeRequired() != null && request.feeRequired();
         Integer feeAmount = feeRequired ? request.feeAmount() : null;
+
         if (feeRequired && feeAmount != null && feeAmount < 0) {
             throw new SemoException.ValidationException("참가비는 0 이상이어야 합니다.");
         }
@@ -69,6 +71,7 @@ public class ClubTournamentSupport {
         }
 
         boolean pinned = request.pinned() != null && request.pinned();
+
         if (pinned && !clubTournamentPermissionService.canPinTournament(access)) {
             throw new SemoException.ForbiddenException("대회를 고정할 권한이 없습니다.");
         }
@@ -90,23 +93,26 @@ public class ClubTournamentSupport {
                 normalizeCurrencyCode(request.feeCurrencyCode()),
                 request.postToBoard() == null || request.postToBoard(),
                 request.postToCalendar() == null || request.postToCalendar(),
-                pinned
-        );
+                pinned);
     }
 
     public String normalizeApplicationReviewStatus(String value) {
         String normalized = normalizeRequiredKey(value);
+
         if (!Set.of("APPROVED", "REJECTED").contains(normalized)) {
             throw new SemoException.ValidationException("참가 신청 상태는 APPROVED 또는 REJECTED만 가능합니다.");
         }
+
         return normalized;
     }
 
     public String normalizeTournamentApprovalStatus(String value) {
         String normalized = normalizeRequiredKey(value);
+
         if (!Set.of("APPROVED", "REJECTED").contains(normalized)) {
             throw new SemoException.ValidationException("대회 검토 상태는 APPROVED 또는 REJECTED만 가능합니다.");
         }
+
         return normalized;
     }
 
@@ -120,6 +126,7 @@ public class ClubTournamentSupport {
         if (tournament.getStartDate().equals(tournament.getEndDate())) {
             return DATE_LABEL_FORMATTER.format(tournament.getStartDate());
         }
+
         return DATE_LABEL_FORMATTER.format(tournament.getStartDate())
                 + " ~ "
                 + DATE_LABEL_FORMATTER.format(tournament.getEndDate());
@@ -142,17 +149,22 @@ public class ClubTournamentSupport {
     }
 
     public String resolveAvatarImageUrl(ClubProfile profile) {
-        return profile == null ? null : imageFileUrlResolver.resolveImageUrl(profile.getAvatarFileName());
+        return profile == null
+                ? null
+                : imageFileUrlResolver.resolveImageUrl(profile.getAvatarFileName());
     }
 
     public String resolveAvatarThumbnailUrl(ClubProfile profile) {
-        return profile == null ? null : imageFileUrlResolver.resolveThumbnailUrl(profile.getAvatarFileName());
+        return profile == null
+                ? null
+                : imageFileUrlResolver.resolveThumbnailUrl(profile.getAvatarFileName());
     }
 
     public String trimToNull(String value) {
         if (!StringUtils.hasText(value)) {
             return null;
         }
+
         return value.trim();
     }
 
@@ -160,14 +172,18 @@ public class ClubTournamentSupport {
         if (!StringUtils.hasText(value)) {
             throw new SemoException.ValidationException("필수 값이 비어 있습니다.");
         }
+
         return value.trim().toUpperCase(Locale.ROOT);
     }
 
     private String normalizeMatchFormat(String value) {
         String normalized = normalizeRequiredKey(value);
-        if (!Set.of(MATCH_FORMAT_SINGLE, MATCH_FORMAT_DOUBLE, MATCH_FORMAT_TEAM).contains(normalized)) {
+
+        if (!Set.of(MATCH_FORMAT_SINGLE, MATCH_FORMAT_DOUBLE, MATCH_FORMAT_TEAM)
+                .contains(normalized)) {
             throw new SemoException.ValidationException("지원하지 않는 경기 형식입니다.");
         }
+
         return normalized;
     }
 
@@ -175,9 +191,11 @@ public class ClubTournamentSupport {
         if (!MATCH_FORMAT_TEAM.equals(matchFormat)) {
             return null;
         }
+
         if (teamMemberLimit == null || teamMemberLimit < 3) {
             throw new SemoException.ValidationException("단체전은 팀 인원을 3명 이상으로 설정해야 합니다.");
         }
+
         return teamMemberLimit;
     }
 
@@ -185,6 +203,7 @@ public class ClubTournamentSupport {
         if (!StringUtils.hasText(value)) {
             return "KRW";
         }
+
         return value.trim().toUpperCase(Locale.ROOT);
     }
 
@@ -221,7 +240,5 @@ public class ClubTournamentSupport {
             String feeCurrencyCode,
             boolean postToBoard,
             boolean postToCalendar,
-            boolean pinned
-    ) {
-    }
+            boolean pinned) {}
 }

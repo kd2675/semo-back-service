@@ -31,13 +31,13 @@ public interface ExchangeParticipationRepository
 
     @Query(
             "select count(p) from ExchangeParticipation p join ClubExchange e on"
-                + " e.exchangeId=p.exchangeId where p.statusCode='PENDING' and e.statusCode='OPEN'"
-                + " and exists(select c from Club c where c.clubId=e.clubId and c.active=true) and"
-                + " exists(select f from ClubFeature f where f.clubId=e.clubId and"
-                + " f.featureKey='CLUB_EXCHANGE' and f.enabled=true) and exists(select c from Club"
-                + " c where c.clubId=p.clubId and c.active=true) and exists(select f from"
-                + " ClubFeature f where f.clubId=p.clubId and f.featureKey='CLUB_EXCHANGE' and"
-                + " f.enabled=true) and e.startsAt>:now and ((p.direction='APPLICATION' and"
-                + " e.clubId=:clubId) or (p.direction='INVITATION' and p.clubId=:clubId))")
+                    + " e.exchangeId=p.exchangeId where p.statusCode='PENDING' and e.statusCode='OPEN'"
+                    + " and exists(select c from Club c where c.clubId=e.clubId and c.active=true) and"
+                    + " exists(select f from ClubFeature f where f.clubId=e.clubId and"
+                    + " f.featureKey='CLUB_EXCHANGE' and f.enabled=true) and exists(select c from Club"
+                    + " c where c.clubId=p.clubId and c.active=true) and exists(select f from"
+                    + " ClubFeature f where f.clubId=p.clubId and f.featureKey='CLUB_EXCHANGE' and"
+                    + " f.enabled=true) and e.startsAt>:now and ((p.direction='APPLICATION' and"
+                    + " e.clubId=:clubId) or (p.direction='INVITATION' and p.clubId=:clubId))")
     long pending(Long clubId, LocalDateTime now);
 }

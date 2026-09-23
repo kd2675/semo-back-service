@@ -12,6 +12,4 @@ public record ClubScheduleResponse(
         int calendarYear,
         int calendarMonth,
         ScheduleOverviewResponse overview,
-        List<ClubCalendarFeedItemResponse> items
-) {
-}
+        List<ClubCalendarFeedItemResponse> items) {}

@@ -19,6 +19,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.common.util.AttachmentFinalizeClient;
 import semo.back.service.common.util.AttachmentFinalizeClient.FinalizedAttachment;
@@ -30,27 +31,29 @@ import semo.back.service.feature.club.biz.policy.ClubAccessResolver;
 
 @ExtendWith(MockitoExtension.class)
 class ResourceAttachmentServiceTest {
-    @Mock
-    private ClubAccessResolver clubAccessResolver;
-    @Mock
-    private ResourceAttachmentPolicy resourceAttachmentPolicy;
-    @Mock
-    private ResourceAttachmentRepository resourceAttachmentRepository;
-    @Mock
-    private AttachmentFinalizeClient attachmentFinalizeClient;
-    @InjectMocks
-    private ResourceAttachmentService resourceAttachmentService;
+    @Mock private ClubAccessResolver clubAccessResolver;
+    @Mock private ResourceAttachmentPolicy resourceAttachmentPolicy;
+    @Mock private ResourceAttachmentRepository resourceAttachmentRepository;
+    @Mock private AttachmentFinalizeClient attachmentFinalizeClient;
+    @InjectMocks private ResourceAttachmentService resourceAttachmentService;
 
     @Test
     void readPreview_marketPhoto_usesProtectedPreviewClient() {
-        var download = new ResourceAttachmentService.AttachmentDownload("semo/attachments/market-item/1/photo.png", "photo.png", "image/png", 10L);
+        var download =
+                new ResourceAttachmentService.AttachmentDownload(
+                        "semo/attachments/market-item/1/photo.png", "photo.png", "image/png", 10L);
+
         resourceAttachmentService.readPreview(download);
+
         verify(attachmentFinalizeClient).readPreview(download.fileName());
     }
 
     @Test
     void readPreview_otherResourceImage_remainsBlocked() {
-        var download = new ResourceAttachmentService.AttachmentDownload("semo/attachments/feedback/1/photo.png", "photo.png", "image/png", 10L);
+        var download =
+                new ResourceAttachmentService.AttachmentDownload(
+                        "semo/attachments/feedback/1/photo.png", "photo.png", "image/png", 10L);
+
         assertThatThrownBy(() -> resourceAttachmentService.readPreview(download))
                 .isInstanceOf(SemoException.ValidationException.class);
     }
@@ -62,31 +65,28 @@ class ResourceAttachmentServiceTest {
         when(resourceAttachmentPolicy.requireCanAttachForUpdate(access, "FEEDBACK", 31L))
                 .thenReturn("OWNER_AND_ADMIN");
         when(resourceAttachmentRepository.countByClubIdAndResourceTypeAndResourceIdAndDeletedFalse(
-                1L,
-                "FEEDBACK",
-                31L
-        )).thenReturn(0L);
+                        1L, "FEEDBACK", 31L))
+                .thenReturn(0L);
         when(attachmentFinalizeClient.finalizeAttachment(
-                "temp/files/2026/08/10/file.pdf",
-                "semo/attachments/feedback/31",
-                "upload-token"
-        )).thenReturn(finalized());
+                        "temp/files/2026/08/10/file.pdf",
+                        "semo/attachments/feedback/31",
+                        "upload-token"))
+                .thenReturn(finalized());
         when(resourceAttachmentRepository.findByFileNameAndDeletedFalse(finalized().fileName()))
                 .thenReturn(Optional.empty());
         when(resourceAttachmentRepository.saveAndFlush(any(ResourceAttachment.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        var response = resourceAttachmentService.createAttachment(
-                1L,
-                "user-key",
-                new CreateResourceAttachmentRequest(
-                        "feedback",
-                        31L,
-                        "temp/files/2026/08/10/file.pdf",
-                        "upload-token",
-                        "C:\\fakepath\\운영 계획.pdf"
-                )
-        );
+        var response =
+                resourceAttachmentService.createAttachment(
+                        1L,
+                        "user-key",
+                        new CreateResourceAttachmentRequest(
+                                "feedback",
+                                31L,
+                                "temp/files/2026/08/10/file.pdf",
+                                "upload-token",
+                                "C:\\fakepath\\운영 계획.pdf"));
 
         assertThat(response)
                 .returns("운영 계획.pdf", item -> item.originalFileName())
@@ -100,61 +100,63 @@ class ResourceAttachmentServiceTest {
     void createAttachment_resourceAtLimit_rejectsBeforeFileFinalization() {
         ClubAccessResolver.ClubAccess access = mock(ClubAccessResolver.ClubAccess.class);
         when(clubAccessResolver.requireActiveMember(1L, "user-key")).thenReturn(access);
-        when(resourceAttachmentPolicy.requireCanAttachForUpdate(access, "TODO_ITEM", 21L)).thenReturn("CLUB");
+        when(resourceAttachmentPolicy.requireCanAttachForUpdate(access, "TODO_ITEM", 21L))
+                .thenReturn("CLUB");
         when(resourceAttachmentRepository.countByClubIdAndResourceTypeAndResourceIdAndDeletedFalse(
-                1L,
-                "TODO_ITEM",
-                21L
-        )).thenReturn(10L);
+                        1L, "TODO_ITEM", 21L))
+                .thenReturn(10L);
 
-        assertThatThrownBy(() -> resourceAttachmentService.createAttachment(
-                1L,
-                "user-key",
-                new CreateResourceAttachmentRequest(
-                        "TODO_ITEM",
-                        21L,
-                        "temp/files/2026/08/10/file.pdf",
-                        "upload-token",
-                        "운영 계획.pdf"
-                )
-        )).isInstanceOf(SemoException.ValidationException.class);
+        assertThatThrownBy(
+                        () ->
+                                resourceAttachmentService.createAttachment(
+                                        1L,
+                                        "user-key",
+                                        new CreateResourceAttachmentRequest(
+                                                "TODO_ITEM",
+                                                21L,
+                                                "temp/files/2026/08/10/file.pdf",
+                                                "upload-token",
+                                                "운영 계획.pdf")))
+                .isInstanceOf(SemoException.ValidationException.class);
         verify(attachmentFinalizeClient, never()).finalizeAttachment(any(), any(), any());
     }
 
     @Test
     void createAttachment_sameFinalFileRetryAtLimit_returnsExistingBeforeCountAndFinalize() {
         ClubAccessResolver.ClubAccess access = access(11L);
-        ResourceAttachment existing = ResourceAttachment.builder()
-                .resourceAttachmentId(91L)
-                .clubId(1L)
-                .resourceType("FEEDBACK")
-                .resourceId(31L)
-                .uploaderClubProfileId(11L)
-                .fileName("semo/attachments/feedback/31/2026/08/10/file.pdf")
-                .originalFileName("운영 계획.pdf")
-                .contentType("application/pdf")
-                .sizeBytes(128L)
-                .visibilityScope("OWNER_AND_ADMIN")
-                .deleted(false)
-                .build();
+        ResourceAttachment existing =
+                ResourceAttachment.builder()
+                        .resourceAttachmentId(91L)
+                        .clubId(1L)
+                        .resourceType("FEEDBACK")
+                        .resourceId(31L)
+                        .uploaderClubProfileId(11L)
+                        .fileName("semo/attachments/feedback/31/2026/08/10/file.pdf")
+                        .originalFileName("운영 계획.pdf")
+                        .contentType("application/pdf")
+                        .sizeBytes(128L)
+                        .visibilityScope("OWNER_AND_ADMIN")
+                        .deleted(false)
+                        .build();
         when(clubAccessResolver.requireActiveMember(1L, "user-key")).thenReturn(access);
         when(resourceAttachmentRepository.findByFileNameAndDeletedFalse(existing.getFileName()))
                 .thenReturn(Optional.of(existing));
-        var response = resourceAttachmentService.createAttachment(
-                1L,
-                "user-key",
-                new CreateResourceAttachmentRequest(
-                        "feedback",
-                        31L,
-                        "temp/files/2026/08/10/file.pdf",
-                        "upload-token",
-                        "운영 계획.pdf"
-                )
-        );
+        var response =
+                resourceAttachmentService.createAttachment(
+                        1L,
+                        "user-key",
+                        new CreateResourceAttachmentRequest(
+                                "feedback",
+                                31L,
+                                "temp/files/2026/08/10/file.pdf",
+                                "upload-token",
+                                "운영 계획.pdf"));
 
         assertThat(response.attachmentId()).isEqualTo(91L);
         verify(resourceAttachmentPolicy).requireCanView(any(), any(), any());
+
         verifyNoInteractions(attachmentFinalizeClient);
+
         verify(resourceAttachmentRepository, never())
                 .countByClubIdAndResourceTypeAndResourceIdAndDeletedFalse(any(), any(), any());
     }
@@ -166,28 +168,28 @@ class ResourceAttachmentServiceTest {
         when(resourceAttachmentPolicy.requireCanAttachForUpdate(access, "FEEDBACK", 31L))
                 .thenReturn("OWNER_AND_ADMIN");
         when(resourceAttachmentRepository.countByClubIdAndResourceTypeAndResourceIdAndDeletedFalse(
-                1L,
-                "FEEDBACK",
-                31L
-        )).thenReturn(0L);
-        when(attachmentFinalizeClient.finalizeAttachment(any(), any(), any())).thenReturn(finalized());
+                        1L, "FEEDBACK", 31L))
+                .thenReturn(0L);
+        when(attachmentFinalizeClient.finalizeAttachment(any(), any(), any()))
+                .thenReturn(finalized());
         when(resourceAttachmentRepository.findByFileNameAndDeletedFalse(finalized().fileName()))
                 .thenReturn(Optional.empty());
         doThrow(new IllegalStateException("database unavailable"))
                 .when(resourceAttachmentRepository)
                 .saveAndFlush(any(ResourceAttachment.class));
 
-        assertThatThrownBy(() -> resourceAttachmentService.createAttachment(
-                1L,
-                "user-key",
-                new CreateResourceAttachmentRequest(
-                        "FEEDBACK",
-                        31L,
-                        "temp/files/2026/08/10/file.pdf",
-                        "upload-token",
-                        "운영 계획.pdf"
-                )
-        )).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(
+                        () ->
+                                resourceAttachmentService.createAttachment(
+                                        1L,
+                                        "user-key",
+                                        new CreateResourceAttachmentRequest(
+                                                "FEEDBACK",
+                                                31L,
+                                                "temp/files/2026/08/10/file.pdf",
+                                                "upload-token",
+                                                "운영 계획.pdf")))
+                .isInstanceOf(IllegalStateException.class);
 
         verify(attachmentFinalizeClient).deleteFinalizedAttachment(finalized().fileName());
     }
@@ -195,21 +197,23 @@ class ResourceAttachmentServiceTest {
     @Test
     void prepareAttachmentDownload_authorizedResource_returnsStreamingMetadata() {
         ClubAccessResolver.ClubAccess access = mock(ClubAccessResolver.ClubAccess.class);
-        ResourceAttachment attachment = ResourceAttachment.builder()
-                .resourceAttachmentId(91L)
-                .clubId(1L)
-                .resourceType("FEEDBACK")
-                .resourceId(31L)
-                .uploaderClubProfileId(11L)
-                .fileName(finalized().fileName())
-                .originalFileName("운영 계획.pdf")
-                .contentType("application/pdf")
-                .sizeBytes(4L)
-                .visibilityScope("OWNER_AND_ADMIN")
-                .deleted(false)
-                .build();
+        ResourceAttachment attachment =
+                ResourceAttachment.builder()
+                        .resourceAttachmentId(91L)
+                        .clubId(1L)
+                        .resourceType("FEEDBACK")
+                        .resourceId(31L)
+                        .uploaderClubProfileId(11L)
+                        .fileName(finalized().fileName())
+                        .originalFileName("운영 계획.pdf")
+                        .contentType("application/pdf")
+                        .sizeBytes(4L)
+                        .visibilityScope("OWNER_AND_ADMIN")
+                        .deleted(false)
+                        .build();
         when(clubAccessResolver.requireActiveMember(1L, "user-key")).thenReturn(access);
-        when(resourceAttachmentRepository.findByResourceAttachmentIdAndClubIdAndDeletedFalse(91L, 1L))
+        when(resourceAttachmentRepository.findByResourceAttachmentIdAndClubIdAndDeletedFalse(
+                        91L, 1L))
                 .thenReturn(Optional.of(attachment));
         var download = resourceAttachmentService.prepareAttachmentDownload(1L, 91L, "user-key");
 
@@ -223,13 +227,11 @@ class ResourceAttachmentServiceTest {
     @Test
     void writeAttachment_matchingSize_streamsWithoutBuffering() {
         var outputStream = new ByteArrayOutputStream();
-        var download = new ResourceAttachmentService.AttachmentDownload(
-                finalized().fileName(),
-                "운영 계획.pdf",
-                "application/pdf",
-                4L
-        );
-        when(attachmentFinalizeClient.writeAttachment(finalized().fileName(), outputStream)).thenReturn(4L);
+        var download =
+                new ResourceAttachmentService.AttachmentDownload(
+                        finalized().fileName(), "운영 계획.pdf", "application/pdf", 4L);
+        when(attachmentFinalizeClient.writeAttachment(finalized().fileName(), outputStream))
+                .thenReturn(4L);
 
         assertThatCode(() -> resourceAttachmentService.writeAttachment(download, outputStream))
                 .doesNotThrowAnyException();
@@ -240,6 +242,7 @@ class ResourceAttachmentServiceTest {
         ClubAccessResolver.ClubAccess access = mock(ClubAccessResolver.ClubAccess.class);
         when(access.clubProfile()).thenReturn(clubProfile);
         when(clubProfile.getClubProfileId()).thenReturn(clubProfileId);
+
         return access;
     }
 
@@ -252,7 +255,6 @@ class ResourceAttachmentServiceTest {
                 "http://localhost:20380/files/final.pdf",
                 null,
                 false,
-                true
-        );
+                true);
     }
 }

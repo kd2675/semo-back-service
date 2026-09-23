@@ -13,6 +13,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 @Entity
@@ -48,7 +49,12 @@ public class TournamentScheduleSlot extends CommonDateEntity {
     @Column(name = "created_by_club_profile_id", nullable = false)
     private Long createdByClubProfileId;
 
-    public void update(String title, String courtLabel, LocalDateTime startAt, LocalDateTime endAt, String note) {
+    public void update(
+            String title,
+            String courtLabel,
+            LocalDateTime startAt,
+            LocalDateTime endAt,
+            String note) {
         this.title = title;
         this.courtLabel = courtLabel;
         this.startAt = startAt;

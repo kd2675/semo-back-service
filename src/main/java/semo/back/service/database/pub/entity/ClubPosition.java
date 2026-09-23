@@ -12,15 +12,17 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 @Entity
 @Table(
         name = "club_position",
         uniqueConstraints = {
-                @UniqueConstraint(name = "uk_club_position_code", columnNames = {"club_id", "position_code"})
-        }
-)
+            @UniqueConstraint(
+                    name = "uk_club_position_code",
+                    columnNames = {"club_id", "position_code"})
+        })
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor
@@ -64,8 +66,7 @@ public class ClubPosition extends CommonDateEntity {
             String description,
             String iconName,
             String colorHex,
-            boolean active
-    ) {
+            boolean active) {
         this.displayName = displayName;
         this.description = description;
         this.iconName = iconName;

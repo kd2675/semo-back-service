@@ -12,6 +12,7 @@ public class WholeQuantityDeserializer extends ValueDeserializer<Integer> {
         if (!parser.hasToken(JsonToken.VALUE_NUMBER_INT)) {
             return (Integer) context.handleUnexpectedToken(Integer.class, parser);
         }
+
         return parser.getIntValue();
     }
 }

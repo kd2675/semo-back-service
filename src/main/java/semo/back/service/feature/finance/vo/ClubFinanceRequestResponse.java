@@ -21,6 +21,4 @@ public record ClubFinanceRequestResponse(
         String submittedAtLabel,
         String reviewedAt,
         String reviewedAtLabel,
-        String reviewNote
-) {
-}
+        String reviewNote) {}

@@ -27,7 +27,10 @@ public class ClubAppearanceService {
      */
     public ClubAppearanceResponse get(Long clubId, String userKey) {
         accessResolver.requireActiveMember(clubId, userKey);
-        return appearances.findById(clubId).map(this::response)
+
+        return appearances
+                .findById(clubId)
+                .map(this::response)
                 .orElse(new ClubAppearanceResponse(ClubThemeCatalog.DEFAULT_THEME, 0));
     }
 
@@ -37,22 +40,36 @@ public class ClubAppearanceService {
      * 처리 규칙: 모임·외관 잠금과 요청 revision을 확인한 뒤 테마를 적용한다.
      */
     @Transactional(transactionManager = "pubTransactionManager")
-    public ClubAppearanceResponse update(Long clubId, String userKey, UpdateClubAppearanceRequest request) {
+    public ClubAppearanceResponse update(
+            Long clubId, String userKey, UpdateClubAppearanceRequest request) {
         accessResolver.requireAdmin(clubId, userKey);
-        if (request.themeKey() == null || !ClubThemeCatalog.KEYS.contains(request.themeKey())
-                || request.expectedRevision() == null || request.expectedRevision() < 0) {
+
+        if (request.themeKey() == null
+                || !ClubThemeCatalog.KEYS.contains(request.themeKey())
+                || request.expectedRevision() == null
+                || request.expectedRevision() < 0) {
             throw new SemoException.ValidationException("지원하는 테마와 유효한 설정 버전을 선택해 주세요.");
         }
-        clubs.findForUpdate(clubId).orElseThrow(
-                () -> new SemoException.ResourceNotFoundException("Club", "clubId", clubId));
-        ClubAppearance appearance = appearances.findForUpdate(clubId).orElseGet(() -> new ClubAppearance(clubId));
+
+        clubs.findForUpdate(clubId)
+                .orElseThrow(
+                        () ->
+                                new SemoException.ResourceNotFoundException(
+                                        "Club", "clubId", clubId));
+
+        ClubAppearance appearance =
+                appearances.findForUpdate(clubId).orElseGet(() -> new ClubAppearance(clubId));
+
         if (appearance.getRevision() != request.expectedRevision()) {
-            throw new SemoException.ConflictException("다른 운영자가 테마를 변경했습니다. 최신 설정을 확인한 뒤 다시 적용해 주세요.");
+            throw new SemoException.ConflictException(
+                    "다른 운영자가 테마를 변경했습니다. 최신 설정을 확인한 뒤 다시 적용해 주세요.");
         }
+
         if (!appearance.getThemeKey().equals(request.themeKey())) {
             appearance.apply(request.themeKey());
             appearances.saveAndFlush(appearance);
         }
+
         return response(appearance);
     }
 

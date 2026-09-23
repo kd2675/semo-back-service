@@ -2,28 +2,38 @@ package semo.back.service.database.pub.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+
 import semo.back.service.database.pub.entity.ClubScheduleEvent;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+
 import org.springframework.data.domain.Pageable;
 
 public interface ClubScheduleEventRepository extends JpaRepository<ClubScheduleEvent, Long> {
-    @Query("select e from ClubScheduleEvent e where e.clubId=:clubId and e.guestApplicationsEnabled=true and e.eventStatus <> 'CANCELLED' and e.visibilityStatus <> 'PRIVATE' and e.startAt > :now and e.startAt <= :until order by e.startAt,e.eventId")
-    org.springframework.data.domain.Slice<ClubScheduleEvent> findGuestOptions(Long clubId, LocalDateTime now, LocalDateTime until, Pageable page);
+    @Query(
+            "select e from ClubScheduleEvent e where e.clubId=:clubId and e.guestApplicationsEnabled=true and e.eventStatus <> 'CANCELLED' and e.visibilityStatus <> 'PRIVATE' and e.startAt > :now and e.startAt <= :until order by e.startAt,e.eventId")
+    org.springframework.data.domain.Slice<ClubScheduleEvent> findGuestOptions(
+            Long clubId, LocalDateTime now, LocalDateTime until, Pageable page);
 
-    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Lock(
+            jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("select e from ClubScheduleEvent e where e.eventId = :eventId and e.clubId = :clubId")
     Optional<ClubScheduleEvent> findForUpdate(Long eventId, Long clubId);
 
-    @Query("select e from ClubScheduleEvent e where e.eventId > :afterId and exists (select p.clubEventParticipantId from ClubEventParticipant p where p.eventId = e.eventId and p.participationStatus = 'WAITLISTED') order by e.eventId")
+    @Query(
+            "select e from ClubScheduleEvent e where e.eventId > :afterId and exists (select p.clubEventParticipantId from ClubEventParticipant p where p.eventId = e.eventId and p.participationStatus = 'WAITLISTED') order by e.eventId")
     List<ClubScheduleEvent> findWaitingEvents(Long afterId, Pageable pageable);
 
-    @Query("select e from ClubScheduleEvent e join ClubEventParticipant p on p.eventId = e.eventId where e.clubId = :clubId and e.eventStatus <> 'CANCELLED' and e.participationEnabled = true and p.clubProfileId = :profileId and p.participationStatus = 'WAITLISTED' and e.startAt < :endAt and coalesce(e.endAt, e.startAt) >= :startAt order by e.startAt, e.eventId")
-    List<ClubScheduleEvent> findMyWaitingEvents(Long clubId, Long profileId, LocalDateTime startAt, LocalDateTime endAt);
+    @Query(
+            "select e from ClubScheduleEvent e join ClubEventParticipant p on p.eventId = e.eventId where e.clubId = :clubId and e.eventStatus <> 'CANCELLED' and e.participationEnabled = true and p.clubProfileId = :profileId and p.participationStatus = 'WAITLISTED' and e.startAt < :endAt and coalesce(e.endAt, e.startAt) >= :startAt order by e.startAt, e.eventId")
+    List<ClubScheduleEvent> findMyWaitingEvents(
+            Long clubId, Long profileId, LocalDateTime startAt, LocalDateTime endAt);
+
     boolean existsByClubIdAndEventStatusNot(Long clubId, String eventStatus);
+
     Optional<ClubScheduleEvent> findByEventIdAndClubId(Long eventId, Long clubId);
 
     Optional<ClubScheduleEvent> findByLinkedNoticeId(Long linkedNoticeId);
@@ -32,7 +42,8 @@ public interface ClubScheduleEventRepository extends JpaRepository<ClubScheduleE
 
     List<ClubScheduleEvent> findAllByEventIdIn(Collection<Long> eventIds);
 
-    @Query("""
+    @Query(
+            """
             select e
             from ClubScheduleEvent e
             where e.clubId = :clubId
@@ -42,7 +53,8 @@ public interface ClubScheduleEventRepository extends JpaRepository<ClubScheduleE
             """)
     List<ClubScheduleEvent> findAllByClubIdAndSharedToBoardTrue(Long clubId);
 
-    @Query("""
+    @Query(
+            """
             select e
             from ClubScheduleEvent e
             where e.clubId = :clubId
@@ -51,23 +63,28 @@ public interface ClubScheduleEventRepository extends JpaRepository<ClubScheduleE
             """)
     List<ClubScheduleEvent> findAllActiveEvents(Long clubId);
 
-    @Query("""
+    @Query(
+            """
             select e from ClubScheduleEvent e
             where e.clubId = :clubId and e.eventStatus <> 'CANCELLED' and e.participationEnabled = true
               and coalesce(e.endAt, e.startAt) >= :todayStart
             order by e.startAt asc, e.eventId asc
             """)
-    List<ClubScheduleEvent> findNextAttendanceEvents(Long clubId, LocalDateTime todayStart, Pageable pageable);
+    List<ClubScheduleEvent> findNextAttendanceEvents(
+            Long clubId, LocalDateTime todayStart, Pageable pageable);
 
-    @Query("""
+    @Query(
+            """
             select e from ClubScheduleEvent e
             where e.clubId = :clubId and e.eventStatus <> 'CANCELLED' and e.participationEnabled = true
               and coalesce(e.endAt, e.startAt) < :todayStart
             order by e.startAt desc, e.eventId desc
             """)
-    List<ClubScheduleEvent> findRecentAttendanceEvents(Long clubId, LocalDateTime todayStart, Pageable pageable);
+    List<ClubScheduleEvent> findRecentAttendanceEvents(
+            Long clubId, LocalDateTime todayStart, Pageable pageable);
 
-    @Query("""
+    @Query(
+            """
             select e
             from ClubScheduleEvent e
             where e.clubId = :clubId
@@ -76,7 +93,8 @@ public interface ClubScheduleEventRepository extends JpaRepository<ClubScheduleE
             """)
     List<ClubScheduleEvent> findRecentActiveEvents(Long clubId, Pageable pageable);
 
-    @Query("""
+    @Query(
+            """
             select e
             from ClubScheduleEvent e
             where e.clubId = :clubId
@@ -84,9 +102,11 @@ public interface ClubScheduleEventRepository extends JpaRepository<ClubScheduleE
               and e.startAt >= :from
             order by e.startAt asc, e.eventId asc
             """)
-    List<ClubScheduleEvent> findUpcomingActiveEvents(Long clubId, LocalDateTime from, Pageable pageable);
+    List<ClubScheduleEvent> findUpcomingActiveEvents(
+            Long clubId, LocalDateTime from, Pageable pageable);
 
-    @Query("""
+    @Query(
+            """
             select count(e)
             from ClubScheduleEvent e
             where e.clubId = :clubId
@@ -95,7 +115,8 @@ public interface ClubScheduleEventRepository extends JpaRepository<ClubScheduleE
             """)
     long countUpcomingActiveEvents(Long clubId, LocalDateTime from);
 
-    @Query("""
+    @Query(
+            """
             select count(e)
             from ClubScheduleEvent e
             where e.clubId = :clubId
@@ -105,7 +126,8 @@ public interface ClubScheduleEventRepository extends JpaRepository<ClubScheduleE
             """)
     long countActiveEventsWithinTerm(Long clubId, LocalDateTime from, LocalDateTime toExclusive);
 
-    @Query("""
+    @Query(
+            """
             select e
             from ClubScheduleEvent e
             where e.clubId = :clubId
@@ -119,7 +141,8 @@ public interface ClubScheduleEventRepository extends JpaRepository<ClubScheduleE
             """)
     List<ClubScheduleEvent> findScheduledBetween(Long clubId, LocalDateTime from, LocalDateTime to);
 
-    @Query("""
+    @Query(
+            """
             select count(event)
             from ClubScheduleEvent event
             where event.clubId = :clubId

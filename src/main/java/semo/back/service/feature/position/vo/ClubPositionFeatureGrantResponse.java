@@ -9,6 +9,4 @@ public record ClubPositionFeatureGrantResponse(
         int currentPolicyVersion,
         String status,
         List<String> sensitivePermissionKeys,
-        int effectivePermissionCount
-) {
-}
+        int effectivePermissionCount) {}

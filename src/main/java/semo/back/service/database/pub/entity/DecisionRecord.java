@@ -14,6 +14,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 @Entity
@@ -102,8 +103,7 @@ public class DecisionRecord extends CommonDateEntity {
             LocalDateTime meetingAt,
             LocalDate effectiveDate,
             LocalDate reviewDate,
-            Long supersedesDecisionRecordId
-    ) {
+            Long supersedesDecisionRecordId) {
         this.clubOperatingTermId = clubOperatingTermId;
         this.recordType = recordType;
         this.visibilityScope = visibilityScope;

@@ -27,15 +27,16 @@ public class ClubVoteReminderWorker {
         var batch =
                 votes.findReminderCandidates(
                         afterId, LocalDate.now(ZoneId.of("Asia/Seoul")), PageRequest.of(0, 50));
-        for (var vote : batch)
+
+        for (var vote : batch) {
             try {
                 service.dispatch(
-                        vote.getClubId(),
-                        vote.getVoteId(),
-                        Clock.system(ZoneId.of("Asia/Seoul")));
+                        vote.getClubId(), vote.getVoteId(), Clock.system(ZoneId.of("Asia/Seoul")));
             } catch (RuntimeException e) {
                 log.error("Poll reminder failed: voteId={}", vote.getVoteId(), e);
             }
+        }
+
         afterId = batch.size() < 50 ? 0 : batch.getLast().getVoteId();
     }
 }

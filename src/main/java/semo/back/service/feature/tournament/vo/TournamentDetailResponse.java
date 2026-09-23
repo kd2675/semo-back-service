@@ -56,6 +56,4 @@ public record TournamentDetailResponse(
         List<TournamentApplicationSummaryResponse> applications,
         List<TournamentParticipantSummaryResponse> participants,
         List<TournamentScheduleSlotResponse> scheduleSlots,
-        List<TournamentRosterOptionResponse> availableRosterMembers
-) {
-}
+        List<TournamentRosterOptionResponse> availableRosterMembers) {}

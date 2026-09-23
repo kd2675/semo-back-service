@@ -43,6 +43,4 @@ public record ScheduleEventDetailResponse(
         int waitingCount,
         Integer myWaitlistPosition,
         boolean participationOpen,
-        boolean guestApplicationsEnabled
-) {
-}
+        boolean guestApplicationsEnabled) {}

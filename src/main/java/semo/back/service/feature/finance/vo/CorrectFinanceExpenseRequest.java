@@ -16,6 +16,4 @@ public record CorrectFinanceExpenseRequest(
         Long linkedScheduleEventId,
         @Size(max = 120) String relatedEventName,
         @Size(max = 1000) String note,
-        @NotBlank @Size(max = 1000) String reason
-) {
-}
+        @NotBlank @Size(max = 1000) String reason) {}

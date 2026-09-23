@@ -5,9 +5,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 import auth.common.core.context.*;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.feature.schedule.biz.ClubAttendanceQrService;
 import semo.back.service.feature.schedule.vo.AttendanceQrDtos;
+
 import web.common.core.response.base.dto.ResponseDataDTO;
 
 @RestController
@@ -38,6 +40,7 @@ public class ClubAttendanceQrController {
     public ResponseDataDTO<Boolean> revoke(
             @PathVariable Long clubId, @PathVariable Long eventId, UserContext user) {
         service.revoke(clubId, eventId, key(user));
+
         return ResponseDataDTO.of(true, "QR을 종료했습니다.");
     }
 
@@ -62,8 +65,10 @@ public class ClubAttendanceQrController {
     }
 
     private String key(UserContext u) {
-        if (u == null || u.getUserKey() == null)
+        if (u == null || u.getUserKey() == null) {
             throw new SemoException.UnauthorizedException("로그인이 필요합니다.");
+        }
+
         return u.getUserKey();
     }
 }

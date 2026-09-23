@@ -1,8 +1,10 @@
 package semo.back.service.database.pub;
 
 import com.zaxxer.hikari.HikariDataSource;
+
 import semo.back.service.common.datasource.RoutingDataSource;
 import semo.back.service.common.datasource.SchemaGenerationGuard;
+
 import org.springframework.core.env.Environment;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -28,8 +30,7 @@ import java.util.Map;
 @EnableJpaRepositories(
         basePackages = {"semo.back.service.database.pub.repository"},
         entityManagerFactoryRef = "pubEntityManagerFactory",
-        transactionManagerRef = "pubTransactionManager"
-)
+        transactionManagerRef = "pubTransactionManager")
 public class PubDataConfig {
 
     @Value("${database.jpa.hibernate.ddl-auto:validate}")
@@ -76,24 +77,27 @@ public class PubDataConfig {
             EntityManagerFactoryBuilder builder,
             @Qualifier("pubMasterDatasource") DataSource masterDataSource,
             @Qualifier("pubSlave1Datasource") DataSource slave1DataSource,
-            Environment environment
-    ) {
-        SchemaGenerationGuard.validate(ddlAuto,
+            Environment environment) {
+        SchemaGenerationGuard.validate(
+                ddlAuto,
                 environment.getProperty("database.datasource.pub.master.url", ""),
                 environment.getProperty("database.datasource.pub.slave1.url", ""));
+
         RoutingDataSource routingDataSource = new RoutingDataSource();
-        Map<Object, Object> datasourceMap = new HashMap<Object, Object>() {
-            {
-                put("master", masterDataSource);
-                put("slave", slave1DataSource);
-            }
-        };
+        Map<Object, Object> datasourceMap =
+                new HashMap<Object, Object>() {
+                    {
+                        put("master", masterDataSource);
+                        put("slave", slave1DataSource);
+                    }
+                };
 
         routingDataSource.setTargetDataSources(datasourceMap);
         routingDataSource.setDefaultTargetDataSource(masterDataSource);
         routingDataSource.afterPropertiesSet();
 
         HashMap<String, Object> properties = new HashMap<>();
+
         properties.put("hibernate.hbm2ddl.auto", ddlAuto);
         properties.put("hibernate.dialect", hibernateDialect);
         properties.put("hibernate.default_batch_fetch_size", 1000);
@@ -111,8 +115,8 @@ public class PubDataConfig {
     @Bean(name = "pubTransactionManager")
     @Primary
     public PlatformTransactionManager pubTransactionManager(
-            final @Qualifier("pubEntityManagerFactory") LocalContainerEntityManagerFactoryBean localContainerEntityManagerFactoryBean
-    ) {
+            final @Qualifier("pubEntityManagerFactory") LocalContainerEntityManagerFactoryBean
+                            localContainerEntityManagerFactoryBean) {
         return new JpaTransactionManager(localContainerEntityManagerFactoryBean.getObject());
     }
 }

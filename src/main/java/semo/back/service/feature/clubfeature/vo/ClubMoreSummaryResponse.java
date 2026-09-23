@@ -13,6 +13,4 @@ public record ClubMoreSummaryResponse(
         int adminPendingCount,
         int adminOverdueCount,
         List<ClubMoreFeatureStatusResponse> featureStatuses,
-        List<ClubFeatureResponse> features
-) {
-}
+        List<ClubFeatureResponse> features) {}

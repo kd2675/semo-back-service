@@ -1,6 +1,3 @@
 package semo.back.service.feature.clubfeature.vo;
 
-public record ApplyClubPresetRequest(
-        String applyMode
-) {
-}
+public record ApplyClubPresetRequest(String applyMode) {}

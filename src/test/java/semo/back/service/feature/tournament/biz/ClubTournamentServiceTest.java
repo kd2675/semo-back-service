@@ -5,6 +5,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.Club;
 import semo.back.service.database.pub.repository.BracketParticipantRepository;
@@ -28,35 +29,25 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class ClubTournamentServiceTest {
-    @Mock
-    private TournamentRecordRepository tournamentRecordRepository;
+    @Mock private TournamentRecordRepository tournamentRecordRepository;
 
-    @Mock
-    private TournamentApplicationRepository tournamentApplicationRepository;
+    @Mock private TournamentApplicationRepository tournamentApplicationRepository;
 
-    @Mock
-    private BracketParticipantRepository bracketParticipantRepository;
+    @Mock private BracketParticipantRepository bracketParticipantRepository;
 
-    @Mock
-    private ClubProfileRepository clubProfileRepository;
+    @Mock private ClubProfileRepository clubProfileRepository;
 
-    @Mock
-    private ClubAccessResolver clubAccessResolver;
+    @Mock private ClubAccessResolver clubAccessResolver;
 
-    @Mock
-    private ClubTournamentPermissionService clubTournamentPermissionService;
+    @Mock private ClubTournamentPermissionService clubTournamentPermissionService;
 
-    @Mock
-    private ClubContentShareService clubContentShareService;
+    @Mock private ClubContentShareService clubContentShareService;
 
-    @Mock
-    private ClubTournamentSupport clubTournamentSupport;
+    @Mock private ClubTournamentSupport clubTournamentSupport;
 
-    @Mock
-    private ClubTournamentViewAssembler clubTournamentViewAssembler;
+    @Mock private ClubTournamentViewAssembler clubTournamentViewAssembler;
 
-    @InjectMocks
-    private ClubTournamentService clubTournamentService;
+    @InjectMocks private ClubTournamentService clubTournamentService;
 
     @Test
     void getAdminTournamentHome_delegatedReviewer_returnsCapabilityScopedHome() {
@@ -66,7 +57,8 @@ class ClubTournamentServiceTest {
         when(clubTournamentPermissionService.canReviewTournament(access)).thenReturn(true);
         when(clubTournamentPermissionService.canDeleteTournament(access)).thenReturn(false);
         when(tournamentRecordRepository
-                .findByClubIdAndDeletedFalseOrderByPinnedDescStartDateAscTournamentRecordIdDesc(1L))
+                        .findByClubIdAndDeletedFalseOrderByPinnedDescStartDateAscTournamentRecordIdDesc(
+                                1L))
                 .thenReturn(List.of());
         when(clubTournamentViewAssembler.toSummaries(access, List.of())).thenReturn(List.of());
 
@@ -99,6 +91,7 @@ class ClubTournamentServiceTest {
         when(access.isAdmin()).thenReturn(admin);
         when(club.getClubId()).thenReturn(1L);
         when(club.getName()).thenReturn("권한 테스트 클럽");
+
         return access;
     }
 }

@@ -7,6 +7,4 @@ public record BoardItemReadStatusResponse(
         int readCount,
         int activeMemberCount,
         int unreadCount,
-        List<ItemReadMemberResponse> readers
-) {
-}
+        List<ItemReadMemberResponse> readers) {}

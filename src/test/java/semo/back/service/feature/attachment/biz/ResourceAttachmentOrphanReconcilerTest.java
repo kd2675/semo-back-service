@@ -12,24 +12,23 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
 import semo.back.service.common.util.AttachmentFinalizeClient;
 import semo.back.service.common.util.AttachmentFinalizeClient.PendingFinalizedAttachment;
 import semo.back.service.database.pub.repository.ResourceAttachmentRepository;
 
 @ExtendWith(MockitoExtension.class)
 class ResourceAttachmentOrphanReconcilerTest {
-    @Mock
-    private ResourceAttachmentRepository resourceAttachmentRepository;
-    @Mock
-    private AttachmentFinalizeClient attachmentFinalizeClient;
+    @Mock private ResourceAttachmentRepository resourceAttachmentRepository;
+    @Mock private AttachmentFinalizeClient attachmentFinalizeClient;
 
-    @InjectMocks
-    private ResourceAttachmentOrphanReconciler resourceAttachmentOrphanReconciler;
+    @InjectMocks private ResourceAttachmentOrphanReconciler resourceAttachmentOrphanReconciler;
 
     @Test
     void reconcilePendingFinalizedAttachments_registeredFile_confirmsClaim() {
         PendingFinalizedAttachment pending = pending("semo/attachments/feedback/31/file.pdf");
-        when(attachmentFinalizeClient.getPendingFinalizedAttachments()).thenReturn(List.of(pending));
+        when(attachmentFinalizeClient.getPendingFinalizedAttachments())
+                .thenReturn(List.of(pending));
         when(resourceAttachmentRepository.existsByFileName(pending.fileName())).thenReturn(true);
 
         resourceAttachmentOrphanReconciler.reconcilePendingFinalizedAttachments();
@@ -40,7 +39,8 @@ class ResourceAttachmentOrphanReconcilerTest {
     @Test
     void reconcilePendingFinalizedAttachments_unregisteredFile_deletesOrphan() {
         PendingFinalizedAttachment pending = pending("semo/attachments/feedback/31/file.pdf");
-        when(attachmentFinalizeClient.getPendingFinalizedAttachments()).thenReturn(List.of(pending));
+        when(attachmentFinalizeClient.getPendingFinalizedAttachments())
+                .thenReturn(List.of(pending));
         when(resourceAttachmentRepository.existsByFileName(pending.fileName())).thenReturn(false);
 
         resourceAttachmentOrphanReconciler.reconcilePendingFinalizedAttachments();

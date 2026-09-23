@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import semo.back.service.feature.appearance.biz.ClubAppearanceService;
 import semo.back.service.feature.appearance.vo.ClubAppearanceResponse;
 import semo.back.service.feature.appearance.vo.UpdateClubAppearanceRequest;
+
 import web.common.core.response.base.dto.ResponseDataDTO;
 
 @RequirePrincipalRole
@@ -29,8 +30,10 @@ public class ClubAppearanceController {
      * 처리 규칙: 외관 서비스의 회원 조회 경로에 위임하며 운영 설정 전체를 제공하지 않는다.
      */
     @GetMapping("/appearance")
-    public ResponseDataDTO<ClubAppearanceResponse> get(@PathVariable Long clubId, UserContext context) {
-        return ResponseDataDTO.of(appearanceService.get(clubId, context.getUserKey()), "모임 테마 조회 성공");
+    public ResponseDataDTO<ClubAppearanceResponse> get(
+            @PathVariable Long clubId, UserContext context) {
+        return ResponseDataDTO.of(
+                appearanceService.get(clubId, context.getUserKey()), "모임 테마 조회 성공");
     }
 
     /**
@@ -39,8 +42,11 @@ public class ClubAppearanceController {
      * 처리 규칙: 요청의 미리보기 revision을 포함해 OWNER·ADMIN 전용 갱신 경로를 사용한다.
      */
     @PutMapping("/admin/appearance")
-    public ResponseDataDTO<ClubAppearanceResponse> update(@PathVariable Long clubId,
-            @Valid @RequestBody UpdateClubAppearanceRequest request, UserContext context) {
-        return ResponseDataDTO.of(appearanceService.update(clubId, context.getUserKey(), request), "모임 테마 저장 성공");
+    public ResponseDataDTO<ClubAppearanceResponse> update(
+            @PathVariable Long clubId,
+            @Valid @RequestBody UpdateClubAppearanceRequest request,
+            UserContext context) {
+        return ResponseDataDTO.of(
+                appearanceService.update(clubId, context.getUserKey(), request), "모임 테마 저장 성공");
     }
 }

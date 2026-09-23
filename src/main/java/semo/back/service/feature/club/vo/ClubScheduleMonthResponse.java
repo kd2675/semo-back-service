@@ -11,6 +11,4 @@ public record ClubScheduleMonthResponse(
         int leadingBlankDays,
         int daysInMonth,
         int defaultSelectedDay,
-        List<ClubScheduleDayEventsResponse> days
-) {
-}
+        List<ClubScheduleDayEventsResponse> days) {}

@@ -14,6 +14,4 @@ public record ClubAdminFeedbackResponse(
         int closedCount,
         int privateCount,
         int publicCount,
-        List<ClubFeedbackSummaryResponse> items
-) {
-}
+        List<ClubFeedbackSummaryResponse> items) {}

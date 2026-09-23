@@ -150,8 +150,10 @@ public class ClubGuestController {
     }
 
     private String key(UserContext u) {
-        if (u == null || u.getUserKey() == null || u.getUserKey().isBlank())
+        if (u == null || u.getUserKey() == null || u.getUserKey().isBlank()) {
             throw new SemoException.UnauthorizedException("로그인이 필요합니다.");
+        }
+
         return u.getUserKey();
     }
 }

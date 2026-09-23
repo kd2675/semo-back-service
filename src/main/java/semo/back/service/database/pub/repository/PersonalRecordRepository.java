@@ -15,33 +15,51 @@ import semo.back.service.database.pub.entity.ProfileUser;
 /** Account-owned records. Every query resolves ownership through club_member.profile_id. */
 public interface PersonalRecordRepository extends Repository<ProfileUser, Long> {
     default long countJoinedClubs(Long profileId) {
-        return countJoinedClubsByProfiles(List.of(profileId)).stream().mapToLong(AchievementProgressRow::getValue).sum();
+        return countJoinedClubsByProfiles(List.of(profileId)).stream()
+                .mapToLong(AchievementProgressRow::getValue)
+                .sum();
     }
 
-    @Query("select count(m) from ClubMember m join Club c on c.clubId = m.clubId where m.profileId = :profileId and m.membershipStatus = 'ACTIVE' and c.active = true")
+    @Query(
+            "select count(m) from ClubMember m join Club c on c.clubId = m.clubId where m.profileId = :profileId and m.membershipStatus = 'ACTIVE' and c.active = true")
     long countActiveClubs(Long profileId);
 
     default long countVerifiedAttendance(Long profileId) {
-        return countVerifiedAttendanceByProfiles(List.of(profileId), LocalDateTime.now(java.time.ZoneId.of("Asia/Seoul"))).stream().mapToLong(AchievementProgressRow::getValue).sum();
+        return countVerifiedAttendanceByProfiles(
+                        List.of(profileId), LocalDateTime.now(java.time.ZoneId.of("Asia/Seoul")))
+                .stream()
+                .mapToLong(AchievementProgressRow::getValue)
+                .sum();
     }
 
     default long countActiveMonths(Long profileId) {
-        return countActiveMonthsByProfiles(List.of(profileId), LocalDateTime.now(java.time.ZoneId.of("Asia/Seoul"))).stream().mapToLong(AchievementProgressRow::getValue).sum();
+        return countActiveMonthsByProfiles(
+                        List.of(profileId), LocalDateTime.now(java.time.ZoneId.of("Asia/Seoul")))
+                .stream()
+                .mapToLong(AchievementProgressRow::getValue)
+                .sum();
     }
 
     default long countCompletedAssignments(Long profileId) {
-        return countCompletedAssignmentsByProfiles(List.of(profileId)).stream().mapToLong(AchievementProgressRow::getValue).sum();
+        return countCompletedAssignmentsByProfiles(List.of(profileId)).stream()
+                .mapToLong(AchievementProgressRow::getValue)
+                .sum();
     }
 
     default long sumApprovedVolunteerMinutes(Long profileId) {
-        return sumApprovedVolunteerMinutesByProfiles(List.of(profileId)).stream().mapToLong(AchievementProgressRow::getValue).sum();
+        return sumApprovedVolunteerMinutesByProfiles(List.of(profileId)).stream()
+                .mapToLong(AchievementProgressRow::getValue)
+                .sum();
     }
 
     default long countRecognitions(Long profileId) {
-        return countRecognitionsByProfiles(List.of(profileId)).stream().mapToLong(AchievementProgressRow::getValue).sum();
+        return countRecognitionsByProfiles(List.of(profileId)).stream()
+                .mapToLong(AchievementProgressRow::getValue)
+                .sum();
     }
 
-    @Query("""
+    @Query(
+            """
             select r.clubJoinRequestId as id, c.clubId as clubId, c.name as clubName,
                    case when c.active = true and c.visibilityStatus = 'PUBLIC' then true else false end as available,
                    case when c.active = true and c.visibilityStatus = 'PUBLIC' then a.themeKey else null end as themeKey
@@ -52,7 +70,8 @@ public interface PersonalRecordRepository extends Repository<ProfileUser, Long> 
             """)
     Page<PendingJoinRow> findPendingJoins(Long profileId, Pageable pageable);
 
-    String ACTIVITY_UNION = """
+    String ACTIVITY_UNION =
+            """
             select a.club_activity_log_id as id, 'ACTION' as kind, a.subject as title, a.detail_text as description,
                    a.status_code as status, a.create_date as occurredAt, c.club_id as clubId, c.name as clubName,
                    case when m.membership_status = 'ACTIVE' and c.active = true then 1 else 0 end as clubAvailable
@@ -100,11 +119,17 @@ public interface PersonalRecordRepository extends Repository<ProfileUser, Long> 
                    from qualification_event s where s.qualification_claim_id = q.qualification_claim_id and s.action_code = 'APPROVE')
             """;
 
-    @Query(value = "select * from (" + ACTIVITY_UNION + ") feed order by occurredAt desc, kind, id desc",
-            countQuery = "select count(*) from (" + ACTIVITY_UNION + ") feed", nativeQuery = true)
+    @Query(
+            value =
+                    "select * from ("
+                            + ACTIVITY_UNION
+                            + ") feed order by occurredAt desc, kind, id desc",
+            countQuery = "select count(*) from (" + ACTIVITY_UNION + ") feed",
+            nativeQuery = true)
     Page<ActivityRow> findActivity(Long profileId, Pageable pageable);
 
-    @Query("""
+    @Query(
+            """
             select q.qualificationClaimId as id, e.title as title, e.memberName as memberName,
                    q.statusCode as status, q.recognizedAt as recognizedAt, q.validUntil as validUntil,
                    c.clubId as clubId, c.name as clubName
@@ -122,43 +147,64 @@ public interface PersonalRecordRepository extends Repository<ProfileUser, Long> 
 
     interface ActivityRow {
         Long getId();
+
         String getKind();
+
         String getTitle();
+
         String getDescription();
+
         String getStatus();
+
         LocalDateTime getOccurredAt();
+
         Long getClubId();
+
         String getClubName();
+
         int getClubAvailable();
     }
 
     interface PendingJoinRow {
         Long getId();
+
         Long getClubId();
+
         String getClubName();
+
         boolean getAvailable();
+
         String getThemeKey();
     }
 
     interface RecognitionRow {
         Long getId();
+
         String getTitle();
+
         String getMemberName();
+
         String getStatus();
+
         LocalDateTime getRecognizedAt();
+
         LocalDate getValidUntil();
+
         Long getClubId();
+
         String getClubName();
     }
 
     // Shared bulk queries: activity capture and owner read repair use the same eligibility rules.
-    @Query("""
+    @Query(
+            """
             select m.profileId as profileId, count(m) as value from ClubMember m where m.profileId in :profileIds and m.joinedAt is not null
             group by m.profileId
             """)
     List<AchievementProgressRow> countJoinedClubsByProfiles(Collection<Long> profileIds);
 
-    @Query("""
+    @Query(
+            """
             select m.profileId as profileId, count(distinct e.eventId) as value from ClubEventParticipant a
             join ClubProfile p on p.clubProfileId = a.clubProfileId
             join ClubMember m on m.clubMemberId = p.clubMemberId
@@ -168,9 +214,11 @@ public interface PersonalRecordRepository extends Repository<ProfileUser, Long> 
               and e.startAt <= :now
             group by m.profileId
             """)
-    List<AchievementProgressRow> countVerifiedAttendanceByProfiles(Collection<Long> profileIds, LocalDateTime now);
+    List<AchievementProgressRow> countVerifiedAttendanceByProfiles(
+            Collection<Long> profileIds, LocalDateTime now);
 
-    @Query("""
+    @Query(
+            """
             select m.profileId as profileId, count(distinct (year(e.startAt) * 100 + month(e.startAt))) as value from ClubEventParticipant a
             join ClubProfile p on p.clubProfileId = a.clubProfileId
             join ClubMember m on m.clubMemberId = p.clubMemberId
@@ -180,9 +228,11 @@ public interface PersonalRecordRepository extends Repository<ProfileUser, Long> 
               and e.startAt <= :now
             group by m.profileId
             """)
-    List<AchievementProgressRow> countActiveMonthsByProfiles(Collection<Long> profileIds, LocalDateTime now);
+    List<AchievementProgressRow> countActiveMonthsByProfiles(
+            Collection<Long> profileIds, LocalDateTime now);
 
-    @Query("""
+    @Query(
+            """
             select m.profileId as profileId, count(distinct t.todoItemId) as value from TodoItem t
             join ClubProfile p on (p.clubProfileId = t.assignedClubProfileId or exists
                 (select a.todoItemAssigneeId from TodoItemAssignee a where a.todoItemId = t.todoItemId and a.clubProfileId = p.clubProfileId))
@@ -192,7 +242,8 @@ public interface PersonalRecordRepository extends Repository<ProfileUser, Long> 
             """)
     List<AchievementProgressRow> countCompletedAssignmentsByProfiles(Collection<Long> profileIds);
 
-    @Query("""
+    @Query(
+            """
             select m.profileId as profileId, coalesce(sum(v.recordedMinutes), 0) as value from VolunteerTimeClaim v
             join ClubProfile p on p.clubProfileId = v.clubProfileId
             join ClubMember m on m.clubMemberId = p.clubMemberId and m.clubId = v.clubId
@@ -201,7 +252,8 @@ public interface PersonalRecordRepository extends Repository<ProfileUser, Long> 
             """)
     List<AchievementProgressRow> sumApprovedVolunteerMinutesByProfiles(Collection<Long> profileIds);
 
-    @Query("""
+    @Query(
+            """
             select m.profileId as profileId, count(q) as value from QualificationClaim q
             join ClubProfile p on p.clubProfileId = q.claimantClubProfileId
             join ClubMember m on m.clubMemberId = p.clubMemberId and m.clubId = q.clubId
@@ -210,5 +262,4 @@ public interface PersonalRecordRepository extends Repository<ProfileUser, Long> 
             group by m.profileId
             """)
     List<AchievementProgressRow> countRecognitionsByProfiles(Collection<Long> profileIds);
-
 }

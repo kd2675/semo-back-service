@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+
 import semo.back.service.database.pub.entity.ClubEventParticipant;
 
 public interface ClubEventParticipantRepository extends JpaRepository<ClubEventParticipant, Long> {
@@ -17,18 +18,18 @@ public interface ClubEventParticipantRepository extends JpaRepository<ClubEventP
     Optional<ClubEventParticipant> findByEventIdAndClubProfileId(Long eventId, Long clubProfileId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
+    @Query(
+            """
             select participant
             from ClubEventParticipant participant
             where participant.eventId = :eventId
               and participant.clubProfileId = :clubProfileId
             """)
     Optional<ClubEventParticipant> findForUpdateByEventIdAndClubProfileId(
-            @Param("eventId") Long eventId,
-            @Param("clubProfileId") Long clubProfileId
-    );
+            @Param("eventId") Long eventId, @Param("clubProfileId") Long clubProfileId);
 
-    @Query("""
+    @Query(
+            """
             select count(participant)
             from ClubEventParticipant participant, ClubScheduleEvent event
             where participant.eventId = event.eventId

@@ -5,6 +5,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+
 import semo.back.service.database.pub.entity.ClubGrowthCore;
 
 import java.time.LocalDateTime;
@@ -19,7 +20,8 @@ public interface ClubGrowthCoreRepository extends JpaRepository<ClubGrowthCore, 
     @Query("select core from ClubGrowthCore core where core.clubId = :clubId")
     Optional<ClubGrowthCore> findForUpdate(Long clubId);
 
-    @Query("""
+    @Query(
+            """
             select core.clubId
             from ClubGrowthCore core
             where core.lastProjectedAt is null

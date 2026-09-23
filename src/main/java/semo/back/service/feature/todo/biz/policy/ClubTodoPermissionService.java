@@ -3,6 +3,7 @@ package semo.back.service.feature.todo.biz.policy;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import semo.back.service.feature.club.biz.policy.ClubAccessResolver;
 import semo.back.service.feature.clubfeature.biz.ClubFeatureService;
 import semo.back.service.feature.position.biz.ClubCapability;
@@ -25,6 +26,7 @@ public class ClubTodoPermissionService {
         if (access.isAdmin()) {
             return true;
         }
+
         return hasRolePermission(access, ClubPositionPermissionEvaluator.PERMISSION_TODO_VIEW);
     }
 
@@ -32,6 +34,7 @@ public class ClubTodoPermissionService {
         if (access.isAdmin()) {
             return true;
         }
+
         return hasRolePermission(access, ClubPositionPermissionEvaluator.PERMISSION_TODO_CREATE);
     }
 
@@ -39,6 +42,7 @@ public class ClubTodoPermissionService {
         if (access.isAdmin()) {
             return true;
         }
+
         return hasRolePermission(access, ClubPositionPermissionEvaluator.PERMISSION_TODO_ASSIGN);
     }
 
@@ -46,17 +50,22 @@ public class ClubTodoPermissionService {
         if (access.isAdmin()) {
             return true;
         }
-        return hasRolePermission(access, ClubPositionPermissionEvaluator.PERMISSION_TODO_MANAGE_STATUS);
+
+        return hasRolePermission(
+                access, ClubPositionPermissionEvaluator.PERMISSION_TODO_MANAGE_STATUS);
     }
 
     public boolean canDeleteTodo(ClubAccessResolver.ClubAccess access) {
         if (access.isAdmin()) {
             return true;
         }
-        return hasRolePermission(access, ClubPositionPermissionEvaluator.PERMISSION_TODO_DELETE_ANY);
+
+        return hasRolePermission(
+                access, ClubPositionPermissionEvaluator.PERMISSION_TODO_DELETE_ANY);
     }
 
-    private boolean hasRolePermission(ClubAccessResolver.ClubAccess access, ClubCapability capability) {
+    private boolean hasRolePermission(
+            ClubAccessResolver.ClubAccess access, ClubCapability capability) {
         return clubPositionPermissionEvaluator.hasPermission(access, capability);
     }
 }

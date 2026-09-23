@@ -15,10 +15,15 @@ public class ClubNumberGenerator {
      */
     public String next() {
         StringBuilder digits = new StringBuilder(16);
+
         do {
             digits.setLength(0);
-            for (int i = 0; i < 16; i++) digits.append(random.nextInt(10));
+
+            for (int i = 0; i < 16; i++) {
+                digits.append(random.nextInt(10));
+            }
         } while (digits.toString().equals("0000000000000000"));
+
         return digits.toString();
     }
 }

@@ -32,36 +32,43 @@ class AttendanceQrPollMigrationTest {
                     c,
                     sql(
                             "CREATE TABLE club_schedule_event(event_id BIGINT PRIMARY KEY);CREATE"
-                                + " TABLE club_profile(club_profile_id BIGINT PRIMARY KEY);CREATE"
-                                + " TABLE club_schedule_vote(vote_id BIGINT PRIMARY KEY);INSERT"
-                                + " INTO club_schedule_event VALUES(1);INSERT INTO club_profile"
-                                + " VALUES(2);INSERT INTO club_schedule_vote VALUES(3);"));
+                                    + " TABLE club_profile(club_profile_id BIGINT PRIMARY KEY);CREATE"
+                                    + " TABLE club_schedule_vote(vote_id BIGINT PRIMARY KEY);INSERT"
+                                    + " INTO club_schedule_event VALUES(1);INSERT INTO club_profile"
+                                    + " VALUES(2);INSERT INTO club_schedule_vote VALUES(3);"));
+
             String migration = new String(ddl.readAllBytes(), StandardCharsets.UTF_8);
+
             ScriptUtils.executeSqlScript(c, sql(migration));
             ScriptUtils.executeSqlScript(
                     c,
                     sql(
                             "INSERT INTO schedule_attendance_qr"
-                                + " VALUES(1,'hash',2,current_timestamp,current_timestamp,current_timestamp);INSERT"
-                                + " INTO schedule_vote_reminder"
-                                + " VALUES(3,true,10,1,null,0,null,current_timestamp,current_timestamp);"));
+                                    + " VALUES(1,'hash',2,current_timestamp,current_timestamp,current_timestamp);INSERT"
+                                    + " INTO schedule_vote_reminder"
+                                    + " VALUES(3,true,10,1,null,0,null,current_timestamp,current_timestamp);"));
             ScriptUtils.executeSqlScript(c, sql(migration));
+
             try (var st = c.createStatement();
                     var rows =
                             st.executeQuery(
                                     "SELECT (SELECT COUNT(*) FROM schedule_attendance_qr)+(SELECT"
-                                        + " COUNT(*) FROM schedule_vote_reminder)")) {
+                                            + " COUNT(*) FROM schedule_vote_reminder)")) {
                 rows.next();
+
                 assertThat(rows.getInt(1)).isEqualTo(2);
             }
+
             ScriptUtils.executeSqlScript(
                     c, sql("DELETE FROM club_schedule_event;DELETE FROM club_schedule_vote;"));
+
             try (var st = c.createStatement();
                     var rows =
                             st.executeQuery(
                                     "SELECT (SELECT COUNT(*) FROM schedule_attendance_qr)+(SELECT"
-                                        + " COUNT(*) FROM schedule_vote_reminder)")) {
+                                            + " COUNT(*) FROM schedule_vote_reminder)")) {
                 rows.next();
+
                 assertThat(rows.getInt(1)).isZero();
             }
         }
@@ -78,6 +85,7 @@ class AttendanceQrPollMigrationTest {
                     new String(ddl.readAllBytes(), StandardCharsets.UTF_8)
                             .replaceAll("(?m)^--.*$", "")
                             .strip();
+
             assertThat(new String(all.readAllBytes(), StandardCharsets.UTF_8)).contains(expected);
         }
     }

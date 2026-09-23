@@ -29,6 +29,4 @@ public record DecisionRecordResponse(
         LocalDateTime updatedAt,
         List<DecisionParticipantResponse> participants,
         List<DecisionResourceLinkResponse> resourceLinks,
-        DecisionFollowUpSummaryResponse followUpSummary
-) {
-}
+        DecisionFollowUpSummaryResponse followUpSummary) {}

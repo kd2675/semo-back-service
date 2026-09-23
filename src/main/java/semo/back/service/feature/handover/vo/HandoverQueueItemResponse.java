@@ -9,6 +9,4 @@ public record HandoverQueueItemResponse(
         String statusLabel,
         LocalDateTime dueAt,
         String targetPath,
-        boolean urgent
-) {
-}
+        boolean urgent) {}

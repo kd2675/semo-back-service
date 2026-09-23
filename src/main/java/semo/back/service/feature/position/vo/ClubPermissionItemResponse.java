@@ -5,6 +5,4 @@ public record ClubPermissionItemResponse(
         String displayName,
         String description,
         String ownershipScope,
-        boolean sensitive
-) {
-}
+        boolean sensitive) {}

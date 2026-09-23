@@ -15,7 +15,11 @@ import static org.mockito.Mockito.when;
 
 class ClubActivityAspectTest {
     private final ClubActivityRecorder recorder = mock(ClubActivityRecorder.class);
-    private final ClubActivityAspect aspect = new ClubActivityAspect(recorder, mock(semo.back.service.feature.position.biz.PositionActivityRecorder.class), mock(ClubGrowthCoreRefreshCoordinator.class));
+    private final ClubActivityAspect aspect =
+            new ClubActivityAspect(
+                    recorder,
+                    mock(semo.back.service.feature.position.biz.PositionActivityRecorder.class),
+                    mock(ClubGrowthCoreRefreshCoordinator.class));
 
     @AfterEach
     void clearTransaction() {
@@ -33,20 +37,31 @@ class ClubActivityAspectTest {
     @Test
     void recordActivity_rollbackCompleted_recordsFailureInSeparateTransaction() throws Throwable {
         var request = new org.springframework.mock.web.MockHttpServletRequest();
+
         request.setAttribute(ClubUsageContext.ATTRIBUTE, "ADMIN");
-        org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(new org.springframework.web.context.request.ServletRequestAttributes(request));
+        org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+                new org.springframework.web.context.request.ServletRequestAttributes(request));
         beginTransaction();
         failActivity();
         org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
         TransactionSynchronizationManager.getSynchronizations()
-                .forEach(sync -> sync.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
-        verify(recorder).recordFailureSafely(1L, "actor", "직책관리", "직책관리 작업에 실패했습니다.", "stale preview", "ADMIN");
+                .forEach(
+                        sync ->
+                                sync.afterCompletion(
+                                        TransactionSynchronization.STATUS_ROLLED_BACK));
+
+        verify(recorder)
+                .recordFailureSafely(
+                        1L, "actor", "직책관리", "직책관리 작업에 실패했습니다.", "stale preview", "ADMIN");
     }
 
     @Test
     void recordActivity_failureWithoutTransaction_recordsImmediately() throws Throwable {
         failActivity();
-        verify(recorder).recordFailureSafely(1L, "actor", "직책관리", "직책관리 작업에 실패했습니다.", "stale preview", null);
+
+        verify(recorder)
+                .recordFailureSafely(
+                        1L, "actor", "직책관리", "직책관리 작업에 실패했습니다.", "stale preview", null);
     }
 
     private void beginTransaction() {
@@ -56,9 +71,11 @@ class ClubActivityAspectTest {
 
     private void failActivity() throws Throwable {
         ProceedingJoinPoint point = mock(ProceedingJoinPoint.class);
-        when(point.getArgs()).thenReturn(new Object[]{1L, "actor"});
+        when(point.getArgs()).thenReturn(new Object[] {1L, "actor"});
         when(point.proceed()).thenThrow(new IllegalStateException("stale preview"));
-        RecordClubActivity annotation = Fixture.class.getDeclaredMethod("change").getAnnotation(RecordClubActivity.class);
+        RecordClubActivity annotation =
+                Fixture.class.getDeclaredMethod("change").getAnnotation(RecordClubActivity.class);
+
         try {
             aspect.recordActivity(point, annotation);
         } catch (IllegalStateException expected) {

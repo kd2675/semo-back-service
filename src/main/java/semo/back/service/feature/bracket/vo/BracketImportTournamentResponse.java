@@ -8,6 +8,4 @@ public record BracketImportTournamentResponse(
         String summaryText,
         String tournamentPeriodLabel,
         int participantCount,
-        List<BracketImportParticipantCandidateResponse> participants
-) {
-}
+        List<BracketImportParticipantCandidateResponse> participants) {}

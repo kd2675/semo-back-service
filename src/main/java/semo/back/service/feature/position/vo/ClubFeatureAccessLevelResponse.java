@@ -7,6 +7,4 @@ public record ClubFeatureAccessLevelResponse(
         String displayName,
         String description,
         int policyVersion,
-        List<String> permissionKeys
-) {
-}
+        List<String> permissionKeys) {}

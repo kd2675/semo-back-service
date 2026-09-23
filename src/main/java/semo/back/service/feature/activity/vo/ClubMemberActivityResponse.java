@@ -9,6 +9,4 @@ public record ClubMemberActivityResponse(
         List<ClubMemberActivityEntryResponse> entries,
         String nextCursorCreatedAt,
         Long nextCursorActivityId,
-        boolean hasNext
-) {
-}
+        boolean hasNext) {}

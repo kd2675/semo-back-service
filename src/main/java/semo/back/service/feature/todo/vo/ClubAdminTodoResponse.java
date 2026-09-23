@@ -22,7 +22,7 @@ public record ClubAdminTodoResponse(
         List<TodoSummaryResponse> items,
         Long nextCursorTodoItemId,
         boolean hasNext,
-        List<PositionOption> availablePositions
-) {
+        List<PositionOption> availablePositions) {
+
     public record PositionOption(Long id, String name) {}
 }

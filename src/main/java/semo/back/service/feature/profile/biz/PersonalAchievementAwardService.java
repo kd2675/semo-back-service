@@ -28,6 +28,7 @@ import semo.back.service.feature.profile.biz.PersonalAchievementCatalog.Metric;
 @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
 public class PersonalAchievementAwardService {
     private static final int BATCH_SIZE = 100;
+
     private final ProfileUserRepository profiles;
     private final PersonalAchievementRepository awards;
     private final PersonalAchievementProgressService progress;
@@ -41,14 +42,19 @@ public class PersonalAchievementAwardService {
      */
     public List<Long> lockOwners(Collection<Long> profileIds) {
         if (TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
-            throw new IllegalStateException("Personal achievement capture requires a writable transaction");
+            throw new IllegalStateException(
+                    "Personal achievement capture requires a writable transaction");
         }
+
         var ordered = profileIds.stream().distinct().sorted().toList();
         var existing = new ArrayList<Long>();
+
         for (int from = 0; from < ordered.size(); from += BATCH_SIZE) {
-            profiles.lockAchievementOwners(ordered.subList(from, Math.min(from + BATCH_SIZE, ordered.size())))
+            profiles.lockAchievementOwners(
+                            ordered.subList(from, Math.min(from + BATCH_SIZE, ordered.size())))
                     .forEach(p -> existing.add(p.getProfileId()));
         }
+
         return existing;
     }
 
@@ -62,21 +68,48 @@ public class PersonalAchievementAwardService {
     public Map<Long, EnumMap<Metric, Long>> captureLocked(List<Long> owners, Set<Metric> metrics) {
         var result = new LinkedHashMap<Long, EnumMap<Metric, Long>>();
         var now = LocalDateTime.now(ZoneId.of("Asia/Seoul"));
+
         for (int from = 0; from < owners.size(); from += BATCH_SIZE) {
             var batch = owners.subList(from, Math.min(from + BATCH_SIZE, owners.size()));
             var values = progress.load(batch, metrics, now);
             var existing = new HashSet<String>();
-            awards.findByProfileIdIn(batch).forEach(a -> existing.add(a.getProfileId() + ":" + a.getChallengeId()));
+
+            awards.findByProfileIdIn(batch)
+                    .forEach(a -> existing.add(a.getProfileId() + ":" + a.getChallengeId()));
+
             var earned = new ArrayList<PersonalAchievement>();
-            values.forEach((profileId, counts) -> PersonalAchievementCatalog.DEFINITIONS.stream()
-                    .filter(d -> metrics.contains(d.metric()))
-                    .filter(d -> counts.getOrDefault(d.metric(), 0L) >= d.target())
-                    .filter(d -> !existing.contains(profileId + ":" + d.id()))
-                    .forEach(d -> earned.add(new PersonalAchievement(profileId, d.id(), d.title(), d.description(), d.rewardType(),
-                            d.category(), d.metric().name(), counts.get(d.metric()), d.target(), d.unit(), d.tier(), d.evidenceLabel(), now))));
-            if (!earned.isEmpty()) awards.saveAll(earned);
+
+            values.forEach(
+                    (profileId, counts) ->
+                            PersonalAchievementCatalog.DEFINITIONS.stream()
+                                    .filter(d -> metrics.contains(d.metric()))
+                                    .filter(d -> counts.getOrDefault(d.metric(), 0L) >= d.target())
+                                    .filter(d -> !existing.contains(profileId + ":" + d.id()))
+                                    .forEach(
+                                            d ->
+                                                    earned.add(
+                                                            new PersonalAchievement(
+                                                                    profileId,
+                                                                    d.id(),
+                                                                    d.title(),
+                                                                    d.description(),
+                                                                    d.rewardType(),
+                                                                    d.category(),
+                                                                    d.metric().name(),
+                                                                    counts.get(d.metric()),
+                                                                    d.target(),
+                                                                    d.unit(),
+                                                                    d.tier(),
+                                                                    d.evidenceLabel(),
+                                                                    now))));
+
+            if (!earned.isEmpty()) {
+                awards.saveAll(earned);
+            }
+
             result.putAll(values);
         }
+
         return result;
     }
 

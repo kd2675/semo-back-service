@@ -10,6 +10,4 @@ public record ClubJoinRequestInboxItemResponse(
         String requestMessage,
         String requestedAt,
         String requestedAtLabel,
-        String requestStatus
-) {
-}
+        String requestStatus) {}

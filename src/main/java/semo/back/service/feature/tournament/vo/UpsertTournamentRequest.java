@@ -21,6 +21,4 @@ public record UpsertTournamentRequest(
         @Size(max = 10) String feeCurrencyCode,
         Boolean postToBoard,
         Boolean postToCalendar,
-        Boolean pinned
-) {
-}
+        Boolean pinned) {}

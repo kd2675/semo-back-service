@@ -12,16 +12,16 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 @Entity
 @Table(
         name = "decision_participant",
-        uniqueConstraints = @UniqueConstraint(
-                name = "uk_decision_participant_profile",
-                columnNames = {"decision_record_id", "club_profile_id"}
-        )
-)
+        uniqueConstraints =
+                @UniqueConstraint(
+                        name = "uk_decision_participant_profile",
+                        columnNames = {"decision_record_id", "club_profile_id"}))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor

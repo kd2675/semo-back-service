@@ -10,7 +10,12 @@ import org.hibernate.annotations.Immutable;
 import semo.back.service.common.jpa.CommonDateEntity;
 
 @Entity
-@Table(name = "locker_operation", uniqueConstraints = @UniqueConstraint(name = "uk_locker_operation_key", columnNames = {"club_id", "operation_key"}))
+@Table(
+        name = "locker_operation",
+        uniqueConstraints =
+                @UniqueConstraint(
+                        name = "uk_locker_operation_key",
+                        columnNames = {"club_id", "operation_key"}))
 @Getter
 @Builder
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -21,15 +26,19 @@ public class LockerOperation extends CommonDateEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "locker_operation_id")
     private Long lockerOperationId;
+
     @Column(name = "club_id", nullable = false)
     private Long clubId;
+
     @Column(name = "operation_key", nullable = false, length = 36)
     private String operationKey;
+
     @Column(name = "payload_hash", nullable = false, length = 64)
     private String payloadHash;
+
     @Column(name = "actor_club_profile_id", nullable = false)
     private Long actorClubProfileId;
+
     @Column(name = "locker_event_id", nullable = false)
     private Long lockerEventId;
-
 }

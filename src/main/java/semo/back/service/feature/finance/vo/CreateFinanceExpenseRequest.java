@@ -15,16 +15,15 @@ public record CreateFinanceExpenseRequest(
         @Size(max = 1000) String note,
         Long financePeriodId,
         Long financeAccountId,
-        Long linkedScheduleEventId
-) {
+        Long linkedScheduleEventId) {
+
     public CreateFinanceExpenseRequest(
             String title,
             String categoryCode,
             BigDecimal amount,
             String spentAt,
             String relatedEventName,
-            String note
-    ) {
+            String note) {
         this(title, categoryCode, amount, spentAt, relatedEventName, note, null, null, null);
     }
 }

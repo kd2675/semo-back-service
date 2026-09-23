@@ -1,7 +1,9 @@
 package semo.back.service.database.pub.entity;
 
 import semo.back.service.common.jpa.CommonDateEntity;
+
 import java.time.LocalDateTime;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -55,5 +57,4 @@ public class GroupBuyCampaign extends CommonDateEntity {
 
     @Column(name = "cancel_reason", nullable = false, length = 500)
     private String cancelReason;
-
 }

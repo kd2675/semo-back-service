@@ -6,6 +6,4 @@ public record ApplyClubOperationTemplateResponse(
         Long todoItemId,
         int checklistItemCount,
         String dueAt,
-        String targetPath
-) {
-}
+        String targetPath) {}

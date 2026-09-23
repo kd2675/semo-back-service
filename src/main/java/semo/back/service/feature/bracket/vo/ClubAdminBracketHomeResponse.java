@@ -13,6 +13,4 @@ public record ClubAdminBracketHomeResponse(
         int pendingBracketCount,
         int approvedBracketCount,
         int rejectedBracketCount,
-        List<BracketSummaryResponse> brackets
-) {
-}
+        List<BracketSummaryResponse> brackets) {}

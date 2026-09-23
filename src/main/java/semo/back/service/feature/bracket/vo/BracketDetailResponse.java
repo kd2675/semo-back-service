@@ -28,6 +28,4 @@ public record BracketDetailResponse(
         boolean canDelete,
         boolean canReview,
         List<BracketParticipantResponse> participants,
-        List<BracketRoundResponse> rounds
-) {
-}
+        List<BracketRoundResponse> rounds) {}

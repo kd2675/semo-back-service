@@ -12,12 +12,15 @@ CREATE TABLE IF NOT EXISTS consumable_item (
     active BIT NOT NULL DEFAULT TRUE,
     create_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     update_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
     CONSTRAINT uk_consumable_item_club UNIQUE (consumable_item_id, club_id),
-    CONSTRAINT fk_consumable_item_club FOREIGN KEY (club_id) REFERENCES club(club_id),
+    CONSTRAINT fk_consumable_item_club FOREIGN KEY (club_id) REFERENCES club (club_id),
+
     CONSTRAINT ck_consumable_item_quantity CHECK (quantity BETWEEN 0 AND 1000000),
     CONSTRAINT ck_consumable_item_threshold CHECK (low_stock_threshold BETWEEN 0 AND 1000000),
+
     INDEX idx_consumable_item_catalog (club_id, active, consumable_item_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 CREATE TABLE IF NOT EXISTS consumable_request (
     consumable_request_id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -34,16 +37,20 @@ CREATE TABLE IF NOT EXISTS consumable_request (
     processed_at DATETIME NULL,
     create_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     update_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
     CONSTRAINT uk_consumable_request_resource UNIQUE (consumable_request_id, consumable_item_id, club_id),
-    CONSTRAINT fk_consumable_request_item FOREIGN KEY (consumable_item_id, club_id) REFERENCES consumable_item(consumable_item_id, club_id),
-    CONSTRAINT fk_consumable_request_requester FOREIGN KEY (requester_club_profile_id) REFERENCES club_profile(club_profile_id),
-    CONSTRAINT fk_consumable_request_processor FOREIGN KEY (processed_by_club_profile_id) REFERENCES club_profile(club_profile_id),
+    CONSTRAINT fk_consumable_request_item FOREIGN KEY (consumable_item_id, club_id) REFERENCES consumable_item (consumable_item_id, club_id),
+
+    CONSTRAINT fk_consumable_request_requester FOREIGN KEY (requester_club_profile_id) REFERENCES club_profile (club_profile_id),
+    CONSTRAINT fk_consumable_request_processor FOREIGN KEY (processed_by_club_profile_id) REFERENCES club_profile (club_profile_id),
+
     CONSTRAINT ck_consumable_request_quantity CHECK (quantity BETWEEN 1 AND 1000000),
-    CONSTRAINT ck_consumable_request_status CHECK (status_code IN ('REQUESTED','FULFILLED','REJECTED','CANCELLED')),
+    CONSTRAINT ck_consumable_request_status CHECK (status_code IN ('REQUESTED', 'FULFILLED', 'REJECTED', 'CANCELLED')),
+
     INDEX idx_consumable_request_queue (club_id, status_code, consumable_request_id),
     INDEX idx_consumable_request_member (club_id, requester_club_profile_id, consumable_request_id),
     INDEX idx_consumable_request_item (consumable_item_id, status_code)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 CREATE TABLE IF NOT EXISTS consumable_movement (
     actor_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
@@ -63,16 +70,37 @@ CREATE TABLE IF NOT EXISTS consumable_movement (
     actor_club_profile_id BIGINT NOT NULL,
     create_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     update_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
     CONSTRAINT uk_consumable_movement_operation UNIQUE (club_id, operation_key),
     CONSTRAINT uk_consumable_movement_request UNIQUE (consumable_request_id),
-    CONSTRAINT fk_consumable_movement_item FOREIGN KEY (consumable_item_id, club_id) REFERENCES consumable_item(consumable_item_id, club_id),
-    CONSTRAINT fk_consumable_movement_request FOREIGN KEY (consumable_request_id, consumable_item_id, club_id) REFERENCES consumable_request(consumable_request_id, consumable_item_id, club_id),
-    CONSTRAINT fk_consumable_movement_actor FOREIGN KEY (actor_club_profile_id) REFERENCES club_profile(club_profile_id),
-    CONSTRAINT ck_consumable_movement_type CHECK (type_code IN ('RECEIPT','ADJUSTMENT','FULFILLMENT')),
+
+    CONSTRAINT fk_consumable_movement_item FOREIGN KEY (consumable_item_id, club_id) REFERENCES consumable_item (consumable_item_id, club_id),
+    CONSTRAINT fk_consumable_movement_request FOREIGN KEY (consumable_request_id, consumable_item_id, club_id) REFERENCES consumable_request (consumable_request_id, consumable_item_id, club_id),
+
+    CONSTRAINT fk_consumable_movement_actor FOREIGN KEY (actor_club_profile_id) REFERENCES club_profile (club_profile_id),
+    CONSTRAINT ck_consumable_movement_type CHECK (type_code IN ('RECEIPT', 'ADJUSTMENT', 'FULFILLMENT')),
+
     CONSTRAINT ck_consumable_movement_quantity CHECK (quantity BETWEEN 0 AND 1000000),
-    CONSTRAINT ck_consumable_movement_expected CHECK (expected_quantity IS NULL OR expected_quantity BETWEEN 0 AND 1000000),
-    CONSTRAINT ck_consumable_movement_delta CHECK (delta BETWEEN -1000000 AND 1000000 AND delta <> 0),
+    CONSTRAINT ck_consumable_movement_expected CHECK (
+        expected_quantity IS NULL
+        OR expected_quantity BETWEEN 0 AND 1000000
+    ),
+    CONSTRAINT ck_consumable_movement_delta CHECK (
+        delta BETWEEN -1000000 AND 1000000
+        AND delta <> 0
+    ),
     CONSTRAINT ck_consumable_movement_balance CHECK (balance_after BETWEEN 0 AND 1000000),
-    CONSTRAINT ck_consumable_movement_request_type CHECK ((type_code = 'FULFILLMENT' AND consumable_request_id IS NOT NULL AND delta < 0) OR (type_code IN ('RECEIPT','ADJUSTMENT') AND consumable_request_id IS NULL)),
+
+    CONSTRAINT ck_consumable_movement_request_type CHECK (
+        (
+            type_code = 'FULFILLMENT'
+            AND consumable_request_id IS NOT NULL
+            AND delta < 0
+        )
+        OR (
+            type_code IN ('RECEIPT', 'ADJUSTMENT')
+            AND consumable_request_id IS NULL
+        )
+    ),
     INDEX idx_consumable_movement_history (club_id, consumable_item_id, consumable_movement_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;

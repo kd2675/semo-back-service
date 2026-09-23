@@ -11,6 +11,4 @@ public record CreateOperatingTermRequest(
         @NotBlank @Size(max = 20) String termType,
         @NotNull LocalDate startDate,
         @NotNull LocalDate endDate,
-        @Size(max = 1000) String description
-) {
-}
+        @Size(max = 1000) String description) {}

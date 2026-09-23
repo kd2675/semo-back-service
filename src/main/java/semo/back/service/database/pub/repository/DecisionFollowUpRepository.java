@@ -11,7 +11,9 @@ import semo.back.service.database.pub.entity.DecisionRecord;
 
 /** Current progress is derived separately from the immutable confirmed decision content. */
 public interface DecisionFollowUpRepository extends Repository<DecisionRecord, Long> {
-    @Query(value = """
+    @Query(
+            value =
+                    """
             select d.decision_record_id as decisionRecordId,
                    count(t.todo_item_id) as totalCount,
                    sum(case when t.status_code = 'COMPLETED' then 1 else 0 end) as completedCount,
@@ -27,13 +29,17 @@ public interface DecisionFollowUpRepository extends Repository<DecisionRecord, L
             where d.club_id = :clubId and d.deleted = false
               and d.decision_record_id in :recordIds and t.status_code <> 'CANCELED'
             group by d.decision_record_id
-            """, nativeQuery = true)
+            """,
+            nativeQuery = true)
     List<Progress> findProgress(Long clubId, Collection<Long> recordIds, LocalDateTime now);
 
     interface Progress {
         Long getDecisionRecordId();
+
         long getTotalCount();
+
         long getCompletedCount();
+
         long getOverdueCount();
     }
 }

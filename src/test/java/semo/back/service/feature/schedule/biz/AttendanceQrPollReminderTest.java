@@ -23,6 +23,7 @@ import semo.back.service.feature.profile.biz.ProfileUserService;
 import semo.back.service.feature.schedule.vo.*;
 
 import static org.assertj.core.api.Assertions.*;
+
 import static semo.back.service.support.TestCatalogSeeder.seedFeatureCatalogs;
 
 @SpringBootTest
@@ -50,8 +51,12 @@ class AttendanceQrPollReminderTest {
 
     @BeforeEach
     void setup() {
-        if (catalogs.count() == 0) seedFeatureCatalogs(catalogs);
+        if (catalogs.count() == 0) {
+            seedFeatureCatalogs(catalogs);
+        }
+
         String id = UUID.randomUUID().toString();
+
         owner = "qr-o-" + id;
         first = "qr-a-" + id;
         second = "qr-b-" + id;
@@ -91,6 +96,7 @@ class AttendanceQrPollReminderTest {
                                 .membershipStatus("ACTIVE")
                                 .joinedAt(LocalDateTime.now())
                                 .build());
+
         clubProfiles.save(
                 ClubProfile.builder().clubMemberId(m.getClubMemberId()).displayName("회원").build());
     }
@@ -111,6 +117,7 @@ class AttendanceQrPollReminderTest {
 
     void dormant(String key) {
         var m = members.findByClubIdAndProfileId(clubId, profile(key)).orElseThrow();
+
         m.updateMembershipStatus("DORMANT");
         members.save(m);
     }
@@ -169,6 +176,7 @@ class AttendanceQrPollReminderTest {
 
     Clock at(LocalDateTime time) {
         var zone = ZoneId.of("Asia/Seoul");
+
         return Clock.fixed(time.atZone(zone).toInstant(), zone);
     }
 
@@ -192,6 +200,7 @@ class AttendanceQrPollReminderTest {
                         .options()
                         .getFirst()
                         .voteOptionId();
+
         schedules.submitScheduleVoteSelection(
                 clubId, voteId, who, new SubmitScheduleVoteSelectionRequest(option));
     }
@@ -200,16 +209,22 @@ class AttendanceQrPollReminderTest {
     void qr_confirmedMember_checksInToExistingLedger() {
         going(first);
         qr.checkIn(clubId, eventId, first, token());
+
         assertThat(participant(first).getAttendanceStatus()).isEqualTo("PRESENT");
     }
 
     @Test
     void qr_repeatedConfirmation_preservesFirstTimestamp() {
         going(first);
+
         var t = token();
+
         qr.checkIn(clubId, eventId, first, t);
+
         var before = participant(first).getCheckedInAt();
+
         qr.checkIn(clubId, eventId, first, t);
+
         assertThat(participant(first).getCheckedInAt()).isEqualTo(before);
     }
 
@@ -217,6 +232,7 @@ class AttendanceQrPollReminderTest {
     void qr_verifier_isIssuingOperator() {
         going(first);
         qr.checkIn(clubId, eventId, first, token());
+
         assertThat(participant(first).getVerifiedByClubProfileId()).isEqualTo(clubProfile(owner));
     }
 
@@ -224,12 +240,14 @@ class AttendanceQrPollReminderTest {
     void qr_preview_doesNotMarkAttendance() {
         going(first);
         qr.preview(clubId, eventId, first, token());
+
         assertThat(participant(first).getAttendanceStatus()).isNull();
     }
 
     @Test
     void qr_onlyHashIsStored_andStatusNeverReturnsToken() {
         var issued = qr.issue(clubId, eventId, owner);
+
         assertThat(
                         List.of(
                                 sessions.findById(eventId)
@@ -243,6 +261,7 @@ class AttendanceQrPollReminderTest {
     @Test
     void qr_expiry_roundTripsExactly() {
         var issued = qr.issue(clubId, eventId, owner);
+
         assertThat(qr.status(clubId, eventId, owner).expiresAt()).isEqualTo(issued.expiresAt());
     }
 
@@ -261,6 +280,7 @@ class AttendanceQrPollReminderTest {
     void qr_waitlisted_cannotBypassCapacity() {
         going(owner);
         going(first);
+
         assertThatThrownBy(() -> qr.checkIn(clubId, eventId, first, token()))
                 .hasMessageContaining("대기");
     }
@@ -274,6 +294,7 @@ class AttendanceQrPollReminderTest {
                 clubProfile(first),
                 owner,
                 new UpdateScheduleEventAttendanceRequest("ABSENT", "확인"));
+
         assertThatThrownBy(() -> qr.checkIn(clubId, eventId, first, token()))
                 .hasMessageContaining("변경할 수 없습니다");
     }
@@ -288,14 +309,18 @@ class AttendanceQrPollReminderTest {
                 owner,
                 new UpdateScheduleEventAttendanceRequest("LATE", "지각"));
         qr.checkIn(clubId, eventId, first, token());
+
         assertThat(participant(first).getAttendanceStatus()).isEqualTo("LATE");
     }
 
     @Test
     void qr_regeneration_invalidatesOldToken() {
         going(first);
+
         var old = token();
+
         token();
+
         assertThatThrownBy(() -> qr.checkIn(clubId, eventId, first, old))
                 .hasMessageContaining("만료");
     }
@@ -303,26 +328,35 @@ class AttendanceQrPollReminderTest {
     @Test
     void qr_revocation_invalidatesToken() {
         going(first);
+
         var t = token();
+
         qr.revoke(clubId, eventId, owner);
+
         assertThatThrownBy(() -> qr.checkIn(clubId, eventId, first, t)).hasMessageContaining("만료");
     }
 
     @Test
     void qr_expiredToken_rejected() {
         going(first);
+
         var t = token();
         var s = sessions.findById(eventId).orElseThrow();
+
         s.revoke(LocalDateTime.now(ZoneId.of("Asia/Seoul")).minusSeconds(1));
         sessions.save(s);
+
         assertThatThrownBy(() -> qr.checkIn(clubId, eventId, first, t)).hasMessageContaining("만료");
     }
 
     @Test
     void qr_featureOff_rejected() {
         going(first);
+
         var t = token();
+
         enable("SCHEDULE_MANAGE", "POLL");
+
         assertThatThrownBy(() -> qr.checkIn(clubId, eventId, first, t))
                 .isInstanceOf(RuntimeException.class);
     }
@@ -330,16 +364,22 @@ class AttendanceQrPollReminderTest {
     @Test
     void qr_issuerDormant_rejected() {
         going(first);
+
         var t = token();
+
         dormant(owner);
+
         assertThatThrownBy(() -> qr.checkIn(clubId, eventId, first, t)).hasMessageContaining("만료");
     }
 
     @Test
     void qr_memberDormant_rejected() {
         going(first);
+
         var t = token();
+
         dormant(first);
+
         assertThatThrownBy(() -> qr.checkIn(clubId, eventId, first, t))
                 .isInstanceOf(RuntimeException.class);
     }
@@ -354,6 +394,7 @@ class AttendanceQrPollReminderTest {
                                 eventRequest(
                                         LocalDate.now(ZoneId.of("Asia/Seoul")).plusDays(1), null))
                         .eventId();
+
         assertThatThrownBy(() -> token()).hasMessageContaining("진행 날짜");
     }
 
@@ -361,13 +402,16 @@ class AttendanceQrPollReminderTest {
     void qr_deletedEvent_deletesSession() {
         token();
         schedules.deleteScheduleEvent(clubId, eventId, owner);
+
         assertThat(sessions.existsById(eventId)).isFalse();
     }
 
     @Test
     void qr_differentEvent_rejected() {
         going(first);
+
         var t = token();
+
         eventId =
                 schedules
                         .createScheduleEvent(
@@ -376,12 +420,14 @@ class AttendanceQrPollReminderTest {
                                 eventRequest(LocalDate.now(ZoneId.of("Asia/Seoul")), null))
                         .eventId();
         going(first);
+
         assertThatThrownBy(() -> qr.checkIn(clubId, eventId, first, t)).hasMessageContaining("만료");
     }
 
     @Test
     void reminder_defaultDisabled_sendsNothing() {
         dispatch();
+
         assertThat(sent()).isEmpty();
     }
 
@@ -390,6 +436,7 @@ class AttendanceQrPollReminderTest {
         enable("POLL");
         configure(true, 10, 0);
         dispatch();
+
         assertThat(sent()).hasSize(3);
     }
 
@@ -397,6 +444,7 @@ class AttendanceQrPollReminderTest {
     void reminder_beforeDue_sendsNothing() {
         configure(true, 10, 0);
         reminders.dispatch(clubId, voteId, at(end.minusMinutes(11)));
+
         assertThat(sent()).isEmpty();
     }
 
@@ -404,6 +452,7 @@ class AttendanceQrPollReminderTest {
     void reminder_atDeadline_sendsNothing() {
         configure(true, 10, 0);
         reminders.dispatch(clubId, voteId, at(end));
+
         assertThat(sent()).isEmpty();
     }
 
@@ -412,6 +461,7 @@ class AttendanceQrPollReminderTest {
         configure(true, 10, 0);
         schedules.closeScheduleVote(clubId, voteId, owner);
         dispatch();
+
         assertThat(sent()).isEmpty();
     }
 
@@ -420,6 +470,7 @@ class AttendanceQrPollReminderTest {
         configure(true, 10, 0);
         enable("SCHEDULE_MANAGE", "ATTENDANCE");
         dispatch();
+
         assertThat(sent()).isEmpty();
     }
 
@@ -429,6 +480,7 @@ class AttendanceQrPollReminderTest {
         select(first);
         dormant(second);
         dispatch();
+
         assertThat(sent().stream().map(ClubNotification::getProfileId))
                 .containsExactly(profile(owner));
     }
@@ -439,6 +491,7 @@ class AttendanceQrPollReminderTest {
         preferences.update(first, null, false);
         preferences.update(second, clubId, false);
         dispatch();
+
         assertThat(sent().stream().map(ClubNotification::getProfileId))
                 .containsExactly(profile(owner));
     }
@@ -448,6 +501,7 @@ class AttendanceQrPollReminderTest {
         configure(true, 10, 0);
         dispatch();
         dispatch();
+
         assertThat(sent()).hasSize(3);
     }
 
@@ -458,6 +512,7 @@ class AttendanceQrPollReminderTest {
         configure(false, 60, 1);
         configure(true, 60, 2);
         dispatch();
+
         assertThat(sent()).hasSize(3);
     }
 
@@ -468,6 +523,7 @@ class AttendanceQrPollReminderTest {
         end = end.plusHours(1);
         schedules.updateScheduleVote(clubId, voteId, owner, voteRequest(end));
         dispatch();
+
         assertThat(sent()).hasSize(6);
     }
 
@@ -491,6 +547,7 @@ class AttendanceQrPollReminderTest {
     @Test
     void reminder_staleRevision_rejected() {
         configure(true, 10, 0);
+
         assertThatThrownBy(() -> configure(false, 60, 0)).hasMessageContaining("변경");
     }
 
@@ -498,6 +555,7 @@ class AttendanceQrPollReminderTest {
     void reminder_sameRetry_isIdempotent() {
         configure(true, 10, 0);
         configure(true, 10, 0);
+
         assertThat(reminders.get(clubId, voteId, owner).revision()).isEqualTo(1);
     }
 
@@ -511,8 +569,10 @@ class AttendanceQrPollReminderTest {
                         .revision(128L)
                         .afterProfileId(0L)
                         .build();
+
         settings.save(s);
         configure(true, 10, 128);
+
         assertThat(reminders.get(clubId, voteId, owner).revision()).isEqualTo(129);
     }
 
@@ -520,12 +580,14 @@ class AttendanceQrPollReminderTest {
     void reminder_deletedVote_deletesSetting() {
         configure(true, 10, 0);
         schedules.deleteScheduleVote(clubId, voteId, owner);
+
         assertThat(settings.existsById(voteId)).isFalse();
     }
 
     @Test
     void reminder_concurrentWorkers_doNotDuplicate() throws Exception {
         configure(true, 10, 0);
+
         try (var pool = Executors.newFixedThreadPool(2)) {
             var gate = new CountDownLatch(1);
             var a =
@@ -533,6 +595,7 @@ class AttendanceQrPollReminderTest {
                             () -> {
                                 gate.await();
                                 dispatch();
+
                                 return true;
                             });
             var b =
@@ -540,18 +603,22 @@ class AttendanceQrPollReminderTest {
                             () -> {
                                 gate.await();
                                 dispatch();
+
                                 return true;
                             });
+
             gate.countDown();
             a.get(15, TimeUnit.SECONDS);
             b.get(15, TimeUnit.SECONDS);
         }
+
         assertThat(sent()).hasSize(3);
     }
 
     @Test
     void reminder_dateOnlyDeadline_doesNotResetCursorAfterReload() {
         var r = voteRequest(end);
+
         schedules.updateScheduleVote(
                 clubId,
                 voteId,
@@ -568,61 +635,80 @@ class AttendanceQrPollReminderTest {
                         false,
                         false));
         configure(true, 60, 0);
+
         LocalDateTime due = end.toLocalDate().atTime(23, 30);
+
         reminders.dispatch(clubId, voteId, at(due));
+
         var completed = settings.findById(voteId).orElseThrow().getCompletedAt();
+
         reminders.dispatch(clubId, voteId, at(due.plusMinutes(1)));
+
         assertThat(settings.findById(voteId).orElseThrow().getCompletedAt()).isEqualTo(completed);
     }
 
     @Test
     void qr_issuerRoleRevoked_rejected() {
         going(first);
+
         var t = token();
         var m = members.findByClubIdAndProfileId(clubId, profile(owner)).orElseThrow();
+
         m.updateRoleCode("MEMBER");
         members.save(m);
+
         assertThatThrownBy(() -> qr.checkIn(clubId, eventId, first, t)).hasMessageContaining("만료");
     }
 
     @Test
     void reminder_moreThanOneBatch_resumesWithoutDuplicates() {
-        for (int i = 0; i < 99; i++) member("batch-" + UUID.randomUUID());
+        for (int i = 0; i < 99; i++) {
+            member("batch-" + UUID.randomUUID());
+        }
+
         configure(true, 10, 0);
         dispatch();
         dispatch();
         dispatch();
+
         assertThat(sent()).hasSize(102);
     }
 
     @Test
     void qr_concurrentConfirmation_hasOneAttendanceRecord() throws Exception {
         going(first);
+
         var t = token();
+
         try (var pool = Executors.newFixedThreadPool(2)) {
             var gate = new CountDownLatch(1);
             var a =
                     pool.submit(
                             () -> {
                                 gate.await();
+
                                 return qr.checkIn(clubId, eventId, first, t);
                             });
             var b =
                     pool.submit(
                             () -> {
                                 gate.await();
+
                                 return qr.checkIn(clubId, eventId, first, t);
                             });
+
             gate.countDown();
             a.get(15, TimeUnit.SECONDS);
             b.get(15, TimeUnit.SECONDS);
         }
+
         assertThat(participants.findByEventIdIn(List.of(eventId))).hasSize(1);
     }
 
     @Test
     void reminder_concurrentResponse_completesWithoutDuplicateRecipients() throws Exception {
         configure(true, 10, 0);
+
         try (var pool = Executors.newFixedThreadPool(2)) {
             var gate = new CountDownLatch(1);
             var response =
@@ -630,6 +716,7 @@ class AttendanceQrPollReminderTest {
                             () -> {
                                 gate.await();
                                 select(first);
+
                                 return true;
                             });
             var reminder =
@@ -637,13 +724,17 @@ class AttendanceQrPollReminderTest {
                             () -> {
                                 gate.await();
                                 dispatch();
+
                                 return true;
                             });
+
             gate.countDown();
             response.get(15, TimeUnit.SECONDS);
             reminder.get(15, TimeUnit.SECONDS);
         }
+
         dispatch();
+
         assertThat(sent().stream().map(ClubNotification::getProfileId)).doesNotHaveDuplicates();
     }
 }

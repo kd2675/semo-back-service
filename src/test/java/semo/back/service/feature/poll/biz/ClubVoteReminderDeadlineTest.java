@@ -3,14 +3,17 @@ package semo.back.service.feature.poll.biz;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
 import semo.back.service.database.pub.entity.*;
 import semo.back.service.database.pub.repository.*;
 import semo.back.service.feature.club.biz.policy.ClubAccessResolver;
 import semo.back.service.feature.clubfeature.biz.ClubFeatureService;
 import semo.back.service.feature.notification.biz.ClubNotificationPublisher;
 import semo.back.service.feature.schedule.biz.support.ClubScheduleCommandSupport;
+
 import static org.mockito.Mockito.*;
 
 class ClubVoteReminderDeadlineTest {
@@ -65,6 +68,7 @@ class ClubVoteReminderDeadlineTest {
     @BeforeEach
     void setup() {
         time.set(end.minusSeconds(1).atZone(zone).toInstant());
+
         when(accounts.findAchievementOwnersByClubId(1L)).thenReturn(List.of());
         when(votes.findForUpdate(1L, 2L)).thenReturn(Optional.of(vote));
         when(settings.findById(2L))
@@ -94,8 +98,10 @@ class ClubVoteReminderDeadlineTest {
                 .thenAnswer(
                         invocation -> {
                             time.set(end.atZone(zone).toInstant());
+
                             return Optional.of(vote);
                         });
+
         service.dispatch(1L, 2L, clock);
         verifyNoInteractions(notifications);
     }
@@ -105,11 +111,13 @@ class ClubVoteReminderDeadlineTest {
         doAnswer(
                         invocation -> {
                             time.set(end.atZone(zone).toInstant());
+
                             return null;
                         })
                 .when(notifications)
                 .notifyClubProfile(eq(10L), any());
         service.dispatch(1L, 2L, clock);
+
         verify(notifications, times(1)).notifyClubProfile(anyLong(), any());
     }
 }

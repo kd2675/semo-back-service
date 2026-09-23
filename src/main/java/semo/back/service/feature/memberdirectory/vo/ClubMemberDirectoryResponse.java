@@ -9,6 +9,4 @@ public record ClubMemberDirectoryResponse(
         boolean featureEnabled,
         int totalMemberCount,
         MemberDirectorySettingsResponse settings,
-        List<MemberDirectoryMemberResponse> members
-) {
-}
+        List<MemberDirectoryMemberResponse> members) {}

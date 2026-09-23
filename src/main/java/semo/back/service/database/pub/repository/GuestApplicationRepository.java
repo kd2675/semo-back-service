@@ -20,13 +20,13 @@ public interface GuestApplicationRepository extends JpaRepository<GuestApplicati
 
     @Query(
             "select a from GuestApplication a where a.profileId=:profileId or (a.profileId is null"
-                + " and a.submittedByProfileId=:profileId) order by a.applicationId desc")
+                    + " and a.submittedByProfileId=:profileId) order by a.applicationId desc")
     Slice<GuestApplication> findOwned(Long profileId, Pageable pageable);
 
     @Query(
             "select a from GuestApplication a where a.clubId=:clubId and a.profileId is null and"
-                + " a.submittedByProfileId=:submitter and a.displayName=:name and"
-                + " a.guestContact=:contact and a.startsAt=:startsAt")
+                    + " a.submittedByProfileId=:submitter and a.displayName=:name and"
+                    + " a.guestContact=:contact and a.startsAt=:startsAt")
     List<GuestApplication> findExternalDuplicates(
             Long clubId, Long submitter, String name, String contact, LocalDateTime startsAt);
 
@@ -48,8 +48,8 @@ public interface GuestApplicationRepository extends JpaRepository<GuestApplicati
 
     @Query(
             "select count(a) from GuestApplication a left join GuestSession s on"
-                + " a.sessionId=s.sessionId where a.clubId=:clubId and a.profileId=:profileId and"
-                + " a.statusCode in ('ATTENDED','APPROVED')")
+                    + " a.sessionId=s.sessionId where a.clubId=:clubId and a.profileId=:profileId and"
+                    + " a.statusCode in ('ATTENDED','APPROVED')")
     long reservedVisits(Long clubId, Long profileId);
 
     long countByClubIdAndSubmittedByProfileIdAndStatusCode(Long clubId, Long actor, String status);

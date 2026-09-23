@@ -5,6 +5,4 @@ public record DecisionResourceLinkResponse(
         String resourceType,
         Long resourceId,
         String title,
-        String targetPath
-) {
-}
+        String targetPath) {}

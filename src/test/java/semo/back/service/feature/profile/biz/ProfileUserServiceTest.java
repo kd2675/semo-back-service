@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+
 import semo.back.service.database.pub.repository.ProfileUserRepository;
 import semo.back.service.feature.profile.vo.ProfileSummaryResponse;
 import semo.back.service.feature.profile.vo.ActivityRegion;
@@ -15,11 +16,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ActiveProfiles("test")
 class ProfileUserServiceTest {
 
-    @Autowired
-    private ProfileUserService profileUserService;
+    @Autowired private ProfileUserService profileUserService;
 
-    @Autowired
-    private ProfileUserRepository profileUserRepository;
+    @Autowired private ProfileUserRepository profileUserRepository;
 
     @BeforeEach
     void setUp() {
@@ -28,8 +27,10 @@ class ProfileUserServiceTest {
 
     @Test
     void initializeProfileCreatesProfileOnlyOnce() {
-        ProfileSummaryResponse first = profileUserService.initializeProfile("user-001", "Semo User");
-        ProfileSummaryResponse second = profileUserService.initializeProfile("user-001", "Changed Name");
+        ProfileSummaryResponse first =
+                profileUserService.initializeProfile("user-001", "Semo User");
+        ProfileSummaryResponse second =
+                profileUserService.initializeProfile("user-001", "Changed Name");
 
         assertThat(profileUserRepository.count()).isOne();
         assertThat(second.profileId()).isEqualTo(first.profileId());
@@ -40,14 +41,21 @@ class ProfileUserServiceTest {
 
     @Test
     void initializeProfile_newUser_leavesActivityRegionUnset() {
-        assertThat(profileUserService.initializeProfile("new-region-user", "새 멤버").activityRegion()).isNull();
+        assertThat(profileUserService.initializeProfile("new-region-user", "새 멤버").activityRegion())
+                .isNull();
     }
 
     @Test
     void initializeProfile_returningUser_preservesActivityRegion() {
         profileUserService.initializeProfile("saved-region-user", "멤버");
-        profileUserService.updateActivityRegion("saved-region-user", new ActivityRegion("OFFLINE", "11", "11110"));
-        assertThat(profileUserService.initializeProfile("saved-region-user", "다른 이름").activityRegionLabel()).isEqualTo("서울특별시 종로구");
+        profileUserService.updateActivityRegion(
+                "saved-region-user", new ActivityRegion("OFFLINE", "11", "11110"));
+
+        assertThat(
+                        profileUserService
+                                .initializeProfile("saved-region-user", "다른 이름")
+                                .activityRegionLabel())
+                .isEqualTo("서울특별시 종로구");
     }
 
     @Test

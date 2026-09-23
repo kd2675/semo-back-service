@@ -12,18 +12,17 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 @Entity
 @Table(
         name = "club_term_executive_assignment",
         uniqueConstraints = {
-                @UniqueConstraint(
-                        name = "uk_club_term_executive_member_position",
-                        columnNames = {"club_operating_term_id", "club_member_id", "club_position_id"}
-                )
-        }
-)
+            @UniqueConstraint(
+                    name = "uk_club_term_executive_member_position",
+                    columnNames = {"club_operating_term_id", "club_member_id", "club_position_id"})
+        })
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor
@@ -68,8 +67,13 @@ public class ClubTermExecutiveAssignment extends CommonDateEntity {
     private String positionNameSnapshot;
 
     public void captureNames(String memberName, String positionName) {
-        if (memberNameSnapshot == null) memberNameSnapshot = memberName;
-        if (positionNameSnapshot == null) positionNameSnapshot = positionName;
+        if (memberNameSnapshot == null) {
+            memberNameSnapshot = memberName;
+        }
+
+        if (positionNameSnapshot == null) {
+            positionNameSnapshot = positionName;
+        }
     }
 
     public void update(String responsibility, int sortOrder, Long updatedByClubProfileId) {

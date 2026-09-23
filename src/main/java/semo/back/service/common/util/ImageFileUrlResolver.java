@@ -9,39 +9,51 @@ import java.net.URI;
 public class ImageFileUrlResolver {
     private final String imageBaseUrl;
 
-    public ImageFileUrlResolver(@Value("${integration.image.base-url:http://localhost:20380}") String imageBaseUrl) {
+    public ImageFileUrlResolver(
+            @Value("${integration.image.base-url:http://localhost:20380}") String imageBaseUrl) {
         this.imageBaseUrl = normalizeBaseUrl(imageBaseUrl);
     }
 
     public String resolveImageUrl(String fileName) {
         String normalized = normalizeFileName(fileName);
+
         if (normalized == null) {
             return null;
         }
+
         if (normalized.startsWith("http://") || normalized.startsWith("https://")) {
             return normalized;
         }
+
         if (normalized.startsWith("/images/")) {
             return imageBaseUrl + normalized;
         }
+
         if (normalized.startsWith("images/")) {
             return imageBaseUrl + "/" + normalized;
         }
+
         return imageBaseUrl + "/images/" + normalized;
     }
 
     public String resolveThumbnailUrl(String fileName) {
         String normalized = normalizeFileName(fileName);
+
         if (normalized == null) {
             return null;
         }
+
         int extensionIndex = normalized.lastIndexOf('.');
+
         if (extensionIndex < 0) {
             return resolveImageUrl(normalized + "_thumb");
         }
-        String thumbFileName = normalized.substring(0, extensionIndex)
-                + "_thumb"
-                + normalized.substring(extensionIndex);
+
+        String thumbFileName =
+                normalized.substring(0, extensionIndex)
+                        + "_thumb"
+                        + normalized.substring(extensionIndex);
+
         return resolveImageUrl(thumbFileName);
     }
 
@@ -49,6 +61,7 @@ public class ImageFileUrlResolver {
         if (value.endsWith("/")) {
             return value.substring(0, value.length() - 1);
         }
+
         return value;
     }
 
@@ -56,10 +69,13 @@ public class ImageFileUrlResolver {
         if (fileName == null) {
             return null;
         }
+
         String trimmed = fileName.trim();
+
         if (trimmed.isEmpty()) {
             return null;
         }
+
         if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
             try {
                 return URI.create(trimmed).getPath();
@@ -67,9 +83,11 @@ public class ImageFileUrlResolver {
                 return trimmed;
             }
         }
+
         while (trimmed.startsWith("/")) {
             trimmed = trimmed.substring(1);
         }
+
         return trimmed;
     }
 }

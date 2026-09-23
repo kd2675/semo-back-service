@@ -22,8 +22,10 @@ public class ClubJoinRequestShowcase extends CommonDateEntity {
     @Id
     @Column(name = "club_join_request_id")
     private Long clubJoinRequestId;
+
     @Column(name = "shared_challenge_ids", nullable = false, length = 200)
     private String sharedChallengeIds;
+
     @Column(name = "share_activity_summary", nullable = false)
     private boolean shareActivitySummary;
 

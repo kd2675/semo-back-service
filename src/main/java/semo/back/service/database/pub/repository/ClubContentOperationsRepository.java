@@ -5,18 +5,40 @@ import java.util.List;
 
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
+
 import semo.back.service.database.pub.entity.ClubScheduleEvent;
 
 public interface ClubContentOperationsRepository extends Repository<ClubScheduleEvent, Long> {
     interface Row {
-        String getKind(); Long getId(); Long getAuthorId(); String getTitle();
+        String getKind();
+
+        Long getId();
+
+        Long getAuthorId();
+
+        String getTitle();
+
         String getCreatorMode();
+
         // Native UNION results use numeric flags in MySQL; do not project them directly to Boolean.
-        LocalDateTime getStartAt(); String getStatus(); Number getPinned();
-        Number getSharedBoard(); Number getSharedCalendar(); Number getParticipationEnabled(); Long getPendingCount();
+        LocalDateTime getStartAt();
+
+        String getStatus();
+
+        Number getPinned();
+
+        Number getSharedBoard();
+
+        Number getSharedCalendar();
+
+        Number getParticipationEnabled();
+
+        Long getPendingCount();
     }
 
-    @Query(value = """
+    @Query(
+            value =
+                    """
         SELECT c.kind, c.id, c.authorId, c.title, c.creatorMode, c.startAt, c.status,
           CASE WHEN c.pinned = true THEN 1 ELSE 0 END AS pinned,
           CASE WHEN c.sharedBoard = true THEN 1 ELSE 0 END AS sharedBoard,
@@ -65,8 +87,20 @@ public interface ClubContentOperationsRepository extends Repository<ClubSchedule
           CASE WHEN :filter = 'UPCOMING' THEN c.startAt ELSE NULL END ASC,
           c.startAt DESC, c.kind ASC, c.id DESC
         LIMIT :size OFFSET :offset
-        """, nativeQuery = true)
-    List<Row> findContent(Long clubId, boolean board, boolean notices, boolean events, boolean polls,
-                          boolean tournaments, boolean attendance, String kind, String filter, String keyword,
-                          LocalDateTime now, int size, int offset);
+        """,
+            nativeQuery = true)
+    List<Row> findContent(
+            Long clubId,
+            boolean board,
+            boolean notices,
+            boolean events,
+            boolean polls,
+            boolean tournaments,
+            boolean attendance,
+            String kind,
+            String filter,
+            String keyword,
+            LocalDateTime now,
+            int size,
+            int offset);
 }

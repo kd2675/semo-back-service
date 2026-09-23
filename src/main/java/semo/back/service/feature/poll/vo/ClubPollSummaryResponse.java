@@ -26,6 +26,4 @@ public record ClubPollSummaryResponse(
         boolean canEdit,
         boolean canDelete,
         Long mySelectedOptionId,
-        List<ScheduleVoteOptionSummaryResponse> options
-) {
-}
+        List<ScheduleVoteOptionSummaryResponse> options) {}

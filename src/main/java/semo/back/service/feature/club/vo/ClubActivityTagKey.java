@@ -66,7 +66,9 @@ public enum ClubActivityTagKey {
         this.category = category;
     }
 
-    public String label() { return label; }
+    public String label() {
+        return label;
+    }
 
     public ClubActivityCategory category() {
         return category;

@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS profile_notification_preference (
     enabled TINYINT(1) NOT NULL DEFAULT 1,
     create_date DATETIME NOT NULL,
     update_date DATETIME NOT NULL,
+
     CONSTRAINT uk_notification_preference_scope UNIQUE (profile_id, scope_club_id),
     CONSTRAINT fk_notification_preference_profile FOREIGN KEY (profile_id) REFERENCES profile_user (profile_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;

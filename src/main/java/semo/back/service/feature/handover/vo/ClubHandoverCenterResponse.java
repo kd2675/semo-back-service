@@ -20,6 +20,4 @@ public record ClubHandoverCenterResponse(
         List<HandoverRecentDecisionResponse> recentDecisions,
         ClubTermMetricsResponse activeTermMetrics,
         List<HandoverMemberOptionResponse> memberOptions,
-        List<HandoverPositionOptionResponse> positionOptions
-) {
-}
+        List<HandoverPositionOptionResponse> positionOptions) {}

@@ -6,6 +6,4 @@ public record TournamentUpsertResponse(
         String startDate,
         String endDate,
         String approvalStatus,
-        String tournamentStatus
-) {
-}
+        String tournamentStatus) {}

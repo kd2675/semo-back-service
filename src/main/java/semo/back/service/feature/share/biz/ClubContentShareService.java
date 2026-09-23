@@ -3,6 +3,7 @@ package semo.back.service.feature.share.biz;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import semo.back.service.database.pub.entity.ClubBoardItem;
 import semo.back.service.database.pub.entity.ClubCalendarItem;
 import semo.back.service.database.pub.repository.ClubBoardItemReadRepository;
@@ -35,8 +36,10 @@ public class ClubContentShareService {
     public void syncBoardShare(Long clubId, String contentType, Long contentId, boolean shared) {
         if (shared) {
             upsertBoardItem(clubId, contentType, contentId);
+
             return;
         }
+
         removeBoardShares(clubId, contentType, contentId);
     }
 
@@ -44,8 +47,10 @@ public class ClubContentShareService {
     public void syncCalendarShare(Long clubId, String contentType, Long contentId, boolean shared) {
         if (shared) {
             upsertCalendarItem(clubId, contentType, contentId);
+
             return;
         }
+
         removeCalendarShares(clubId, contentType, contentId);
     }
 
@@ -56,59 +61,80 @@ public class ClubContentShareService {
     }
 
     public List<Long> getBoardContentIds(Long clubId, String contentType) {
-        return clubBoardItemRepository.findAllByClubIdAndContentTypeOrderByBoardItemIdDesc(clubId, contentType)
+        return clubBoardItemRepository
+                .findAllByClubIdAndContentTypeOrderByBoardItemIdDesc(clubId, contentType)
                 .stream()
                 .map(ClubBoardItem::getContentId)
                 .toList();
     }
 
     public List<Long> getCalendarContentIds(Long clubId, String contentType) {
-        return clubCalendarItemRepository.findAllByClubIdAndContentTypeOrderByCalendarItemIdDesc(clubId, contentType)
+        return clubCalendarItemRepository
+                .findAllByClubIdAndContentTypeOrderByCalendarItemIdDesc(clubId, contentType)
                 .stream()
                 .map(ClubCalendarItem::getContentId)
                 .toList();
     }
 
     public boolean isSharedToBoard(Long clubId, String contentType, Long contentId) {
-        return clubBoardItemRepository.findByClubIdAndContentTypeAndContentId(clubId, contentType, contentId).isPresent();
+        return clubBoardItemRepository
+                .findByClubIdAndContentTypeAndContentId(clubId, contentType, contentId)
+                .isPresent();
     }
 
     public boolean isSharedToCalendar(Long clubId, String contentType, Long contentId) {
-        return clubCalendarItemRepository.findByClubIdAndContentTypeAndContentId(clubId, contentType, contentId).isPresent();
+        return clubCalendarItemRepository
+                .findByClubIdAndContentTypeAndContentId(clubId, contentType, contentId)
+                .isPresent();
     }
 
     private void upsertBoardItem(Long clubId, String contentType, Long contentId) {
-        if (clubBoardItemRepository.findByClubIdAndContentTypeAndContentId(clubId, contentType, contentId).isPresent()) {
+        if (clubBoardItemRepository
+                .findByClubIdAndContentTypeAndContentId(clubId, contentType, contentId)
+                .isPresent()) {
             return;
         }
-        clubBoardItemRepository.save(ClubBoardItem.builder()
-                .clubId(clubId)
-                .contentType(contentType)
-                .contentId(contentId)
-                .build());
+
+        clubBoardItemRepository.save(
+                ClubBoardItem.builder()
+                        .clubId(clubId)
+                        .contentType(contentType)
+                        .contentId(contentId)
+                        .build());
     }
 
     private void upsertCalendarItem(Long clubId, String contentType, Long contentId) {
-        if (clubCalendarItemRepository.findByClubIdAndContentTypeAndContentId(clubId, contentType, contentId).isPresent()) {
+        if (clubCalendarItemRepository
+                .findByClubIdAndContentTypeAndContentId(clubId, contentType, contentId)
+                .isPresent()) {
             return;
         }
-        clubCalendarItemRepository.save(ClubCalendarItem.builder()
-                .clubId(clubId)
-                .contentType(contentType)
-                .contentId(contentId)
-                .build());
+
+        clubCalendarItemRepository.save(
+                ClubCalendarItem.builder()
+                        .clubId(clubId)
+                        .contentType(contentType)
+                        .contentId(contentId)
+                        .build());
     }
 
     private void removeBoardShares(Long clubId, String contentType, Long contentId) {
-        List<ClubBoardItem> boardItems = clubBoardItemRepository.findAllByClubIdAndContentTypeAndContentId(clubId, contentType, contentId);
+        List<ClubBoardItem> boardItems =
+                clubBoardItemRepository.findAllByClubIdAndContentTypeAndContentId(
+                        clubId, contentType, contentId);
+
         for (ClubBoardItem boardItem : boardItems) {
             clubBoardItemReadRepository.deleteByBoardItemId(boardItem.getBoardItemId());
         }
+
         clubBoardItemRepository.deleteAll(boardItems);
     }
 
     private void removeCalendarShares(Long clubId, String contentType, Long contentId) {
-        List<ClubCalendarItem> calendarItems = clubCalendarItemRepository.findAllByClubIdAndContentTypeAndContentId(clubId, contentType, contentId);
+        List<ClubCalendarItem> calendarItems =
+                clubCalendarItemRepository.findAllByClubIdAndContentTypeAndContentId(
+                        clubId, contentType, contentId);
+
         clubCalendarItemRepository.deleteAll(calendarItems);
     }
 }

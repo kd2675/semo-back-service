@@ -9,6 +9,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
 import semo.back.service.database.pub.entity.Club;
 import semo.back.service.database.pub.entity.ClubMember;
 import semo.back.service.feature.club.biz.policy.ClubAccessResolver;
@@ -21,25 +22,25 @@ class ClubFinancePermissionServiceTest {
     private static final Long CLUB_ID = 1L;
     private static final Long CLUB_MEMBER_ID = 11L;
 
-    @Mock
-    private ClubFeatureService clubFeatureService;
+    @Mock private ClubFeatureService clubFeatureService;
 
-    @Mock
-    private ClubPositionPermissionEvaluator clubPositionPermissionEvaluator;
+    @Mock private ClubPositionPermissionEvaluator clubPositionPermissionEvaluator;
 
-    @InjectMocks
-    private ClubFinancePermissionService clubFinancePermissionService;
+    @InjectMocks private ClubFinancePermissionService clubFinancePermissionService;
 
     private ClubAccessResolver.ClubAccess memberAccess;
 
     @BeforeEach
     void setUp() {
-        memberAccess = new ClubAccessResolver.ClubAccess(
-                Club.builder().clubId(CLUB_ID).build(),
-                ClubMember.builder().clubMemberId(CLUB_MEMBER_ID).roleCode("MEMBER").build(),
-                null,
-                null
-        );
+        memberAccess =
+                new ClubAccessResolver.ClubAccess(
+                        Club.builder().clubId(CLUB_ID).build(),
+                        ClubMember.builder()
+                                .clubMemberId(CLUB_MEMBER_ID)
+                                .roleCode("MEMBER")
+                                .build(),
+                        null,
+                        null);
     }
 
     @Test
@@ -76,6 +77,7 @@ class ClubFinancePermissionServiceTest {
     }
 
     private void grantPermissions(ClubCapability capability) {
-        when(clubPositionPermissionEvaluator.hasAnyPermission(memberAccess, capability)).thenReturn(true);
+        when(clubPositionPermissionEvaluator.hasAnyPermission(memberAccess, capability))
+                .thenReturn(true);
     }
 }

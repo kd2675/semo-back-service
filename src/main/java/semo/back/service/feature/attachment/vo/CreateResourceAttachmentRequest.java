@@ -10,6 +10,4 @@ public record CreateResourceAttachmentRequest(
         @NotNull @Positive Long resourceId,
         @NotBlank @Size(max = 500) String tempFileName,
         @NotBlank @Size(max = 128) String uploadToken,
-        @NotBlank @Size(max = 255) String originalFileName
-) {
-}
+        @NotBlank @Size(max = 255) String originalFileName) {}

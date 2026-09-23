@@ -12,7 +12,16 @@ import semo.back.service.feature.profile.biz.PersonalAchievementCatalog.Metric;
 @Retention(RetentionPolicy.RUNTIME)
 public @interface RecordPersonalAchievements {
     Metric[] value();
+
     Scope scope() default Scope.CLUB;
+
     int targetArgument() default 1;
-    enum Scope { CLUB, ACTOR, CLUB_PROFILE, JOIN_REQUEST, MEMBERSHIP }
+
+    enum Scope {
+        CLUB,
+        ACTOR,
+        CLUB_PROFILE,
+        JOIN_REQUEST,
+        MEMBERSHIP
+    }
 }

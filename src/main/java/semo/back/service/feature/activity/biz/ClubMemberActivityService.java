@@ -5,6 +5,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.ClubActivityLog;
 import semo.back.service.database.pub.repository.ClubActivityLogRepository;
@@ -23,8 +24,10 @@ import java.util.Locale;
 public class ClubMemberActivityService {
     private static final int DEFAULT_PAGE_SIZE = 20;
     private static final int MAX_PAGE_SIZE = 50;
-    private static final DateTimeFormatter DATE_TIME_REQUEST_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
-    private static final DateTimeFormatter DATE_TIME_LABEL_FORMATTER = DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm", Locale.KOREAN);
+    private static final DateTimeFormatter DATE_TIME_REQUEST_FORMATTER =
+            DateTimeFormatter.ISO_LOCAL_DATE_TIME;
+    private static final DateTimeFormatter DATE_TIME_LABEL_FORMATTER =
+            DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm", Locale.KOREAN);
 
     private final ClubActivityLogRepository clubActivityLogRepository;
     private final ClubAccessResolver clubAccessResolver;
@@ -34,27 +37,27 @@ public class ClubMemberActivityService {
             String userKey,
             String cursorCreatedAt,
             Long cursorActivityId,
-            Integer size
-    ) {
-        ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
+            Integer size) {
+        ClubAccessResolver.ClubAccess access =
+                clubAccessResolver.requireActiveMember(clubId, userKey);
 
         int pageSize = normalizePageSize(size);
         LocalDateTime parsedCursorCreatedAt = parseCursorDateTime(cursorCreatedAt);
-        List<ClubActivityLog> logs = clubActivityLogRepository.findActorFeed(
-                clubId,
-                access.clubProfile().getClubProfileId(),
-                parsedCursorCreatedAt,
-                cursorActivityId,
-                PageRequest.of(0, pageSize + 1)
-        );
+        List<ClubActivityLog> logs =
+                clubActivityLogRepository.findActorFeed(
+                        clubId,
+                        access.clubProfile().getClubProfileId(),
+                        parsedCursorCreatedAt,
+                        cursorActivityId,
+                        PageRequest.of(0, pageSize + 1));
 
         boolean hasNext = logs.size() > pageSize;
         List<ClubActivityLog> pageItems = hasNext ? logs.subList(0, pageSize) : logs;
-        List<ClubMemberActivityEntryResponse> entries = pageItems.stream()
-                .map(this::toEntryResponse)
-                .toList();
+        List<ClubMemberActivityEntryResponse> entries =
+                pageItems.stream().map(this::toEntryResponse).toList();
 
         ClubActivityLog lastItem = pageItems.isEmpty() ? null : pageItems.get(pageItems.size() - 1);
+
         return new ClubMemberActivityResponse(
                 access.club().getClubId(),
                 access.club().getName(),
@@ -62,8 +65,7 @@ public class ClubMemberActivityService {
                 entries,
                 formatDateTimeValue(lastItem == null ? null : lastItem.getCreatedAt()),
                 lastItem == null ? null : lastItem.getClubActivityLogId(),
-                hasNext
-        );
+                hasNext);
     }
 
     private ClubMemberActivityEntryResponse toEntryResponse(ClubActivityLog activityLog) {
@@ -76,14 +78,14 @@ public class ClubMemberActivityService {
                 activityLog.getDetailText(),
                 activityLog.getStatusCode(),
                 formatDateTimeValue(activityLog.getCreatedAt()),
-                formatDateTime(activityLog.getCreatedAt())
-        );
+                formatDateTime(activityLog.getCreatedAt()));
     }
 
     private LocalDateTime parseCursorDateTime(String value) {
         if (!StringUtils.hasText(value)) {
             return null;
         }
+
         try {
             return LocalDateTime.parse(value, DATE_TIME_REQUEST_FORMATTER);
         } catch (RuntimeException exception) {
@@ -95,6 +97,7 @@ public class ClubMemberActivityService {
         if (value == null) {
             return null;
         }
+
         return value.format(DATE_TIME_LABEL_FORMATTER);
     }
 
@@ -102,6 +105,7 @@ public class ClubMemberActivityService {
         if (value == null) {
             return null;
         }
+
         return value.format(DATE_TIME_REQUEST_FORMATTER);
     }
 
@@ -109,6 +113,7 @@ public class ClubMemberActivityService {
         if (size == null || size < 1) {
             return DEFAULT_PAGE_SIZE;
         }
+
         return Math.min(size, MAX_PAGE_SIZE);
     }
 
@@ -120,6 +125,7 @@ public class ClubMemberActivityService {
         if (!StringUtils.hasText(displayName)) {
             return "?";
         }
+
         return displayName.trim().substring(0, 1);
     }
 }

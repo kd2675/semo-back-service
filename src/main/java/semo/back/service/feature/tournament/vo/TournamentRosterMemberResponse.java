@@ -5,6 +5,4 @@ public record TournamentRosterMemberResponse(
         String displayName,
         String avatarImageUrl,
         String avatarThumbnailUrl,
-        String rosterRoleCode
-) {
-}
+        String rosterRoleCode) {}

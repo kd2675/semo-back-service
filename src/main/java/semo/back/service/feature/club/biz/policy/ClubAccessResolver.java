@@ -3,6 +3,7 @@ package semo.back.service.feature.club.biz.policy;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.Club;
 import semo.back.service.database.pub.entity.ClubMember;
@@ -39,15 +40,31 @@ public class ClubAccessResolver {
      * 주의: 활성 멤버의 프로필 누락은 정상적인 미가입 상태가 아니라 데이터 정합성 오류로 처리한다.
      */
     public ClubAccess requireActiveMember(Long clubId, String userKey) {
-        ProfileUser profileUser = profileUserRepository.findByUserKey(userKey)
-                .orElseThrow(() -> new SemoException.ResourceNotFoundException("ProfileUser", "userKey", userKey));
-        Club club = clubRepository.findById(clubId)
-                .filter(Club::isActive)
-                .orElseThrow(() -> new SemoException.ResourceNotFoundException("Club", "clubId", clubId));
-        ClubMember membership = clubMemberRepository.findByClubIdAndProfileId(clubId, profileUser.getProfileId())
-                .filter(member -> STATUS_ACTIVE.equals(member.getMembershipStatus()))
-                .orElseThrow(() -> new SemoException.ResourceNotFoundException("ClubMember", "clubId", clubId));
+        ProfileUser profileUser =
+                profileUserRepository
+                        .findByUserKey(userKey)
+                        .orElseThrow(
+                                () ->
+                                        new SemoException.ResourceNotFoundException(
+                                                "ProfileUser", "userKey", userKey));
+        Club club =
+                clubRepository
+                        .findById(clubId)
+                        .filter(Club::isActive)
+                        .orElseThrow(
+                                () ->
+                                        new SemoException.ResourceNotFoundException(
+                                                "Club", "clubId", clubId));
+        ClubMember membership =
+                clubMemberRepository
+                        .findByClubIdAndProfileId(clubId, profileUser.getProfileId())
+                        .filter(member -> STATUS_ACTIVE.equals(member.getMembershipStatus()))
+                        .orElseThrow(
+                                () ->
+                                        new SemoException.ResourceNotFoundException(
+                                                "ClubMember", "clubId", clubId));
         ClubProfile clubProfile = requireClubProfile(membership.getClubMemberId());
+
         return new ClubAccess(club, membership, clubProfile, profileUser);
     }
 
@@ -60,76 +77,89 @@ public class ClubAccessResolver {
      */
     public ClubAccess requireAdmin(Long clubId, String userKey) {
         ClubAccess access = requireActiveMember(clubId, userKey);
+
         if (!ADMIN_ROLE_CODES.contains(access.membership().getRoleCode())) {
             throw new SemoException.ForbiddenException("ADMIN role required");
         }
+
         return access;
     }
 
     public List<ClubMemberSnapshot> getActiveMemberSnapshots(Long clubId) {
-        List<ClubMember> memberships = clubMemberRepository
-                .findByClubIdAndMembershipStatusOrderByJoinedAtAscClubMemberIdAsc(clubId, STATUS_ACTIVE);
+        List<ClubMember> memberships =
+                clubMemberRepository
+                        .findByClubIdAndMembershipStatusOrderByJoinedAtAscClubMemberIdAsc(
+                                clubId, STATUS_ACTIVE);
+
         if (memberships.isEmpty()) {
             return List.of();
         }
 
-        Map<Long, ClubProfile> clubProfileByMemberId = clubProfileRepository.findByClubMemberIdIn(
-                        memberships.stream().map(ClubMember::getClubMemberId).toList()
-                ).stream()
-                .collect(Collectors.toMap(ClubProfile::getClubMemberId, Function.identity()));
+        Map<Long, ClubProfile> clubProfileByMemberId =
+                clubProfileRepository
+                        .findByClubMemberIdIn(
+                                memberships.stream().map(ClubMember::getClubMemberId).toList())
+                        .stream()
+                        .collect(
+                                Collectors.toMap(
+                                        ClubProfile::getClubMemberId, Function.identity()));
 
-        Map<Long, ProfileUser> profileUserById = profileUserRepository.findAllById(
-                        memberships.stream().map(ClubMember::getProfileId).toList()
-                ).stream()
-                .collect(Collectors.toMap(ProfileUser::getProfileId, Function.identity()));
+        Map<Long, ProfileUser> profileUserById =
+                profileUserRepository
+                        .findAllById(memberships.stream().map(ClubMember::getProfileId).toList())
+                        .stream()
+                        .collect(Collectors.toMap(ProfileUser::getProfileId, Function.identity()));
 
         return memberships.stream()
-                .map(membership -> {
-                    ProfileUser profileUser = requireProfileUser(
-                            membership.getProfileId(),
-                            profileUserById.get(membership.getProfileId())
-                    );
-                    ClubProfile clubProfile = requireClubProfile(
-                            membership.getClubMemberId(),
-                            clubProfileByMemberId.get(membership.getClubMemberId())
-                    );
-                    return new ClubMemberSnapshot(
-                            membership,
-                            clubProfile,
-                            profileUser
-                    );
-                })
+                .map(
+                        membership -> {
+                            ProfileUser profileUser =
+                                    requireProfileUser(
+                                            membership.getProfileId(),
+                                            profileUserById.get(membership.getProfileId()));
+                            ClubProfile clubProfile =
+                                    requireClubProfile(
+                                            membership.getClubMemberId(),
+                                            clubProfileByMemberId.get(
+                                                    membership.getClubMemberId()));
+
+                            return new ClubMemberSnapshot(membership, clubProfile, profileUser);
+                        })
                 .sorted(Comparator.comparing(snapshot -> snapshot.clubProfile().getDisplayName()))
                 .toList();
     }
 
     private ClubProfile requireClubProfile(Long clubMemberId) {
         return requireClubProfile(
-                clubMemberId,
-                clubProfileRepository.findByClubMemberId(clubMemberId).orElse(null)
-        );
+                clubMemberId, clubProfileRepository.findByClubMemberId(clubMemberId).orElse(null));
     }
 
     private ClubProfile requireClubProfile(Long clubMemberId, ClubProfile clubProfile) {
         if (clubProfile == null) {
-            throw new IllegalStateException("Active club member profile is missing: clubMemberId=" + clubMemberId);
+            throw new IllegalStateException(
+                    "Active club member profile is missing: clubMemberId=" + clubMemberId);
         }
+
         return clubProfile;
     }
 
     private ProfileUser requireProfileUser(Long profileId, ProfileUser profileUser) {
         if (profileUser == null) {
-            throw new IllegalStateException("Active club member user profile is missing: profileId=" + profileId);
+            throw new IllegalStateException(
+                    "Active club member user profile is missing: profileId=" + profileId);
         }
+
         return profileUser;
     }
 
-    public record ClubAccess(Club club, ClubMember membership, ClubProfile clubProfile, ProfileUser profileUser) {
+    public record ClubAccess(
+            Club club, ClubMember membership, ClubProfile clubProfile, ProfileUser profileUser) {
+
         public boolean isAdmin() {
             return ADMIN_ROLE_CODES.contains(membership.getRoleCode());
         }
     }
 
-    public record ClubMemberSnapshot(ClubMember membership, ClubProfile clubProfile, ProfileUser profileUser) {
-    }
+    public record ClubMemberSnapshot(
+            ClubMember membership, ClubProfile clubProfile, ProfileUser profileUser) {}
 }

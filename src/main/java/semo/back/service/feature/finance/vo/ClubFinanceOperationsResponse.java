@@ -13,6 +13,4 @@ public record ClubFinanceOperationsResponse(
         boolean canClosePeriods,
         List<FinanceAccountResponse> accounts,
         List<FinancePeriodResponse> periods,
-        List<FinanceScheduleOptionResponse> scheduleOptions
-) {
-}
+        List<FinanceScheduleOptionResponse> scheduleOptions) {}

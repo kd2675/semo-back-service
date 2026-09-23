@@ -11,6 +11,4 @@ public record ScheduleEventAttendanceResponse(
         String timeLabel,
         boolean canManage,
         ScheduleEventAttendanceSummaryResponse summary,
-        List<ScheduleEventAttendanceMemberResponse> members
-) {
-}
+        List<ScheduleEventAttendanceMemberResponse> members) {}

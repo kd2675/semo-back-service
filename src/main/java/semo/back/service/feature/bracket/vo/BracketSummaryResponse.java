@@ -20,6 +20,4 @@ public record BracketSummaryResponse(
         boolean mine,
         boolean canEdit,
         boolean canSubmit,
-        boolean canDelete
-) {
-}
+        boolean canDelete) {}

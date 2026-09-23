@@ -10,7 +10,11 @@ public enum ClubActivityCategory {
 
     private final String label;
 
-    ClubActivityCategory(String label) { this.label = label; }
+    ClubActivityCategory(String label) {
+        this.label = label;
+    }
 
-    public String label() { return label; }
+    public String label() {
+        return label;
+    }
 }

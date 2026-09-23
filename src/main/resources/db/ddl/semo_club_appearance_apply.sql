@@ -6,5 +6,6 @@ CREATE TABLE IF NOT EXISTS club_appearance (
     revision BIGINT NOT NULL DEFAULT 0,
     create_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     update_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+
     CONSTRAINT fk_club_appearance_club FOREIGN KEY (club_id) REFERENCES club (club_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;

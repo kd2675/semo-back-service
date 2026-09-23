@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+
 import semo.back.service.common.exception.SemoException;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -23,7 +24,8 @@ class ClubFinanceSupportTest {
     @ParameterizedTest
     @CsvSource({"0.01,0.01", "10000.1200,10000.12", "1E+3,1000.00", "9999999999.99,9999999999.99"})
     void normalizeAmount_storableValue_preservesAmount(String value, String expected) {
-        assertThat(support.normalizeAmount(new BigDecimal(value))).isEqualTo(new BigDecimal(expected));
+        assertThat(support.normalizeAmount(new BigDecimal(value)))
+                .isEqualTo(new BigDecimal(expected));
     }
 
     @ParameterizedTest

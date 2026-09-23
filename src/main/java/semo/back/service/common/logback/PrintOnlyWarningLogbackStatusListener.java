@@ -19,6 +19,7 @@ public class PrintOnlyWarningLogbackStatusListener extends OnConsoleStatusListen
     @Override
     public void start() {
         final List<Status> statuses = context.getStatusManager().getCopyOfStatusList();
+
         for (Status status : statuses) {
             if (status.getLevel() == LOG_LEVEL) {
                 super.start();

@@ -11,6 +11,4 @@ public record UpsertFinanceAccountRequest(
         @Size(max = 100) String holderName,
         @NotBlank @Size(max = 20) String usageScopeCode,
         boolean defaultCollection,
-        boolean defaultExpense
-) {
-}
+        boolean defaultExpense) {}

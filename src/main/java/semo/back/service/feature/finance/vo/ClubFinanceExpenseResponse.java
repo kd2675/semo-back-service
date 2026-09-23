@@ -25,6 +25,4 @@ public record ClubFinanceExpenseResponse(
         String spentAt,
         String spentAtLabel,
         String statusCode,
-        String voidReason
-) {
-}
+        String voidReason) {}

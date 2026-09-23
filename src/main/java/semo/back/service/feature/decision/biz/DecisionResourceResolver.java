@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.ClubScheduleEvent;
 import semo.back.service.database.pub.entity.FinanceObligation;
@@ -43,15 +44,19 @@ public class DecisionResourceResolver {
 
     public ResourceDescriptor resolve(Long clubId, String resourceType, Long resourceId) {
         String normalizedType = normalizeType(resourceType);
+
         if (resourceId == null || resourceId <= 0) {
             throw new SemoException.ValidationException("연결할 리소스 ID가 올바르지 않습니다.");
         }
         requireSourceFeature(clubId, normalizedType);
+
         return switch (normalizedType) {
             case RESOURCE_SCHEDULE_EVENT -> toDescriptor(requireScheduleEvent(clubId, resourceId));
             case RESOURCE_TODO_ITEM -> toDescriptor(requireTodoItem(clubId, resourceId));
-            case RESOURCE_FINANCE_REQUEST -> toDescriptor(requireFinanceRequest(clubId, resourceId));
-            case RESOURCE_FINANCE_OBLIGATION -> toDescriptor(requireFinanceObligation(clubId, resourceId));
+            case RESOURCE_FINANCE_REQUEST ->
+                    toDescriptor(requireFinanceRequest(clubId, resourceId));
+            case RESOURCE_FINANCE_OBLIGATION ->
+                    toDescriptor(requireFinanceObligation(clubId, resourceId));
             case RESOURCE_TOURNAMENT -> toDescriptor(requireTournament(clubId, resourceId));
             default -> throw new SemoException.ValidationException("지원하지 않는 의사결정 연결 대상입니다.");
         };
@@ -60,89 +65,94 @@ public class DecisionResourceResolver {
     public List<DecisionResourceOptionResponse> getOptions(Long clubId) {
         List<ResourceDescriptor> options = new ArrayList<>();
         PageRequest optionPage = PageRequest.of(0, OPTION_LIMIT_PER_TYPE);
+
         if (clubFeatureService.isFeatureEnabled(clubId, "TODO")) {
             todoItemRepository.findByClubIdOrderByTodoItemIdDesc(clubId, optionPage).stream()
                     .map(this::toDescriptor)
                     .forEach(options::add);
         }
+
         if (clubFeatureService.isFeatureEnabled(clubId, "SCHEDULE_MANAGE")) {
             clubScheduleEventRepository.findRecentActiveEvents(clubId, optionPage).stream()
                     .map(this::toDescriptor)
                     .forEach(options::add);
         }
+
         if (clubFeatureService.isFeatureEnabled(clubId, "FINANCE")) {
-            financeRequestRepository.findByClubIdOrderByFinanceRequestIdDesc(clubId, optionPage).stream()
+            financeRequestRepository
+                    .findByClubIdOrderByFinanceRequestIdDesc(clubId, optionPage)
+                    .stream()
                     .map(this::toDescriptor)
                     .forEach(options::add);
-            financeObligationRepository.findAdminFeed(
-                            clubId,
-                            null,
-                            null,
-                            null,
-                            optionPage
-                    ).stream()
+            financeObligationRepository.findAdminFeed(clubId, null, null, null, optionPage).stream()
                     .map(this::toDescriptor)
                     .forEach(options::add);
         }
+
         if (clubFeatureService.isFeatureEnabled(clubId, "TOURNAMENT_RECORD")) {
             tournamentRecordRepository
                     .findByClubIdAndDeletedFalseOrderByPinnedDescStartDateAscTournamentRecordIdDesc(
-                            clubId,
-                            optionPage
-                    ).stream()
+                            clubId, optionPage)
+                    .stream()
                     .map(this::toDescriptor)
                     .forEach(options::add);
         }
+
         return options.stream()
-                .map(item -> new DecisionResourceOptionResponse(
-                        item.resourceType(),
-                        item.resourceId(),
-                        item.title(),
-                        item.statusLabel(),
-                        item.targetPath()
-                ))
+                .map(
+                        item ->
+                                new DecisionResourceOptionResponse(
+                                        item.resourceType(),
+                                        item.resourceId(),
+                                        item.title(),
+                                        item.statusLabel(),
+                                        item.targetPath()))
                 .toList();
     }
 
     private ClubScheduleEvent requireScheduleEvent(Long clubId, Long resourceId) {
-        return clubScheduleEventRepository.findByEventIdAndClubId(resourceId, clubId)
-                .orElseThrow(() -> new SemoException.ResourceNotFoundException(
-                        "ClubScheduleEvent",
-                        "eventId",
-                        resourceId
-                ));
+        return clubScheduleEventRepository
+                .findByEventIdAndClubId(resourceId, clubId)
+                .orElseThrow(
+                        () ->
+                                new SemoException.ResourceNotFoundException(
+                                        "ClubScheduleEvent", "eventId", resourceId));
     }
 
     private TodoItem requireTodoItem(Long clubId, Long resourceId) {
-        return todoItemRepository.findByTodoItemIdAndClubId(resourceId, clubId)
-                .orElseThrow(() -> new SemoException.ResourceNotFoundException("TodoItem", "todoItemId", resourceId));
+        return todoItemRepository
+                .findByTodoItemIdAndClubId(resourceId, clubId)
+                .orElseThrow(
+                        () ->
+                                new SemoException.ResourceNotFoundException(
+                                        "TodoItem", "todoItemId", resourceId));
     }
 
     private FinanceRequest requireFinanceRequest(Long clubId, Long resourceId) {
-        return financeRequestRepository.findByFinanceRequestIdAndClubId(resourceId, clubId)
-                .orElseThrow(() -> new SemoException.ResourceNotFoundException(
-                        "FinanceRequest",
-                        "financeRequestId",
-                        resourceId
-                ));
+        return financeRequestRepository
+                .findByFinanceRequestIdAndClubId(resourceId, clubId)
+                .orElseThrow(
+                        () ->
+                                new SemoException.ResourceNotFoundException(
+                                        "FinanceRequest", "financeRequestId", resourceId));
     }
 
     private FinanceObligation requireFinanceObligation(Long clubId, Long resourceId) {
-        return financeObligationRepository.findByFinanceObligationIdAndClubId(resourceId, clubId)
-                .orElseThrow(() -> new SemoException.ResourceNotFoundException(
-                        "FinanceObligation",
-                        "financeObligationId",
-                        resourceId
-                ));
+        return financeObligationRepository
+                .findByFinanceObligationIdAndClubId(resourceId, clubId)
+                .orElseThrow(
+                        () ->
+                                new SemoException.ResourceNotFoundException(
+                                        "FinanceObligation", "financeObligationId", resourceId));
     }
 
     private TournamentRecord requireTournament(Long clubId, Long resourceId) {
-        return tournamentRecordRepository.findByTournamentRecordIdAndClubIdAndDeletedFalse(resourceId, clubId)
-                .orElseThrow(() -> new SemoException.ResourceNotFoundException(
-                        "TournamentRecord",
-                        "tournamentRecordId",
-                        resourceId
-                ));
+        return tournamentRecordRepository
+                .findByTournamentRecordIdAndClubIdAndDeletedFalse(resourceId, clubId)
+                .orElseThrow(
+                        () ->
+                                new SemoException.ResourceNotFoundException(
+                                        "TournamentRecord", "tournamentRecordId", resourceId));
     }
 
     private ResourceDescriptor toDescriptor(ClubScheduleEvent event) {
@@ -151,8 +161,7 @@ public class DecisionResourceResolver {
                 event.getEventId(),
                 event.getTitle(),
                 event.getEventStatus(),
-                "/clubs/%d/schedule/%d".formatted(event.getClubId(), event.getEventId())
-        );
+                "/clubs/%d/schedule/%d".formatted(event.getClubId(), event.getEventId()));
     }
 
     private ResourceDescriptor toDescriptor(TodoItem todo) {
@@ -161,8 +170,7 @@ public class DecisionResourceResolver {
                 todo.getTodoItemId(),
                 todo.getTitle(),
                 todo.getStatusCode(),
-                "/clubs/%d/more/todos".formatted(todo.getClubId())
-        );
+                "/clubs/%d/more/todos".formatted(todo.getClubId()));
     }
 
     private ResourceDescriptor toDescriptor(FinanceRequest request) {
@@ -171,8 +179,7 @@ public class DecisionResourceResolver {
                 request.getFinanceRequestId(),
                 request.getTitle(),
                 request.getStatusCode(),
-                "/clubs/%d/more/finance".formatted(request.getClubId())
-        );
+                "/clubs/%d/more/finance".formatted(request.getClubId()));
     }
 
     private ResourceDescriptor toDescriptor(FinanceObligation obligation) {
@@ -181,8 +188,7 @@ public class DecisionResourceResolver {
                 obligation.getFinanceObligationId(),
                 obligation.getTitle(),
                 obligation.getStatusCode(),
-                "/clubs/%d/more/finance".formatted(obligation.getClubId())
-        );
+                "/clubs/%d/more/finance".formatted(obligation.getClubId()));
     }
 
     private ResourceDescriptor toDescriptor(TournamentRecord tournament) {
@@ -191,11 +197,8 @@ public class DecisionResourceResolver {
                 tournament.getTournamentRecordId(),
                 tournament.getTitle(),
                 tournament.getTournamentStatus(),
-                "/clubs/%d/more/tournaments/%d".formatted(
-                        tournament.getClubId(),
-                        tournament.getTournamentRecordId()
-                )
-        );
+                "/clubs/%d/more/tournaments/%d"
+                        .formatted(tournament.getClubId(), tournament.getTournamentRecordId()));
     }
 
     private String normalizeType(String resourceType) {
@@ -203,13 +206,15 @@ public class DecisionResourceResolver {
     }
 
     private void requireSourceFeature(Long clubId, String resourceType) {
-        String featureKey = switch (resourceType) {
-            case RESOURCE_SCHEDULE_EVENT -> "SCHEDULE_MANAGE";
-            case RESOURCE_TODO_ITEM -> "TODO";
-            case RESOURCE_FINANCE_REQUEST, RESOURCE_FINANCE_OBLIGATION -> "FINANCE";
-            case RESOURCE_TOURNAMENT -> "TOURNAMENT_RECORD";
-            default -> null;
-        };
+        String featureKey =
+                switch (resourceType) {
+                    case RESOURCE_SCHEDULE_EVENT -> "SCHEDULE_MANAGE";
+                    case RESOURCE_TODO_ITEM -> "TODO";
+                    case RESOURCE_FINANCE_REQUEST, RESOURCE_FINANCE_OBLIGATION -> "FINANCE";
+                    case RESOURCE_TOURNAMENT -> "TOURNAMENT_RECORD";
+                    default -> null;
+                };
+
         if (featureKey != null && !clubFeatureService.isFeatureEnabled(clubId, featureKey)) {
             throw new SemoException.ValidationException("비활성화된 기능의 운영 항목은 결정 기록에 새로 연결할 수 없습니다.");
         }
@@ -220,7 +225,5 @@ public class DecisionResourceResolver {
             Long resourceId,
             String title,
             String statusLabel,
-            String targetPath
-    ) {
-    }
+            String targetPath) {}
 }

@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.ClubDashboardWidget;
 import semo.back.service.database.pub.entity.ClubFeature;
@@ -40,8 +41,10 @@ public class ClubDashboardService {
     private final ClubAccessResolver clubAccessResolver;
 
     @Transactional(transactionManager = "pubTransactionManager")
-    public List<ClubDashboardWidgetResponse> getDashboardWidgets(Long clubId, String userKey, String scope) {
+    public List<ClubDashboardWidgetResponse> getDashboardWidgets(
+            Long clubId, String userKey, String scope) {
         String normalizedScope = normalizeScope(scope);
+
         clubAccessResolver.requireActiveMember(clubId, userKey);
 
         return getEditorWidgetsInternal(clubId, normalizedScope).stream()
@@ -50,13 +53,14 @@ public class ClubDashboardService {
     }
 
     @Transactional(transactionManager = "pubTransactionManager")
-    public ClubDashboardEditorResponse getDashboardWidgetEditor(Long clubId, String userKey, String scope) {
+    public ClubDashboardEditorResponse getDashboardWidgetEditor(
+            Long clubId, String userKey, String scope) {
         String normalizedScope = normalizeScope(scope);
+
         clubAccessResolver.requireAdmin(clubId, userKey);
+
         return new ClubDashboardEditorResponse(
-                normalizedScope,
-                getEditorWidgetsInternal(clubId, normalizedScope)
-        );
+                normalizedScope, getEditorWidgetsInternal(clubId, normalizedScope));
     }
 
     /**
@@ -66,43 +70,51 @@ public class ClubDashboardService {
      */
     @Transactional(transactionManager = "pubTransactionManager")
     public ClubDashboardEditorResponse updateDashboardWidgetLayout(
-            Long clubId,
-            String userKey,
-            UpdateClubDashboardLayoutRequest request
-    ) {
+            Long clubId, String userKey, UpdateClubDashboardLayoutRequest request) {
         clubAccessResolver.requireAdmin(clubId, userKey);
+
         if (request == null || request.widgets() == null) {
             throw new SemoException.ValidationException("위젯 레이아웃 요청이 비어 있습니다.");
         }
 
         String normalizedScope = normalizeScope(request.scope());
         List<DashboardWidgetCatalog> catalogs = getCatalogsByScope(normalizedScope);
-        Map<String, DashboardWidgetCatalog> catalogByKey = catalogs.stream()
-                .collect(Collectors.toMap(
-                        DashboardWidgetCatalog::getWidgetKey,
-                        catalog -> catalog
-                ));
+        Map<String, DashboardWidgetCatalog> catalogByKey =
+                catalogs.stream()
+                        .collect(
+                                Collectors.toMap(
+                                        DashboardWidgetCatalog::getWidgetKey, catalog -> catalog));
+
         if (catalogByKey.isEmpty()) {
             throw new SemoException.ValidationException("해당 스코프에 등록된 위젯 카탈로그가 없습니다.");
         }
 
         ensureWidgetRows(clubId, normalizedScope, catalogs);
-        Map<String, ClubDashboardWidget> existingByKey = getWidgetsByScope(clubId, normalizedScope).stream()
-                .collect(Collectors.toMap(
-                        ClubDashboardWidget::getWidgetKey,
-                        widget -> widget
-                ));
+
+        Map<String, ClubDashboardWidget> existingByKey =
+                getWidgetsByScope(clubId, normalizedScope).stream()
+                        .collect(
+                                Collectors.toMap(
+                                        ClubDashboardWidget::getWidgetKey, widget -> widget));
         Set<String> enabledFeatureKeys = resolveEnabledFeatureKeys(clubId, catalogs);
 
-        List<ClubDashboardWidget> updatedWidgets = request.widgets().stream()
-                .map(item -> toUpdatedWidget(clubId, item, existingByKey, catalogByKey, enabledFeatureKeys, normalizedScope))
-                .toList();
+        List<ClubDashboardWidget> updatedWidgets =
+                request.widgets().stream()
+                        .map(
+                                item ->
+                                        toUpdatedWidget(
+                                                clubId,
+                                                item,
+                                                existingByKey,
+                                                catalogByKey,
+                                                enabledFeatureKeys,
+                                                normalizedScope))
+                        .toList();
+
         clubDashboardWidgetRepository.saveAll(updatedWidgets);
 
         return new ClubDashboardEditorResponse(
-                normalizedScope,
-                getEditorWidgetsInternal(clubId, normalizedScope)
-        );
+                normalizedScope, getEditorWidgetsInternal(clubId, normalizedScope));
     }
 
     /**
@@ -110,9 +122,12 @@ public class ClubDashboardService {
      *
      * 처리 규칙: 누락된 기본 위젯 행을 보충하고 현재 사용할 수 없는 기능의 위젯을 비활성화한다.
      */
-    @Transactional(transactionManager = "pubTransactionManager", propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
+    @Transactional(
+            transactionManager = "pubTransactionManager",
+            propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
     public void syncWidgetsForClub(Long clubId) {
         List<DashboardWidgetCatalog> userScopeCatalogs = getCatalogsByScope(SCOPE_USER_HOME);
+
         ensureWidgetRows(clubId, SCOPE_USER_HOME, userScopeCatalogs);
         disableUnavailableWidgets(clubId, SCOPE_USER_HOME, userScopeCatalogs);
     }
@@ -123,42 +138,45 @@ public class ClubDashboardService {
             Map<String, ClubDashboardWidget> existingByKey,
             Map<String, DashboardWidgetCatalog> catalogByKey,
             Set<String> enabledFeatureKeys,
-            String scope
-    ) {
+            String scope) {
         String widgetKey = normalizeWidgetKey(item.widgetKey());
         DashboardWidgetCatalog catalog = catalogByKey.get(widgetKey);
+
         if (catalog == null) {
             throw new SemoException.ValidationException("지원하지 않는 위젯 키가 포함되어 있습니다: " + widgetKey);
         }
 
         ClubDashboardWidget existing = existingByKey.get(widgetKey);
+
         if (existing == null) {
-            existing = ClubDashboardWidget.builder()
-                    .clubId(clubId)
-                    .widgetKey(widgetKey)
-                    .visibilityScope(scope)
-                    .enabled(!StringUtils.hasText(catalog.getRequiredFeatureKey()))
-                    .sortOrder(catalog.getDefaultSortOrder())
-                    .columnSpan(catalog.getDefaultColumnSpan())
-                    .rowSpan(catalog.getDefaultRowSpan())
-                    .build();
+            existing =
+                    ClubDashboardWidget.builder()
+                            .clubId(clubId)
+                            .widgetKey(widgetKey)
+                            .visibilityScope(scope)
+                            .enabled(!StringUtils.hasText(catalog.getRequiredFeatureKey()))
+                            .sortOrder(catalog.getDefaultSortOrder())
+                            .columnSpan(catalog.getDefaultColumnSpan())
+                            .rowSpan(catalog.getDefaultRowSpan())
+                            .build();
         }
 
         boolean available = isWidgetAvailable(catalog, enabledFeatureKeys);
         boolean enabled = item.enabled() == null ? existing.isEnabled() : item.enabled();
+
         if (enabled && !available) {
             throw new SemoException.ValidationException(
-                    "필수 기능이 활성화되지 않아 위젯을 켤 수 없습니다: " + widgetKey
-            );
+                    "필수 기능이 활성화되지 않아 위젯을 켤 수 없습니다: " + widgetKey);
         }
 
         return ClubDashboardWidget.builder()
                 .clubDashboardWidgetId(existing.getClubDashboardWidgetId())
                 .clubId(existing.getClubId())
                 .widgetKey(existing.getWidgetKey())
-                .titleOverride(item.titleOverride() == null
-                        ? existing.getTitleOverride()
-                        : normalizeTitleOverride(item.titleOverride()))
+                .titleOverride(
+                        item.titleOverride() == null
+                                ? existing.getTitleOverride()
+                                : normalizeTitleOverride(item.titleOverride()))
                 .columnSpan(normalizeSpan(item.columnSpan(), existing.getColumnSpan()))
                 .rowSpan(normalizeSpan(item.rowSpan(), existing.getRowSpan()))
                 .sortOrder(item.sortOrder() == null ? existing.getSortOrder() : item.sortOrder())
@@ -169,28 +187,34 @@ public class ClubDashboardService {
 
     private List<ClubDashboardWidgetResponse> getEditorWidgetsInternal(Long clubId, String scope) {
         List<DashboardWidgetCatalog> catalogs = getCatalogsByScope(scope);
+
         ensureWidgetRows(clubId, scope, catalogs);
         disableUnavailableWidgets(clubId, scope, catalogs);
 
-        Map<String, DashboardWidgetCatalog> catalogByKey = catalogs.stream()
-                .collect(Collectors.toMap(
-                        DashboardWidgetCatalog::getWidgetKey,
-                        catalog -> catalog
-                ));
+        Map<String, DashboardWidgetCatalog> catalogByKey =
+                catalogs.stream()
+                        .collect(
+                                Collectors.toMap(
+                                        DashboardWidgetCatalog::getWidgetKey, catalog -> catalog));
         Set<String> enabledFeatureKeys = resolveEnabledFeatureKeys(clubId, catalogs);
 
         return getWidgetsByScope(clubId, scope).stream()
-                .map(widget -> {
-                    DashboardWidgetCatalog catalog = catalogByKey.get(widget.getWidgetKey());
-                    if (catalog == null) {
-                        return null;
-                    }
-                    return toWidgetResponse(clubId, scope, widget, catalog, enabledFeatureKeys);
-                })
+                .map(
+                        widget -> {
+                            DashboardWidgetCatalog catalog =
+                                    catalogByKey.get(widget.getWidgetKey());
+
+                            if (catalog == null) {
+                                return null;
+                            }
+
+                            return toWidgetResponse(
+                                    clubId, scope, widget, catalog, enabledFeatureKeys);
+                        })
                 .filter(response -> response != null)
-                .sorted(Comparator
-                        .comparingInt(ClubDashboardWidgetResponse::sortOrder)
-                        .thenComparing(ClubDashboardWidgetResponse::widgetKey))
+                .sorted(
+                        Comparator.comparingInt(ClubDashboardWidgetResponse::sortOrder)
+                                .thenComparing(ClubDashboardWidgetResponse::widgetKey))
                 .toList();
     }
 
@@ -199,10 +223,10 @@ public class ClubDashboardService {
             String scope,
             ClubDashboardWidget widget,
             DashboardWidgetCatalog catalog,
-            Set<String> enabledFeatureKeys
-    ) {
+            Set<String> enabledFeatureKeys) {
         boolean available = isWidgetAvailable(catalog, enabledFeatureKeys);
         boolean enabled = widget.isEnabled() && available;
+
         return new ClubDashboardWidgetResponse(
                 catalog.getWidgetKey(),
                 catalog.getDisplayName(),
@@ -215,115 +239,147 @@ public class ClubDashboardService {
                 widget.getSortOrder(),
                 widget.getColumnSpan(),
                 widget.getRowSpan(),
-                StringUtils.hasText(widget.getTitleOverride()) ? widget.getTitleOverride() : catalog.getDisplayName(),
+                StringUtils.hasText(widget.getTitleOverride())
+                        ? widget.getTitleOverride()
+                        : catalog.getDisplayName(),
                 toUserPath(clubId, catalog.getWidgetKey()),
-                toAdminPath(clubId, catalog.getWidgetKey())
-        );
+                toAdminPath(clubId, catalog.getWidgetKey()));
     }
 
-    private void disableUnavailableWidgets(Long clubId, String scope, List<DashboardWidgetCatalog> catalogs) {
+    private void disableUnavailableWidgets(
+            Long clubId, String scope, List<DashboardWidgetCatalog> catalogs) {
         if (catalogs.isEmpty()) {
             return;
         }
 
-        Map<String, DashboardWidgetCatalog> catalogByKey = catalogs.stream()
-                .collect(Collectors.toMap(
-                        DashboardWidgetCatalog::getWidgetKey,
-                        catalog -> catalog
-                ));
+        Map<String, DashboardWidgetCatalog> catalogByKey =
+                catalogs.stream()
+                        .collect(
+                                Collectors.toMap(
+                                        DashboardWidgetCatalog::getWidgetKey, catalog -> catalog));
         Set<String> enabledFeatureKeys = resolveEnabledFeatureKeys(clubId, catalogs);
 
-        List<ClubDashboardWidget> changed = getWidgetsByScope(clubId, scope).stream()
-                .filter(ClubDashboardWidget::isEnabled)
-                .map(widget -> {
-                    DashboardWidgetCatalog catalog = catalogByKey.get(widget.getWidgetKey());
-                    if (catalog == null || isWidgetAvailable(catalog, enabledFeatureKeys)) {
-                        return null;
-                    }
-                    return ClubDashboardWidget.builder()
-                            .clubDashboardWidgetId(widget.getClubDashboardWidgetId())
-                            .clubId(widget.getClubId())
-                            .widgetKey(widget.getWidgetKey())
-                            .titleOverride(widget.getTitleOverride())
-                            .columnSpan(widget.getColumnSpan())
-                            .rowSpan(widget.getRowSpan())
-                            .sortOrder(widget.getSortOrder())
-                            .enabled(false)
-                            .visibilityScope(widget.getVisibilityScope())
-                            .build();
-                })
-                .filter(widget -> widget != null)
-                .toList();
+        List<ClubDashboardWidget> changed =
+                getWidgetsByScope(clubId, scope).stream()
+                        .filter(ClubDashboardWidget::isEnabled)
+                        .map(
+                                widget -> {
+                                    DashboardWidgetCatalog catalog =
+                                            catalogByKey.get(widget.getWidgetKey());
+
+                                    if (catalog == null
+                                            || isWidgetAvailable(catalog, enabledFeatureKeys)) {
+                                        return null;
+                                    }
+
+                                    return ClubDashboardWidget.builder()
+                                            .clubDashboardWidgetId(
+                                                    widget.getClubDashboardWidgetId())
+                                            .clubId(widget.getClubId())
+                                            .widgetKey(widget.getWidgetKey())
+                                            .titleOverride(widget.getTitleOverride())
+                                            .columnSpan(widget.getColumnSpan())
+                                            .rowSpan(widget.getRowSpan())
+                                            .sortOrder(widget.getSortOrder())
+                                            .enabled(false)
+                                            .visibilityScope(widget.getVisibilityScope())
+                                            .build();
+                                })
+                        .filter(widget -> widget != null)
+                        .toList();
 
         if (!changed.isEmpty()) {
             clubDashboardWidgetRepository.saveAll(changed);
         }
     }
 
-    private void ensureWidgetRows(Long clubId, String scope, List<DashboardWidgetCatalog> catalogs) {
+    private void ensureWidgetRows(
+            Long clubId, String scope, List<DashboardWidgetCatalog> catalogs) {
         if (catalogs.isEmpty()) {
             return;
         }
 
-        Map<String, ClubDashboardWidget> existingByKey = getWidgetsByScope(clubId, scope).stream()
-                .collect(Collectors.toMap(
-                        ClubDashboardWidget::getWidgetKey,
-                        widget -> widget
-                ));
+        Map<String, ClubDashboardWidget> existingByKey =
+                getWidgetsByScope(clubId, scope).stream()
+                        .collect(
+                                Collectors.toMap(
+                                        ClubDashboardWidget::getWidgetKey, widget -> widget));
 
-        List<ClubDashboardWidget> missingWidgets = catalogs.stream()
-                .filter(catalog -> !existingByKey.containsKey(catalog.getWidgetKey()))
-                .map(catalog -> ClubDashboardWidget.builder()
-                        .clubId(clubId)
-                        .widgetKey(catalog.getWidgetKey())
-                        .titleOverride(null)
-                        .columnSpan(catalog.getDefaultColumnSpan())
-                        .rowSpan(catalog.getDefaultRowSpan())
-                        .sortOrder(catalog.getDefaultSortOrder())
-                        .enabled(!StringUtils.hasText(catalog.getRequiredFeatureKey()))
-                        .visibilityScope(scope)
-                        .build())
-                .toList();
+        List<ClubDashboardWidget> missingWidgets =
+                catalogs.stream()
+                        .filter(catalog -> !existingByKey.containsKey(catalog.getWidgetKey()))
+                        .map(
+                                catalog ->
+                                        ClubDashboardWidget.builder()
+                                                .clubId(clubId)
+                                                .widgetKey(catalog.getWidgetKey())
+                                                .titleOverride(null)
+                                                .columnSpan(catalog.getDefaultColumnSpan())
+                                                .rowSpan(catalog.getDefaultRowSpan())
+                                                .sortOrder(catalog.getDefaultSortOrder())
+                                                .enabled(
+                                                        !StringUtils.hasText(
+                                                                catalog.getRequiredFeatureKey()))
+                                                .visibilityScope(scope)
+                                                .build())
+                        .toList();
+
         if (!missingWidgets.isEmpty()) {
             clubDashboardWidgetRepository.saveAll(missingWidgets);
         }
     }
 
     private List<ClubDashboardWidget> getWidgetsByScope(Long clubId, String scope) {
-        return clubDashboardWidgetRepository.findByClubIdOrderBySortOrderAscWidgetKeyAsc(clubId).stream()
+        return clubDashboardWidgetRepository
+                .findByClubIdOrderBySortOrderAscWidgetKeyAsc(clubId)
+                .stream()
                 .filter(widget -> isSameScope(widget.getVisibilityScope(), scope))
                 .toList();
     }
 
     private List<DashboardWidgetCatalog> getCatalogsByScope(String scope) {
-        return dashboardWidgetCatalogRepository.findByActiveTrueOrderByDefaultSortOrderAscWidgetKeyAsc().stream()
-                .filter(catalog -> normalizeScope(catalog.getDefaultVisibilityScope()).equals(scope))
+        return dashboardWidgetCatalogRepository
+                .findByActiveTrueOrderByDefaultSortOrderAscWidgetKeyAsc()
+                .stream()
+                .filter(
+                        catalog ->
+                                normalizeScope(catalog.getDefaultVisibilityScope()).equals(scope))
                 .toList();
     }
 
-    private Set<String> resolveEnabledFeatureKeys(Long clubId, List<DashboardWidgetCatalog> catalogs) {
-        Set<String> requiredFeatureKeys = catalogs.stream()
-                .map(DashboardWidgetCatalog::getRequiredFeatureKey)
-                .filter(StringUtils::hasText)
-                .map(this::normalizeFeatureKey)
-                .collect(Collectors.toSet());
+    private Set<String> resolveEnabledFeatureKeys(
+            Long clubId, List<DashboardWidgetCatalog> catalogs) {
+        Set<String> requiredFeatureKeys =
+                catalogs.stream()
+                        .map(DashboardWidgetCatalog::getRequiredFeatureKey)
+                        .filter(StringUtils::hasText)
+                        .map(this::normalizeFeatureKey)
+                        .collect(Collectors.toSet());
+
         if (requiredFeatureKeys.isEmpty()) {
             return Set.of();
         }
 
-        Set<String> enabledFeatureKeys = clubFeatureRepository.findByClubIdAndFeatureKeyIn(clubId, requiredFeatureKeys).stream()
-                .filter(ClubFeature::isEnabled)
-                .map(ClubFeature::getFeatureKey)
-                .map(this::normalizeFeatureKey)
-                .collect(Collectors.toSet());
+        Set<String> enabledFeatureKeys =
+                clubFeatureRepository
+                        .findByClubIdAndFeatureKeyIn(clubId, requiredFeatureKeys)
+                        .stream()
+                        .filter(ClubFeature::isEnabled)
+                        .map(ClubFeature::getFeatureKey)
+                        .map(this::normalizeFeatureKey)
+                        .collect(Collectors.toSet());
+
         return enabledFeatureKeys;
     }
 
-    private boolean isWidgetAvailable(DashboardWidgetCatalog catalog, Set<String> enabledFeatureKeys) {
+    private boolean isWidgetAvailable(
+            DashboardWidgetCatalog catalog, Set<String> enabledFeatureKeys) {
         String requiredFeatureKey = normalizeFeatureKey(catalog.getRequiredFeatureKey());
+
         if (!StringUtils.hasText(requiredFeatureKey)) {
             return true;
         }
+
         return enabledFeatureKeys.contains(requiredFeatureKey);
     }
 
@@ -331,9 +387,11 @@ public class ClubDashboardService {
         if (value == null) {
             return fallback;
         }
+
         if (value < MIN_SPAN || value > MAX_SPAN) {
             throw new SemoException.ValidationException("위젯 span은 1~3 범위여야 합니다.");
         }
+
         return value;
     }
 
@@ -341,10 +399,13 @@ public class ClubDashboardService {
         if (!StringUtils.hasText(titleOverride)) {
             return null;
         }
+
         String normalized = titleOverride.trim();
+
         if (normalized.length() > TITLE_MAX_LENGTH) {
             throw new SemoException.ValidationException("위젯 제목은 100자 이하여야 합니다.");
         }
+
         return normalized;
     }
 
@@ -353,8 +414,10 @@ public class ClubDashboardService {
             case "BOARD_NOTICE", "BOARD_STRIP" -> "/clubs/%d/board".formatted(clubId);
             case "SCHEDULE_OVERVIEW", "SCHEDULE_INSIGHT" -> "/clubs/%d/schedule".formatted(clubId);
             case "POLL_STATUS", "POLL_PULSE" -> "/clubs/%d/schedule".formatted(clubId);
-            case "TOURNAMENT_RECORD_LATEST", "TOURNAMENT_RECORD_MINE" -> "/clubs/%d/more/tournaments".formatted(clubId);
-            case "BRACKET_LATEST", "BRACKET_WORKBENCH" -> "/clubs/%d/more/brackets".formatted(clubId);
+            case "TOURNAMENT_RECORD_LATEST", "TOURNAMENT_RECORD_MINE" ->
+                    "/clubs/%d/more/tournaments".formatted(clubId);
+            case "BRACKET_LATEST", "BRACKET_WORKBENCH" ->
+                    "/clubs/%d/more/brackets".formatted(clubId);
             case "PROFILE_SUMMARY" -> "/clubs/%d/profile".formatted(clubId);
             case "ATTENDANCE_STATUS", "ATTENDANCE_RECENT" -> "/clubs/%d/schedule".formatted(clubId);
             case "FINANCE_STATUS", "FINANCE_LEDGER" -> "/clubs/%d/more/finance".formatted(clubId);
@@ -372,11 +435,14 @@ public class ClubDashboardService {
             case "BOARD_NOTICE", "BOARD_STRIP" -> "/clubs/%d/board".formatted(clubId);
             case "SCHEDULE_OVERVIEW", "SCHEDULE_INSIGHT" -> "/clubs/%d/schedule".formatted(clubId);
             case "POLL_STATUS", "POLL_PULSE" -> "/clubs/%d/schedule".formatted(clubId);
-            case "TOURNAMENT_RECORD_LATEST", "TOURNAMENT_RECORD_MINE" -> "/clubs/%d/admin/more/tournaments".formatted(clubId);
-            case "BRACKET_LATEST", "BRACKET_WORKBENCH" -> "/clubs/%d/admin/more/brackets".formatted(clubId);
+            case "TOURNAMENT_RECORD_LATEST", "TOURNAMENT_RECORD_MINE" ->
+                    "/clubs/%d/admin/more/tournaments".formatted(clubId);
+            case "BRACKET_LATEST", "BRACKET_WORKBENCH" ->
+                    "/clubs/%d/admin/more/brackets".formatted(clubId);
             case "PROFILE_SUMMARY" -> "/clubs/%d/profile".formatted(clubId);
             case "ATTENDANCE_STATUS", "ATTENDANCE_RECENT" -> "/clubs/%d/schedule".formatted(clubId);
-            case "FINANCE_STATUS", "FINANCE_LEDGER" -> "/clubs/%d/admin/more/finance".formatted(clubId);
+            case "FINANCE_STATUS", "FINANCE_LEDGER" ->
+                    "/clubs/%d/admin/more/finance".formatted(clubId);
             case "DECISION_LATEST" -> "/clubs/%d/admin/more/decisions".formatted(clubId);
             case "EQUIPMENT_STATUS" -> "/clubs/%d/admin/more/equipment".formatted(clubId);
             case "RESERVATION_STATUS" -> "/clubs/%d/admin/more/reservations".formatted(clubId);
@@ -390,6 +456,7 @@ public class ClubDashboardService {
         if (!StringUtils.hasText(widgetKey)) {
             return "";
         }
+
         return widgetKey.trim().toUpperCase(Locale.ROOT);
     }
 
@@ -397,6 +464,7 @@ public class ClubDashboardService {
         if (!StringUtils.hasText(featureKey)) {
             return "";
         }
+
         return featureKey.trim().toUpperCase(Locale.ROOT);
     }
 
@@ -406,6 +474,7 @@ public class ClubDashboardService {
         }
 
         String normalized = scope.trim().toUpperCase(Locale.ROOT);
+
         return switch (normalized) {
             case SCOPE_USER_HOME, "USER" -> SCOPE_USER_HOME;
             case SCOPE_ADMIN_HOME, "ADMIN" -> SCOPE_ADMIN_HOME;

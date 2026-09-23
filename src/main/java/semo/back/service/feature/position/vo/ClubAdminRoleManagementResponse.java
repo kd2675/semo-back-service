@@ -14,6 +14,4 @@ public record ClubAdminRoleManagementResponse(
         int assignedMemberCount,
         List<ClubPositionSummaryResponse> positions,
         List<ClubPermissionGroupResponse> permissionGroups,
-        List<ClubPositionTemplateResponse> positionTemplates
-) {
-}
+        List<ClubPositionTemplateResponse> positionTemplates) {}

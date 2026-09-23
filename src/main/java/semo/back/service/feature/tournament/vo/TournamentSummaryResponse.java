@@ -31,6 +31,4 @@ public record TournamentSummaryResponse(
         boolean participating,
         boolean canEdit,
         boolean canCancel,
-        boolean canDelete
-) {
-}
+        boolean canDelete) {}

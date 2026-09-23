@@ -31,6 +31,4 @@ public record ScheduleEventSummaryResponse(
         boolean canDelete,
         int waitingCount,
         Integer myWaitlistPosition,
-        boolean participationOpen
-) {
-}
+        boolean participationOpen) {}

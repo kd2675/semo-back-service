@@ -17,8 +17,12 @@ import semo.back.service.common.jpa.CommonDateEntity;
 
 /** Account-owned menu selection; never contains club records, memberships or grants. */
 @Entity
-@Table(name = "menu_preset", uniqueConstraints = @UniqueConstraint(
-        name = "uk_menu_preset_profile_name", columnNames = {"profile_id", "name"}))
+@Table(
+        name = "menu_preset",
+        uniqueConstraints =
+                @UniqueConstraint(
+                        name = "uk_menu_preset_profile_name",
+                        columnNames = {"profile_id", "name"}))
 @Getter
 @Builder
 @NoArgsConstructor(access = AccessLevel.PROTECTED)

@@ -15,10 +15,31 @@ public record UpsertHandoverNoteRequest(
         @Size(max = 20) String statusCode,
         LocalDateTime dueAt,
         Long revision,
-        @jakarta.validation.Valid @Size(max = 20) java.util.List<semo.back.service.feature.handover.biz.HandoverReferenceService.Reference> references
-) {
-    public UpsertHandoverNoteRequest(Long fromTermId, Long toTermId, Long clubPositionId,
-            Long assignedClubProfileId, String title, String content, String statusCode, LocalDateTime dueAt) {
-        this(fromTermId, toTermId, clubPositionId, assignedClubProfileId, title, content, statusCode, dueAt, null, null);
+        @jakarta.validation.Valid @Size(max = 20)
+                java.util.List<
+                                semo.back.service.feature.handover.biz.HandoverReferenceService
+                                        .Reference>
+                        references) {
+
+    public UpsertHandoverNoteRequest(
+            Long fromTermId,
+            Long toTermId,
+            Long clubPositionId,
+            Long assignedClubProfileId,
+            String title,
+            String content,
+            String statusCode,
+            LocalDateTime dueAt) {
+        this(
+                fromTermId,
+                toTermId,
+                clubPositionId,
+                assignedClubProfileId,
+                title,
+                content,
+                statusCode,
+                dueAt,
+                null,
+                null);
     }
 }

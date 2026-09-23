@@ -14,6 +14,4 @@ public record ScheduleVoteUpsertResponse(
         boolean postedToBoard,
         boolean postedToCalendar,
         boolean sharedToSchedule,
-        boolean pinned
-) {
-}
+        boolean pinned) {}

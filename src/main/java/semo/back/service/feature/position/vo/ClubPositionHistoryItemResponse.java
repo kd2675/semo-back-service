@@ -14,6 +14,4 @@ public record ClubPositionHistoryItemResponse(
         String endedAtLabel,
         boolean active,
         boolean deleted,
-        String deleteReason
-) {
-}
+        String deleteReason) {}

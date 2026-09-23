@@ -25,8 +25,10 @@ import semo.back.service.feature.publiccontent.vo.PublicContentItem;
 @Transactional(transactionManager = "pubTransactionManager", readOnly = true)
 public class ClubPublicContentService {
     private static final int PAGE_SIZE = 12;
+
     private final ClubAccessResolver accessResolver;
     private final ClubFeatureService features;
+
     @PersistenceContext(unitName = "pubEntityManager")
     private EntityManager entityManager;
 
@@ -37,15 +39,37 @@ public class ClubPublicContentService {
      *
      * 주의: 여기서 공개는 인터넷 전체 공개가 아니라 해당 모임 회원에게 제공 가능한 범위를 뜻한다.
      */
-    public PublicContentFeed board(Long clubId, String userKey, String kind, String search, int page) {
+    public PublicContentFeed board(
+            Long clubId, String userKey, String kind, String search, int page) {
         accessResolver.requireActiveMember(clubId, userKey);
-        if (page < 0 || page > 100000 || search.length() > 100) throw new SemoException.ValidationException("검색 조건을 확인해주세요.");
-        if (!"ALL".equals(kind) && PublicContentSource.ALL.stream().noneMatch(s -> s.key().equals(kind)))
+
+        if (page < 0 || page > 100000 || search.length() > 100) {
+            throw new SemoException.ValidationException("검색 조건을 확인해주세요.");
+        }
+        if (!"ALL".equals(kind)
+                && PublicContentSource.ALL.stream().noneMatch(s -> s.key().equals(kind))) {
             throw new SemoException.ValidationException("공개 콘텐츠 종류를 확인해주세요.");
+        }
+
         Set<String> enabled = features.getEnabledFeatureKeys(clubId);
-        var sources = PublicContentSource.ALL.stream().filter(s -> enabled.contains(s.key())).toList();
-        var rows = query(clubId, sources.stream().filter(s -> "ALL".equals(kind) || s.key().equals(kind)).toList(), search.trim(), null, null, page * PAGE_SIZE, PAGE_SIZE + 1);
-        return new PublicContentFeed(rows.stream().limit(PAGE_SIZE).toList(), rows.size() > PAGE_SIZE, page,
+        var sources =
+                PublicContentSource.ALL.stream().filter(s -> enabled.contains(s.key())).toList();
+        var rows =
+                query(
+                        clubId,
+                        sources.stream()
+                                .filter(s -> "ALL".equals(kind) || s.key().equals(kind))
+                                .toList(),
+                        search.trim(),
+                        null,
+                        null,
+                        page * PAGE_SIZE,
+                        PAGE_SIZE + 1);
+
+        return new PublicContentFeed(
+                rows.stream().limit(PAGE_SIZE).toList(),
+                rows.size() > PAGE_SIZE,
+                page,
                 sources.stream().map(s -> new PublicContentFeed.Kind(s.key(), s.label())).toList());
     }
 
@@ -54,10 +78,26 @@ public class ClubPublicContentService {
      *
      * 처리 규칙: 모임 접근과 활성 기능을 확인하고 시작·종료 구간이 조회 기간에 겹치는 원본만 반환한다.
      */
-    public List<PublicContentItem> calendar(Long clubId, String userKey, LocalDate start, LocalDate end) {
+    public List<PublicContentItem> calendar(
+            Long clubId, String userKey, LocalDate start, LocalDate end) {
         accessResolver.requireActiveMember(clubId, userKey);
+
         Set<String> enabled = features.getEnabledFeatureKeys(clubId);
-        return query(clubId, PublicContentSource.ALL.stream().filter(s -> enabled.contains(s.key()) && !"TRAINING_COURSE".equals(s.key()) && !s.start().equals("null")).toList(), "", start, end, 0, null);
+
+        return query(
+                clubId,
+                PublicContentSource.ALL.stream()
+                        .filter(
+                                s ->
+                                        enabled.contains(s.key())
+                                                && !"TRAINING_COURSE".equals(s.key())
+                                                && !s.start().equals("null"))
+                        .toList(),
+                "",
+                start,
+                end,
+                0,
+                null);
     }
 
     /**
@@ -67,27 +107,77 @@ public class ClubPublicContentService {
      *
      * 주의: 호출자는 회원 접근과 기능 활성 범위를 먼저 제한해야 한다.
      */
-    private List<PublicContentItem> query(Long clubId, List<PublicContentSource> sources, String search,
-            LocalDate start, LocalDate end, int offset, Integer limit) {
-        if (sources.isEmpty()) return List.of();
-        String sql = "select * from (" + sources.stream().map(PublicContentSource::sql).collect(Collectors.joining(" union all ")) + ") content "
-                + "where (:search = '' or locate(:search, lower(title)) > 0 or locate(:search, lower(summary)) > 0) "
-                + (start == null ? "" : "and start_date <= :endDate and coalesce(end_date, start_date) >= :startDate ")
-                + "order by published_at desc, kind asc, content_id desc";
-        var query = entityManager.unwrap(Session.class).createNativeQuery(sql, Tuple.class)
-                .setParameter("clubId", clubId).setParameter("search", search.toLowerCase(Locale.ROOT)).setFirstResult(offset);
-        if (limit != null) query.setMaxResults(limit);
-        if (start != null) query.setParameter("startDate", start).setParameter("endDate", end);
-        return query.getResultList().stream().map(row -> {
-            String kind = row.get("kind", String.class);
-            var source = sources.stream().filter(s -> s.key().equals(kind)).findFirst().orElseThrow();
-            long id = ((Number) row.get("content_id")).longValue();
-            return new PublicContentItem(kind + ":" + id, kind, source.label(), id, row.get("title", String.class),
-                    row.get("summary", String.class), row.get("status", String.class), source.dateLabel(),
-                    date(row.get("start_date")), date(row.get("end_date")), String.valueOf(row.get("published_at")),
-                    "/clubs/" + clubId + "/more/" + source.route().replace("{id}", Long.toString(id)));
-        }).toList();
+    private List<PublicContentItem> query(
+            Long clubId,
+            List<PublicContentSource> sources,
+            String search,
+            LocalDate start,
+            LocalDate end,
+            int offset,
+            Integer limit) {
+        if (sources.isEmpty()) {
+            return List.of();
+        }
+
+        String sql =
+                "select * from ("
+                        + sources.stream()
+                                .map(PublicContentSource::sql)
+                                .collect(Collectors.joining(" union all "))
+                        + ") content "
+                        + "where (:search = '' or locate(:search, lower(title)) > 0 or locate(:search, lower(summary)) > 0) "
+                        + (start == null
+                                ? ""
+                                : "and start_date <= :endDate and coalesce(end_date, start_date) >= :startDate ")
+                        + "order by published_at desc, kind asc, content_id desc";
+        var query =
+                entityManager
+                        .unwrap(Session.class)
+                        .createNativeQuery(sql, Tuple.class)
+                        .setParameter("clubId", clubId)
+                        .setParameter("search", search.toLowerCase(Locale.ROOT))
+                        .setFirstResult(offset);
+
+        if (limit != null) {
+            query.setMaxResults(limit);
+        }
+
+        if (start != null) {
+            query.setParameter("startDate", start).setParameter("endDate", end);
+        }
+
+        return query.getResultList().stream()
+                .map(
+                        row -> {
+                            String kind = row.get("kind", String.class);
+                            var source =
+                                    sources.stream()
+                                            .filter(s -> s.key().equals(kind))
+                                            .findFirst()
+                                            .orElseThrow();
+                            long id = ((Number) row.get("content_id")).longValue();
+
+                            return new PublicContentItem(
+                                    kind + ":" + id,
+                                    kind,
+                                    source.label(),
+                                    id,
+                                    row.get("title", String.class),
+                                    row.get("summary", String.class),
+                                    row.get("status", String.class),
+                                    source.dateLabel(),
+                                    date(row.get("start_date")),
+                                    date(row.get("end_date")),
+                                    String.valueOf(row.get("published_at")),
+                                    "/clubs/"
+                                            + clubId
+                                            + "/more/"
+                                            + source.route().replace("{id}", Long.toString(id)));
+                        })
+                .toList();
     }
 
-    private String date(Object value) { return value == null ? null : value.toString().substring(0, 10); }
+    private String date(Object value) {
+        return value == null ? null : value.toString().substring(0, 10);
+    }
 }

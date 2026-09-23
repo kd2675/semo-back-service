@@ -31,38 +31,46 @@ public class PollReminderJourneyFixture {
                             Pattern.compile(
                                             "/api/semo/v1/__journey-fixture/poll-reminder/([1-9][0-9]*)/([1-9][0-9]*)")
                                     .matcher(http.getRequestURI());
+
                     if (!"POST".equals(http.getMethod())
                             || !path.matches()
                             || !"semo-disposable-h2".equals(http.getHeader("X-Journey-Fixture"))
                             || !Set.of("127.0.0.1", "::1", "0:0:0:0:0:0:0:1")
                                     .contains(http.getRemoteAddr())) {
                         result.setStatus(404);
+
                         return;
                     }
+
                     long clubId = Long.parseLong(path.group(1)),
                             voteId = Long.parseLong(path.group(2));
+
                     try (var connection = source.getConnection()) {
                         if (!connection.getMetaData().getURL().startsWith("jdbc:h2:mem:")) {
                             result.setStatus(403);
+
                             return;
                         }
+
                         try (var owner =
                                 connection.prepareStatement(
                                         "SELECT 1 FROM club_member m JOIN profile_user p ON"
-                                            + " p.profile_id=m.profile_id WHERE m.club_id=? AND"
-                                            + " m.role_code='OWNER' AND"
-                                            + " m.membership_status='ACTIVE' AND p.user_key=?")) {
+                                                + " p.profile_id=m.profile_id WHERE m.club_id=? AND"
+                                                + " m.role_code='OWNER' AND"
+                                                + " m.membership_status='ACTIVE' AND p.user_key=?")) {
                             owner.setLong(1, clubId);
                             owner.setString(2, http.getHeader("X-User-Key"));
+
                             try (var rows = owner.executeQuery()) {
                                 if (!rows.next()) {
                                     result.setStatus(403);
+
                                     return;
                                 }
                             }
                         }
-                        service.dispatch(
-                                clubId, voteId, Clock.system(ZoneId.of("Asia/Seoul")));
+
+                        service.dispatch(clubId, voteId, Clock.system(ZoneId.of("Asia/Seoul")));
                         result.setContentType("application/json");
                         result.getWriter().write("{\"fixture\":\"semo-disposable-h2\"}");
                     } catch (Exception e) {
@@ -70,8 +78,10 @@ public class PollReminderJourneyFixture {
                     }
                 };
         var registration = new FilterRegistrationBean<Filter>();
+
         registration.setFilter(fixture);
         registration.addUrlPatterns("/api/semo/v1/__journey-fixture/poll-reminder/*");
+
         return registration;
     }
 }

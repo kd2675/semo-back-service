@@ -8,6 +8,4 @@ public record BracketParticipantResponse(
         boolean guestEntry,
         String participantRole,
         String entrySourceType,
-        Long sourceTournamentApplicationId
-) {
-}
+        Long sourceTournamentApplicationId) {}

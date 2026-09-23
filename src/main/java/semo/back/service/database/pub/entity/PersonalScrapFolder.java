@@ -2,10 +2,17 @@ package semo.back.service.database.pub.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 @Entity
-@Table(name = "personal_scrap_folder", uniqueConstraints = {@UniqueConstraint(name = "uk_scrap_folder_name", columnNames = {"profile_id", "name"})})
+@Table(
+        name = "personal_scrap_folder",
+        uniqueConstraints = {
+            @UniqueConstraint(
+                    name = "uk_scrap_folder_name",
+                    columnNames = {"profile_id", "name"})
+        })
 @Getter
 @Setter
 @Builder
@@ -25,5 +32,4 @@ public class PersonalScrapFolder extends CommonDateEntity {
 
     @Column(name = "revision", nullable = false)
     private long revision;
-
 }

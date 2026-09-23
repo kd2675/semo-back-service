@@ -1,4 +1,3 @@
 package semo.back.service.feature.groupbuy.vo;
 
-public record GroupBuyOrderCloseRequest(String reason) {
-}
+public record GroupBuyOrderCloseRequest(String reason) {}

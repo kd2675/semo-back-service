@@ -9,9 +9,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.feature.activity.biz.ClubActivityService;
 import semo.back.service.feature.activity.vo.ClubAdminActivityFeedResponse;
+
 import web.common.core.response.base.dto.ResponseDataDTO;
 
 @RequirePrincipalRole
@@ -28,8 +30,7 @@ public class ClubActivityAdminController {
             @RequestParam(required = false) Long cursorActivityId,
             @RequestParam(required = false) Integer size,
             @RequestParam(required = false) Long positionId,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         return ResponseDataDTO.of(
                 clubActivityService.getRecentAdminActivities(
                         clubId,
@@ -37,17 +38,15 @@ public class ClubActivityAdminController {
                         cursorCreatedAt,
                         cursorActivityId,
                         size,
-                        positionId
-                ),
-                "최근 활동 조회 성공"
-        );
+                        positionId),
+                "최근 활동 조회 성공");
     }
 
     private String requireUserKey(UserContext userContext) {
         if (userContext == null || !StringUtils.hasText(userContext.getUserKey())) {
             throw new SemoException.UnauthorizedException("Login required");
         }
+
         return userContext.getUserKey();
     }
-
 }

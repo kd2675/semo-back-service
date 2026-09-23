@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.domain.Pageable;
+
 import semo.back.service.database.pub.entity.ClubFeedback;
 
 import java.util.List;
@@ -15,7 +16,8 @@ public interface ClubFeedbackRepository extends JpaRepository<ClubFeedback, Long
     Optional<ClubFeedback> findByFeedbackIdAndClubIdAndDeletedFalse(Long feedbackId, Long clubId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
+    @Query(
+            """
             select feedback
             from ClubFeedback feedback
             where feedback.feedbackId = :feedbackId
@@ -24,7 +26,8 @@ public interface ClubFeedbackRepository extends JpaRepository<ClubFeedback, Long
             """)
     Optional<ClubFeedback> findForUpdate(Long feedbackId, Long clubId);
 
-    @Query("""
+    @Query(
+            """
             select f
             from ClubFeedback f
             where f.clubId = :clubId
@@ -34,14 +37,12 @@ public interface ClubFeedbackRepository extends JpaRepository<ClubFeedback, Long
     List<ClubFeedback> findFeed(Long clubId);
 
     long countByClubIdAndSubmitterClubProfileIdAndDeletedFalseAndStatusCodeIn(
-            Long clubId,
-            Long submitterClubProfileId,
-            Collection<String> statusCodes
-    );
+            Long clubId, Long submitterClubProfileId, Collection<String> statusCodes);
 
     long countByClubIdAndDeletedFalseAndStatusCodeIn(Long clubId, Collection<String> statusCodes);
 
-    @Query("""
+    @Query(
+            """
             select f
             from ClubFeedback f
             where f.clubId = :clubId
@@ -50,12 +51,10 @@ public interface ClubFeedbackRepository extends JpaRepository<ClubFeedback, Long
             order by f.createDate asc, f.feedbackId asc
             """)
     List<ClubFeedback> findOpenFeedback(
-            Long clubId,
-            Collection<String> statusCodes,
-            Pageable pageable
-    );
+            Long clubId, Collection<String> statusCodes, Pageable pageable);
 
-    @Query("""
+    @Query(
+            """
             select f
             from ClubFeedback f
             where f.clubId = :clubId

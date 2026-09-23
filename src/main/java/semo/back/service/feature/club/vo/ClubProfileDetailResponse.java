@@ -10,6 +10,4 @@ public record ClubProfileDetailResponse(
         String avatarThumbnailUrl,
         String roleCode,
         String membershipStatus,
-        String joinedLabel
-) {
-}
+        String joinedLabel) {}

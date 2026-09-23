@@ -7,6 +7,4 @@ public record ClubScheduleAttendanceSummaryResponse(
         String clubName,
         boolean enabled,
         ScheduleAttendanceEventSummaryResponse nextEvent,
-        List<ScheduleAttendanceEventSummaryResponse> recentEvents
-) {
-}
+        List<ScheduleAttendanceEventSummaryResponse> recentEvents) {}

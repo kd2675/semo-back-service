@@ -19,6 +19,4 @@ public record ClubAdminMemberResponse(
         boolean canAssignPositions,
         boolean canApprove,
         boolean self,
-        List<ClubPositionSummaryResponse> positions
-) {
-}
+        List<ClubPositionSummaryResponse> positions) {}

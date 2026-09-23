@@ -12,6 +12,4 @@ public record ClubAdminMembersResponse(
         boolean admin,
         boolean roleManagementEnabled,
         List<ClubPositionSummaryResponse> availablePositions,
-        List<ClubAdminMemberResponse> members
-) {
-}
+        List<ClubAdminMemberResponse> members) {}

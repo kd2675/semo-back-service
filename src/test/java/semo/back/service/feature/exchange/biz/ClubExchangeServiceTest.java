@@ -1,6 +1,7 @@
 package semo.back.service.feature.exchange.biz;
 
 import static org.assertj.core.api.Assertions.*;
+
 import static semo.back.service.support.TestCatalogSeeder.seedFeatureCatalogs;
 
 import java.time.*;
@@ -78,6 +79,7 @@ class ClubExchangeServiceTest {
                                         .active(true)
                                         .build())
                         .getClubId();
+
         numbers.assign(id);
         join(id, key, "OWNER");
         activations.saveAndFlush(
@@ -87,6 +89,7 @@ class ClubExchangeServiceTest {
                         .enabled(true)
                         .sortOrder(0)
                         .build());
+
         return id;
     }
 
@@ -101,6 +104,7 @@ class ClubExchangeServiceTest {
                                 .membershipStatus("ACTIVE")
                                 .joinedAt(now())
                                 .build());
+
         profiles.saveAndFlush(
                 ClubProfile.builder().clubMemberId(m.getClubMemberId()).displayName(key).build());
     }
@@ -132,6 +136,7 @@ class ClubExchangeServiceTest {
 
     Item approve(Item e, Long target) {
         var p = participants.findByExchangeIdAndClubId(e.exchangeId(), target).orElseThrow();
+
         return service.respond(
                 host,
                 e.exchangeId(),
@@ -144,9 +149,11 @@ class ClubExchangeServiceTest {
     @Test
     void apply_multipleClubs_confirmationIsIndependent() {
         var e = create();
+
         apply(e, b, bKey);
         apply(e, c, cKey);
         approve(e, b);
+
         assertThat(service.detail(c, e.exchangeId(), cKey, true).participation().status())
                 .isEqualTo("PENDING");
     }
@@ -154,25 +161,32 @@ class ClubExchangeServiceTest {
     @Test
     void apply_afterAnotherConfirmation_stillAllowed() {
         var e = create();
+
         apply(e, b, bKey);
         approve(e, b);
+
         assertThat(apply(e, c, cKey).participation().status()).isEqualTo("PENDING");
     }
 
     @Test
     void apply_twoClubsApproved_countsBoth() {
         var e = create();
+
         apply(e, b, bKey);
         apply(e, c, cKey);
         approve(e, b);
+
         assertThat(approve(e, c).confirmedCount()).isEqualTo(2);
     }
 
     @Test
     void invite_recipientAccepts_directlyConfirmed() {
         var e = create();
+
         invite(e, b);
+
         var p = service.detail(b, e.exchangeId(), bKey, true).participation();
+
         assertThat(
                         service.respond(
                                         b,
@@ -189,9 +203,11 @@ class ClubExchangeServiceTest {
     @Test
     void invite_afterOtherConfirmed_canInviteMore() {
         var e = create();
+
         apply(e, b, bKey);
         approve(e, b);
         invite(e, c);
+
         assertThat(service.detail(c, e.exchangeId(), cKey, true).participation().status())
                 .isEqualTo("PENDING");
     }
@@ -199,6 +215,7 @@ class ClubExchangeServiceTest {
     @Test
     void application_selfApprove_rejected() {
         var e = apply(create(), b, bKey);
+
         assertThatThrownBy(
                         () ->
                                 service.respond(
@@ -214,8 +231,11 @@ class ClubExchangeServiceTest {
     @Test
     void invitation_hostApprove_rejected() {
         var e = create();
+
         invite(e, b);
+
         var p = participants.findByExchangeIdAndClubId(e.exchangeId(), b).orElseThrow();
+
         assertThatThrownBy(
                         () ->
                                 service.respond(
@@ -231,6 +251,7 @@ class ClubExchangeServiceTest {
     @Test
     void response_unrelatedClub_rejected() {
         var e = apply(create(), b, bKey);
+
         assertThatThrownBy(
                         () ->
                                 service.respond(
@@ -246,6 +267,7 @@ class ClubExchangeServiceTest {
     @Test
     void request_regularMember_forbidden() {
         var e = service.create(b, bKey, input());
+
         assertThatThrownBy(() -> apply(e, host, member))
                 .isInstanceOf(SemoException.ForbiddenException.class);
     }
@@ -253,12 +275,14 @@ class ClubExchangeServiceTest {
     @Test
     void request_spoofedClubMembership_forbidden() {
         var e = create();
+
         assertThatThrownBy(() -> apply(e, b, dKey)).isInstanceOf(SemoException.class);
     }
 
     @Test
     void apply_arbitraryTarget_rejected() {
         var e = create();
+
         assertThatThrownBy(
                         () ->
                                 service.join(
@@ -273,14 +297,18 @@ class ClubExchangeServiceTest {
     @Test
     void request_duplicateAndCrossed_rejected() {
         var e = create();
+
         apply(e, b, bKey);
+
         assertThatThrownBy(() -> invite(e, b)).isInstanceOf(SemoException.ConflictException.class);
     }
 
     @Test
     void request_duplicateApplication_rejected() {
         var e = create();
+
         apply(e, b, bKey);
+
         assertThatThrownBy(() -> apply(e, b, bKey))
                 .isInstanceOf(SemoException.ConflictException.class);
     }
@@ -288,14 +316,17 @@ class ClubExchangeServiceTest {
     @Test
     void response_alreadyConfirmed_rejected() {
         var e = create();
+
         apply(e, b, bKey);
         approve(e, b);
+
         assertThatThrownBy(() -> approve(e, b)).isInstanceOf(SemoException.ConflictException.class);
     }
 
     @Test
     void response_staleRevision_rejected() {
         var e = apply(create(), b, bKey);
+
         assertThatThrownBy(
                         () ->
                                 service.respond(
@@ -311,8 +342,11 @@ class ClubExchangeServiceTest {
     @Test
     void update_withPendingParticipant_rejected() {
         var e = create();
+
         apply(e, b, bKey);
+
         var i = input();
+
         assertThatThrownBy(
                         () ->
                                 service.update(
@@ -334,6 +368,7 @@ class ClubExchangeServiceTest {
     void create_replayedRequest_returnsOriginal() {
         var i = input();
         var e = service.create(host, hostKey, i);
+
         assertThat(service.create(host, hostKey, i).exchangeId()).isEqualTo(e.exchangeId());
     }
 
@@ -341,6 +376,7 @@ class ClubExchangeServiceTest {
     void update_withoutParticipants_incrementsRevision() {
         var e = create();
         var i = input();
+
         assertThat(
                         service.update(
                                         host,
@@ -361,6 +397,7 @@ class ClubExchangeServiceTest {
     @Test
     void dates_reversed_rejected() {
         var i = input();
+
         assertThatThrownBy(
                         () ->
                                 service.create(
@@ -380,7 +417,9 @@ class ClubExchangeServiceTest {
     @Test
     void participants_otherClub_cannotSeeAllRequests() {
         var e = create();
+
         apply(e, b, bKey);
+
         assertThatThrownBy(() -> service.participants(b, e.exchangeId(), bKey, 0))
                 .isInstanceOf(SemoException.ForbiddenException.class);
     }
@@ -388,8 +427,10 @@ class ClubExchangeServiceTest {
     @Test
     void history_participant_neverSeesAnotherMessage() {
         var e = create();
+
         apply(e, b, bKey);
         apply(e, c, cKey);
+
         assertThat(service.history(b, e.exchangeId(), bKey, 0).items())
                 .noneMatch(a -> a.detail().contains("비공개 신청 " + c));
     }
@@ -397,7 +438,9 @@ class ClubExchangeServiceTest {
     @Test
     void history_participant_redactsOppositeActor() {
         var e = create();
+
         apply(e, b, bKey);
+
         assertThat(service.history(b, e.exchangeId(), bKey, 0).items())
                 .filteredOn(a -> a.actorClubName().equals("주최"))
                 .allMatch(a -> a.actorName().equals("상대 모임 운영자"));
@@ -406,15 +449,19 @@ class ClubExchangeServiceTest {
     @Test
     void memberDetail_pendingRelation_hidden() {
         var e = create();
+
         apply(e, b, bKey);
+
         assertThat(service.detail(b, e.exchangeId(), bKey, false).participation()).isNull();
     }
 
     @Test
     void memberDetail_confirmedRelation_privateNotesHidden() {
         var e = create();
+
         apply(e, b, bKey);
         approve(e, b);
+
         assertThat(service.detail(b, e.exchangeId(), bKey, false).participation().message())
                 .isEmpty();
     }
@@ -422,15 +469,19 @@ class ClubExchangeServiceTest {
     @Test
     void feed_pendingParticipant_excluded() {
         var e = create();
+
         apply(e, b, bKey);
+
         assertThat(feed.board(b, bKey, "CLUB_EXCHANGE", "", 0).items()).isEmpty();
     }
 
     @Test
     void feed_confirmedParticipant_linksSharedOriginal() {
         var e = create();
+
         apply(e, b, bKey);
         approve(e, b);
+
         assertThat(feed.board(b, bKey, "CLUB_EXCHANGE", "", 0).items())
                 .singleElement()
                 .extracting(x -> x.href())
@@ -440,8 +491,10 @@ class ClubExchangeServiceTest {
     @Test
     void calendar_confirmedParticipant_includesExchange() {
         var e = create();
+
         apply(e, b, bKey);
         approve(e, b);
+
         assertThat(feed.calendar(b, bKey, now().toLocalDate(), now().plusDays(10).toLocalDate()))
                 .singleElement()
                 .extracting(x -> x.title())
@@ -451,10 +504,12 @@ class ClubExchangeServiceTest {
     @Test
     void confirmedClubs_multipleConfirmed_paginatedSharedNames() {
         var e = create();
+
         apply(e, b, bKey);
         apply(e, c, cKey);
         approve(e, b);
         approve(e, c);
+
         assertThat(service.confirmedClubs(b, e.exchangeId(), bKey, false, 0).items())
                 .extracting(ClubOption::name)
                 .containsExactly("참가B", "참가C");
@@ -463,23 +518,28 @@ class ClubExchangeServiceTest {
     @Test
     void cancel_confirmedAndPending_parentOverridesBoth() {
         var e = create();
+
         apply(e, b, bKey);
         apply(e, c, cKey);
         approve(e, b);
         service.cancel(host, e.exchangeId(), hostKey, new Command(e.revision(), "우천"));
+
         assertThat(service.detail(c, e.exchangeId(), cKey, true).status()).isEqualTo("CANCELLED");
     }
 
     @Test
     void cancel_parentClosed_noApprovalPossible() {
         var e = apply(create(), b, bKey);
+
         service.cancel(host, e.exchangeId(), hostKey, new Command(e.revision(), "우천"));
+
         assertThatThrownBy(() -> approve(e, b)).isInstanceOf(SemoException.ConflictException.class);
     }
 
     @Test
     void withdraw_sender_removesFromPendingQueue() {
         var e = apply(create(), b, bKey);
+
         service.respond(
                 b,
                 e.exchangeId(),
@@ -487,15 +547,18 @@ class ClubExchangeServiceTest {
                 bKey,
                 "withdraw",
                 new Command(1L, "변경"));
+
         assertThat(participants.pending(host, now())).isZero();
     }
 
     @Test
     void queue_multipleInbound_countsIndependently() {
         var e = create();
+
         apply(e, b, bKey);
         apply(e, c, cKey);
         approve(e, b);
+
         assertThat(participants.pending(host, now())).isEqualTo(1);
     }
 
@@ -503,9 +566,11 @@ class ClubExchangeServiceTest {
     void invitation_privateClub_notExposed() {
         var e = create();
         var target = clubs.findById(b).orElseThrow();
+
         org.springframework.test.util.ReflectionTestUtils.setField(
                 target, "visibilityStatus", "PRIVATE");
         clubs.saveAndFlush(target);
+
         assertThatThrownBy(() -> invite(e, b))
                 .isInstanceOf(SemoException.ResourceNotFoundException.class);
     }
@@ -521,16 +586,20 @@ class ClubExchangeServiceTest {
                                                 && a.getFeatureKey().equals("CLUB_EXCHANGE"))
                         .findFirst()
                         .orElseThrow();
+
         org.springframework.test.util.ReflectionTestUtils.setField(f, "enabled", false);
         activations.saveAndFlush(f);
+
         assertThat(service.list(b, bKey, true, "DISCOVER", "", 0).events().items()).isEmpty();
     }
 
     @Test
     void candidates_existingRelationship_excludedBeforePagination() {
         var e = create();
+
         apply(e, b, bKey);
         invite(e, c);
+
         assertThat(service.clubs(host, e.exchangeId(), hostKey, "", 0).items())
                 .extracting(ClubOption::clubId)
                 .containsExactly(d);
@@ -541,27 +610,39 @@ class ClubExchangeServiceTest {
     void candidates_clubNumberFormats_findExactClub(String format) {
         var e = create();
         String number = numbers.get(b);
-        String query = switch (format) {
-            case "raw" -> number;
-            case "spaced" -> number.replaceAll("(.{4})(?!$)", "$1 ");
-            case "unicode-spaced" -> number.replaceAll("(.{4})(?!$)", "$1\u00a0");
-            default -> number;
-        };
+        String query =
+                switch (format) {
+                    case "raw" -> number;
+                    case "spaced" -> number.replaceAll("(.{4})(?!$)", "$1 ");
+                    case "unicode-spaced" -> number.replaceAll("(.{4})(?!$)", "$1\u00a0");
+                    default -> number;
+                };
+
         assertThat(service.clubs(host, e.exchangeId(), hostKey, query, 0).items())
-                .extracting(ClubOption::clubId).containsExactly(b);
+                .extracting(ClubOption::clubId)
+                .containsExactly(b);
     }
 
     @Test
     void candidates_nameSearch_stillFindsClub() {
         var e = create();
+
         assertThat(service.clubs(host, e.exchangeId(), hostKey, "참가B", 0).items())
-                .extracting(ClubOption::clubId).containsExactly(b);
+                .extracting(ClubOption::clubId)
+                .containsExactly(b);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"0000 0000 0000", "9999999999999999", "99999999999999999999", "0000-0000-0001"})
+    @ValueSource(
+            strings = {
+                "0000 0000 0000",
+                "9999999999999999",
+                "99999999999999999999",
+                "0000-0000-0001"
+            })
     void candidates_invalidClubNumber_returnsEmptyWithoutError(String query) {
         var e = create();
+
         assertThat(service.clubs(host, e.exchangeId(), hostKey, query, 0).items()).isEmpty();
     }
 
@@ -571,38 +652,58 @@ class ClubExchangeServiceTest {
         var e = create();
         Long targetId = b;
         var target = clubs.findById(b).orElseThrow();
+
         switch (restriction) {
             case "PRIVATE" -> {
-                org.springframework.test.util.ReflectionTestUtils.setField(target, "visibilityStatus", "PRIVATE");
+                org.springframework.test.util.ReflectionTestUtils.setField(
+                        target, "visibilityStatus", "PRIVATE");
                 clubs.saveAndFlush(target);
             }
-            case "CLOSED" -> { target.close(); clubs.saveAndFlush(target); }
+            case "CLOSED" -> {
+                target.close();
+                clubs.saveAndFlush(target);
+            }
             case "DISABLED" -> {
-                var feature = activations.findAll().stream()
-                        .filter(f -> f.getClubId().equals(b) && f.getFeatureKey().equals("CLUB_EXCHANGE"))
-                        .findFirst().orElseThrow();
-                org.springframework.test.util.ReflectionTestUtils.setField(feature, "enabled", false);
+                var feature =
+                        activations.findAll().stream()
+                                .filter(
+                                        f ->
+                                                f.getClubId().equals(b)
+                                                        && f.getFeatureKey()
+                                                                .equals("CLUB_EXCHANGE"))
+                                .findFirst()
+                                .orElseThrow();
+
+                org.springframework.test.util.ReflectionTestUtils.setField(
+                        feature, "enabled", false);
                 activations.saveAndFlush(feature);
             }
             case "INVITED" -> invite(e, b);
             case "HOST" -> targetId = host;
             default -> throw new IllegalArgumentException(restriction);
         }
-        assertThat(service.clubs(host, e.exchangeId(), hostKey, numbers.get(targetId), 0).items()).isEmpty();
+
+        assertThat(service.clubs(host, e.exchangeId(), hostKey, numbers.get(targetId), 0).items())
+                .isEmpty();
     }
 
     @Test
     void candidates_numberSearch_canInviteSelectedClub() {
         var e = create();
-        var option = service.clubs(host, e.exchangeId(), hostKey, numbers.get(b), 0).items().getFirst();
+        var option =
+                service.clubs(host, e.exchangeId(), hostKey, numbers.get(b), 0).items().getFirst();
+
         invite(e, option.clubId());
+
         assertThat(participants.findByExchangeIdAndClubId(e.exchangeId(), b)).isPresent();
     }
 
     @Test
     void queue_disabledHost_excludesUnavailableInvitations() {
         var e = create();
+
         invite(e, b);
+
         var f =
                 activations.findAll().stream()
                         .filter(
@@ -611,8 +712,10 @@ class ClubExchangeServiceTest {
                                                 && a.getFeatureKey().equals("CLUB_EXCHANGE"))
                         .findFirst()
                         .orElseThrow();
+
         org.springframework.test.util.ReflectionTestUtils.setField(f, "enabled", false);
         activations.saveAndFlush(f);
+
         assertThat(participants.pending(b, now())).isZero();
     }
 }

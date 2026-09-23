@@ -13,13 +13,19 @@ CREATE TABLE IF NOT EXISTS wheel_record (
     request_hash VARCHAR(64) NOT NULL,
     create_date DATETIME(6) NOT NULL,
     update_date DATETIME(6) NOT NULL,
-    CONSTRAINT uk_wheel_record_request UNIQUE(club_id,request_key),
-    CONSTRAINT fk_wheel_record_club FOREIGN KEY(club_id) REFERENCES club(club_id),
-    CONSTRAINT fk_wheel_record_author FOREIGN KEY(created_by_profile_id) REFERENCES club_profile(club_profile_id),
-    CONSTRAINT ck_wheel_status CHECK(status_code IN ('ACTIVE','ARCHIVED')),
-    CONSTRAINT ck_wheel_counts CHECK(revision >= 0 AND spin_count >= 0),
-    INDEX idx_wheel_record_list(club_id,status_code,wheel_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+    CONSTRAINT uk_wheel_record_request UNIQUE (club_id, request_key),
+    CONSTRAINT fk_wheel_record_club FOREIGN KEY (club_id) REFERENCES club (club_id),
+
+    CONSTRAINT fk_wheel_record_author FOREIGN KEY (created_by_profile_id) REFERENCES club_profile (club_profile_id),
+    CONSTRAINT ck_wheel_status CHECK (status_code IN ('ACTIVE', 'ARCHIVED')),
+
+    CONSTRAINT ck_wheel_counts CHECK (
+        revision >= 0
+        AND spin_count >= 0
+    ),
+    INDEX idx_wheel_record_list (club_id, status_code, wheel_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 CREATE TABLE IF NOT EXISTS wheel_event (
     event_id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -36,11 +42,27 @@ CREATE TABLE IF NOT EXISTS wheel_event (
     selected_index INT NULL,
     create_date DATETIME(6) NOT NULL,
     update_date DATETIME(6) NOT NULL,
-    CONSTRAINT uk_wheel_event_request UNIQUE(wheel_id,request_key),
-    CONSTRAINT uk_wheel_event_number UNIQUE(wheel_id,spin_number),
-    CONSTRAINT fk_wheel_event_record FOREIGN KEY(wheel_id) REFERENCES wheel_record(wheel_id),
-    CONSTRAINT fk_wheel_event_actor FOREIGN KEY(actor_profile_id) REFERENCES club_profile(club_profile_id),
-    CONSTRAINT ck_wheel_event_type CHECK(event_type IN ('CREATE','EDIT','ARCHIVE','RESTORE','SPIN')),
-    CONSTRAINT ck_wheel_event_result CHECK((event_type='SPIN' AND spin_number IS NOT NULL AND spin_number > 0 AND selected_index IS NOT NULL AND selected_index BETWEEN 0 AND 29) OR (event_type<>'SPIN' AND spin_number IS NULL AND selected_index IS NULL)),
-    INDEX idx_wheel_event_history(wheel_id,event_type,event_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+    CONSTRAINT uk_wheel_event_request UNIQUE (wheel_id, request_key),
+    CONSTRAINT uk_wheel_event_number UNIQUE (wheel_id, spin_number),
+
+    CONSTRAINT fk_wheel_event_record FOREIGN KEY (wheel_id) REFERENCES wheel_record (wheel_id),
+    CONSTRAINT fk_wheel_event_actor FOREIGN KEY (actor_profile_id) REFERENCES club_profile (club_profile_id),
+
+    CONSTRAINT ck_wheel_event_type CHECK (event_type IN ('CREATE', 'EDIT', 'ARCHIVE', 'RESTORE', 'SPIN')),
+    CONSTRAINT ck_wheel_event_result CHECK (
+        (
+            event_type = 'SPIN'
+            AND spin_number IS NOT NULL
+            AND spin_number > 0
+            AND selected_index IS NOT NULL
+            AND selected_index BETWEEN 0 AND 29
+        )
+        OR (
+            event_type <> 'SPIN'
+            AND spin_number IS NULL
+            AND selected_index IS NULL
+        )
+    ),
+    INDEX idx_wheel_event_history (wheel_id, event_type, event_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;

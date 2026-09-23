@@ -15,11 +15,18 @@ import semo.back.service.database.pub.entity.ConsumableMovement;
 public interface ConsumableMovementRepository extends JpaRepository<ConsumableMovement, Long> {
     // A current locking read also works with MySQL's default REPEATABLE_READ snapshots.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select movement from ConsumableMovement movement where movement.clubId = :clubId and movement.operationKey = :operationKey")
+    @Query(
+            "select movement from ConsumableMovement movement where movement.clubId = :clubId and movement.operationKey = :operationKey")
     Optional<ConsumableMovement> findOperationForUpdate(Long clubId, String operationKey);
-    Page<ConsumableMovement> findByClubIdAndConsumableItemIdOrderByConsumableMovementIdDesc(Long clubId, Long itemId, Pageable pageable);
+
+    Page<ConsumableMovement> findByClubIdAndConsumableItemIdOrderByConsumableMovementIdDesc(
+            Long clubId, Long itemId, Pageable pageable);
+
     boolean existsByConsumableItemId(Long itemId);
+
     long countByConsumableRequestId(Long requestId);
-    @Query("select coalesce(sum(movement.delta),0) from ConsumableMovement movement where movement.consumableItemId = :itemId")
+
+    @Query(
+            "select coalesce(sum(movement.delta),0) from ConsumableMovement movement where movement.consumableItemId = :itemId")
     long sumDelta(Long itemId);
 }

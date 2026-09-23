@@ -2,6 +2,7 @@ package semo.back.service.database.pub.repository;
 
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.JpaRepository;
+
 import semo.back.service.database.pub.entity.ClubCalendarItem;
 
 import java.time.LocalDate;
@@ -10,13 +11,17 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ClubCalendarItemRepository extends JpaRepository<ClubCalendarItem, Long> {
-    Optional<ClubCalendarItem> findByClubIdAndContentTypeAndContentId(Long clubId, String contentType, Long contentId);
+    Optional<ClubCalendarItem> findByClubIdAndContentTypeAndContentId(
+            Long clubId, String contentType, Long contentId);
 
-    List<ClubCalendarItem> findAllByClubIdAndContentTypeAndContentId(Long clubId, String contentType, Long contentId);
+    List<ClubCalendarItem> findAllByClubIdAndContentTypeAndContentId(
+            Long clubId, String contentType, Long contentId);
 
-    List<ClubCalendarItem> findAllByClubIdAndContentTypeOrderByCalendarItemIdDesc(Long clubId, String contentType);
+    List<ClubCalendarItem> findAllByClubIdAndContentTypeOrderByCalendarItemIdDesc(
+            Long clubId, String contentType);
 
-    @Query("""
+    @Query(
+            """
             select ci
             from ClubCalendarItem ci
             left join ClubNotice n
@@ -71,8 +76,7 @@ public interface ClubCalendarItemRepository extends JpaRepository<ClubCalendarIt
             LocalDateTime monthStartAt,
             LocalDateTime monthEndExclusive,
             LocalDate monthStartDate,
-            LocalDate monthEndDate
-    );
+            LocalDate monthEndDate);
 
     void deleteByClubIdAndContentTypeAndContentId(Long clubId, String contentType, Long contentId);
 }

@@ -6,6 +6,4 @@ public record ClubOperationsCatalogResponse(
         Long clubId,
         String clubName,
         List<ClubPresetResponse> presets,
-        List<ClubOperationTemplateResponse> templates
-) {
-}
+        List<ClubOperationTemplateResponse> templates) {}

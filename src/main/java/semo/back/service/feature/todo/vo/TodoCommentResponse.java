@@ -7,6 +7,4 @@ public record TodoCommentResponse(
         String content,
         String createdAt,
         boolean mine,
-        boolean canDelete
-) {
-}
+        boolean canDelete) {}

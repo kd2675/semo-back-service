@@ -16,9 +16,9 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void handleGeneralException_returnsCommonErrorWrapper() {
-        ResponseEntity<ResponseErrorDTO> response = globalExceptionHandler.handleGeneralException(
-                new SemoException.ForbiddenException("권한이 없습니다.")
-        );
+        ResponseEntity<ResponseErrorDTO> response =
+                globalExceptionHandler.handleGeneralException(
+                        new SemoException.ForbiddenException("권한이 없습니다."));
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(response.getBody()).isNotNull();
@@ -29,9 +29,8 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void handleGlobalException_returnsInternalServerErrorWrapper() {
-        ResponseEntity<ResponseErrorDTO> response = globalExceptionHandler.handleGlobalException(
-                new IllegalStateException("boom")
-        );
+        ResponseEntity<ResponseErrorDTO> response =
+                globalExceptionHandler.handleGlobalException(new IllegalStateException("boom"));
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
         assertThat(response.getBody()).isNotNull();
@@ -42,9 +41,10 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void handleNoHandlerFoundException_returnsNotFoundWrapper() {
-        ResponseEntity<ResponseErrorDTO> response = globalExceptionHandler.handleNoHandlerFoundException(
-                new NoHandlerFoundException("GET", "/api/semo/v1/missing", HttpHeaders.EMPTY)
-        );
+        ResponseEntity<ResponseErrorDTO> response =
+                globalExceptionHandler.handleNoHandlerFoundException(
+                        new NoHandlerFoundException(
+                                "GET", "/api/semo/v1/missing", HttpHeaders.EMPTY));
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(response.getBody()).isNotNull();

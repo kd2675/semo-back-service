@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+
 import semo.back.service.database.pub.entity.ClubMember;
 import semo.back.service.database.pub.entity.ClubProfile;
 import semo.back.service.database.pub.entity.ProfileUser;
@@ -17,31 +18,35 @@ public class ClubProfileProvisioner {
 
     private final ClubProfileRepository clubProfileRepository;
 
-    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.MANDATORY)
+    @Transactional(
+            transactionManager = "pubTransactionManager",
+            propagation = Propagation.MANDATORY)
     public ClubProfile ensureProfile(ClubMember membership, ProfileUser profileUser) {
         return ensureProfile(
-                membership,
-                profileUser.getDisplayName(),
-                profileUser.getTagline(),
-                null
-        );
+                membership, profileUser.getDisplayName(), profileUser.getTagline(), null);
     }
 
-    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.MANDATORY)
+    @Transactional(
+            transactionManager = "pubTransactionManager",
+            propagation = Propagation.MANDATORY)
     public ClubProfile ensureProfile(
             ClubMember membership,
             String fallbackDisplayName,
             String fallbackTagline,
-            String fallbackIntroText
-    ) {
-        return clubProfileRepository.findByClubMemberId(membership.getClubMemberId())
-                .orElseGet(() -> clubProfileRepository.save(ClubProfile.builder()
-                        .clubMemberId(membership.getClubMemberId())
-                        .displayName(normalizeDisplayName(fallbackDisplayName))
-                        .tagline(trimToNull(fallbackTagline))
-                        .introText(trimToNull(fallbackIntroText))
-                        .avatarFileName(null)
-                        .build()));
+            String fallbackIntroText) {
+        return clubProfileRepository
+                .findByClubMemberId(membership.getClubMemberId())
+                .orElseGet(
+                        () ->
+                                clubProfileRepository.save(
+                                        ClubProfile.builder()
+                                                .clubMemberId(membership.getClubMemberId())
+                                                .displayName(
+                                                        normalizeDisplayName(fallbackDisplayName))
+                                                .tagline(trimToNull(fallbackTagline))
+                                                .introText(trimToNull(fallbackIntroText))
+                                                .avatarFileName(null)
+                                                .build()));
     }
 
     private String normalizeDisplayName(String displayName) {

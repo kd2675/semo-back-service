@@ -9,6 +9,4 @@ public record ApplyClubPresetResponse(
         List<String> appliedFeatureKeys,
         List<String> enabledWidgetKeys,
         List<String> createdPositionNames,
-        List<ClubFeatureResponse> features
-) {
-}
+        List<ClubFeatureResponse> features) {}

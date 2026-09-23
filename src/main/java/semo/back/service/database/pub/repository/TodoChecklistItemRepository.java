@@ -4,18 +4,21 @@ import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+
 import semo.back.service.database.pub.entity.TodoChecklistItem;
 
 import java.util.List;
 import java.util.Optional;
 
 public interface TodoChecklistItemRepository extends JpaRepository<TodoChecklistItem, Long> {
-    List<TodoChecklistItem> findByTodoItemIdOrderBySortOrderAscTodoChecklistItemIdAsc(Long todoItemId);
+    List<TodoChecklistItem> findByTodoItemIdOrderBySortOrderAscTodoChecklistItemIdAsc(
+            Long todoItemId);
 
     long countByTodoItemId(Long todoItemId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
+    @Query(
+            """
             select item
             from TodoChecklistItem item
             where item.todoChecklistItemId = :todoChecklistItemId

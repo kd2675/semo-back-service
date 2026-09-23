@@ -10,6 +10,4 @@ public record ScheduleEventUpsertResponse(
         String timeLabel,
         boolean postedToBoard,
         boolean postedToCalendar,
-        boolean pinned
-) {
-}
+        boolean pinned) {}

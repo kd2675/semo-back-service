@@ -6,6 +6,4 @@ public record CreateFinanceObligationResponse(
         String title,
         String targetScopeCode,
         String targetScopeLabel,
-        int createdCount
-) {
-}
+        int createdCount) {}

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+
 import semo.back.service.database.pub.entity.ClubActivityLog;
 import semo.back.service.database.pub.entity.ClubProfile;
 import semo.back.service.database.pub.repository.ClubActivityLogRepository;
@@ -16,6 +17,7 @@ import semo.back.service.feature.club.biz.ClubService;
 import semo.back.service.feature.club.vo.CreateClubRequest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+
 import static semo.back.service.feature.activity.biz.ClubActivityRecorder.STATUS_FAIL;
 import static semo.back.service.feature.activity.biz.ClubActivityRecorder.STATUS_SUCCESS;
 
@@ -23,26 +25,19 @@ import static semo.back.service.feature.activity.biz.ClubActivityRecorder.STATUS
 @ActiveProfiles("test")
 class ClubMemberActivityServiceTest {
 
-    @Autowired
-    private ClubMemberActivityService clubMemberActivityService;
+    @Autowired private ClubMemberActivityService clubMemberActivityService;
 
-    @Autowired
-    private ClubService clubService;
+    @Autowired private ClubService clubService;
 
-    @Autowired
-    private ClubActivityLogRepository clubActivityLogRepository;
+    @Autowired private ClubActivityLogRepository clubActivityLogRepository;
 
-    @Autowired
-    private ClubProfileRepository clubProfileRepository;
+    @Autowired private ClubProfileRepository clubProfileRepository;
 
-    @Autowired
-    private ClubMemberRepository clubMemberRepository;
+    @Autowired private ClubMemberRepository clubMemberRepository;
 
-    @Autowired
-    private ClubRepository clubRepository;
+    @Autowired private ClubRepository clubRepository;
 
-    @Autowired
-    private ProfileUserRepository profileUserRepository;
+    @Autowired private ProfileUserRepository profileUserRepository;
 
     @BeforeEach
     void setUp() {
@@ -56,52 +51,56 @@ class ClubMemberActivityServiceTest {
     @Test
     void getMemberActivity_actorScopedFeed_returnsCursorPageWithoutFeatureToggle() {
         String ownerUserKey = "timeline-owner-001";
-        Long clubId = clubService.createClub(
-                ownerUserKey,
-                "Timeline Owner",
-                new CreateClubRequest(
-                        "Timeline Club",
-                        "타임라인 테스트",
-                        "OTHER",
-                        "PUBLIC",
-                        "APPROVAL",
-                        null
-                )
-        ).clubId();
+        Long clubId =
+                clubService
+                        .createClub(
+                                ownerUserKey,
+                                "Timeline Owner",
+                                new CreateClubRequest(
+                                        "Timeline Club",
+                                        "타임라인 테스트",
+                                        "OTHER",
+                                        "PUBLIC",
+                                        "APPROVAL",
+                                        null))
+                        .clubId();
 
         clubActivityLogRepository.deleteAll();
-        Long ownerClubProfileId = clubProfileRepository.findAll().stream()
-                .map(ClubProfile::getClubProfileId)
-                .findFirst()
-                .orElseThrow();
 
-        ClubActivityLog oldest = saveActivity(
-                clubId,
-                ownerClubProfileId,
-                "민지",
-                "출석관리",
-                "2026.03.24 출석을 완료했습니다.",
-                STATUS_SUCCESS,
-                null
-        );
-        ClubActivityLog middle = saveActivity(
-                clubId,
-                ownerClubProfileId,
-                "도윤",
-                "공지관리",
-                "공지 '정기 모임 안내'를 생성했습니다.",
-                STATUS_SUCCESS,
-                null
-        );
-        ClubActivityLog latest = saveActivity(
-                clubId,
-                ownerClubProfileId,
-                "서준",
-                "멤버관리",
-                "신규 멤버 승인에 실패했습니다.",
-                STATUS_FAIL,
-                "가입 대기 상태인 멤버만 승인할 수 있습니다."
-        );
+        Long ownerClubProfileId =
+                clubProfileRepository.findAll().stream()
+                        .map(ClubProfile::getClubProfileId)
+                        .findFirst()
+                        .orElseThrow();
+
+        ClubActivityLog oldest =
+                saveActivity(
+                        clubId,
+                        ownerClubProfileId,
+                        "민지",
+                        "출석관리",
+                        "2026.03.24 출석을 완료했습니다.",
+                        STATUS_SUCCESS,
+                        null);
+        ClubActivityLog middle =
+                saveActivity(
+                        clubId,
+                        ownerClubProfileId,
+                        "도윤",
+                        "공지관리",
+                        "공지 '정기 모임 안내'를 생성했습니다.",
+                        STATUS_SUCCESS,
+                        null);
+        ClubActivityLog latest =
+                saveActivity(
+                        clubId,
+                        ownerClubProfileId,
+                        "서준",
+                        "멤버관리",
+                        "신규 멤버 승인에 실패했습니다.",
+                        STATUS_FAIL,
+                        "가입 대기 상태인 멤버만 승인할 수 있습니다.");
+
         saveActivity(
                 clubId,
                 ownerClubProfileId + 999,
@@ -109,15 +108,16 @@ class ClubMemberActivityServiceTest {
                 "투표관리",
                 "투표 '회식 일정'을 생성했습니다.",
                 STATUS_SUCCESS,
-                null
-        );
+                null);
 
-        var firstPage = clubMemberActivityService.getMemberActivity(clubId, ownerUserKey, null, null, 2);
+        var firstPage =
+                clubMemberActivityService.getMemberActivity(clubId, ownerUserKey, null, null, 2);
 
         assertThat(firstPage.admin()).isTrue();
         assertThat(firstPage.hasNext()).isTrue();
         assertThat(firstPage.entries()).hasSize(2);
-        assertThat(firstPage.entries().get(0).activityId()).isEqualTo(latest.getClubActivityLogId());
+        assertThat(firstPage.entries().get(0).activityId())
+                .isEqualTo(latest.getClubActivityLogId());
         assertThat(firstPage.entries().get(0).actorDisplayName()).isEqualTo("서준");
         assertThat(firstPage.entries().get(0).actorAvatarLabel()).isEqualTo("서");
         assertThat(firstPage.entries().get(0).subject()).isEqualTo("멤버관리");
@@ -125,23 +125,27 @@ class ClubMemberActivityServiceTest {
         assertThat(firstPage.entries().get(0).status()).isEqualTo(STATUS_FAIL);
         assertThat(firstPage.entries().get(0).createdAt()).isNotBlank();
         assertThat(firstPage.entries().get(0).createdAtLabel()).isNotBlank();
-        assertThat(firstPage.entries().get(1).activityId()).isEqualTo(middle.getClubActivityLogId());
+        assertThat(firstPage.entries().get(1).activityId())
+                .isEqualTo(middle.getClubActivityLogId());
 
-        var secondPage = clubMemberActivityService.getMemberActivity(
-                clubId,
-                ownerUserKey,
-                firstPage.nextCursorCreatedAt(),
-                firstPage.nextCursorActivityId(),
-                2
-        );
+        var secondPage =
+                clubMemberActivityService.getMemberActivity(
+                        clubId,
+                        ownerUserKey,
+                        firstPage.nextCursorCreatedAt(),
+                        firstPage.nextCursorActivityId(),
+                        2);
 
         assertThat(secondPage.hasNext()).isFalse();
-        assertThat(secondPage.entries()).singleElement().satisfies(entry -> {
-            assertThat(entry.activityId()).isEqualTo(oldest.getClubActivityLogId());
-            assertThat(entry.actorDisplayName()).isEqualTo("민지");
-            assertThat(entry.subject()).isEqualTo("출석관리");
-            assertThat(entry.status()).isEqualTo(STATUS_SUCCESS);
-        });
+        assertThat(secondPage.entries())
+                .singleElement()
+                .satisfies(
+                        entry -> {
+                            assertThat(entry.activityId()).isEqualTo(oldest.getClubActivityLogId());
+                            assertThat(entry.actorDisplayName()).isEqualTo("민지");
+                            assertThat(entry.subject()).isEqualTo("출석관리");
+                            assertThat(entry.status()).isEqualTo(STATUS_SUCCESS);
+                        });
     }
 
     private ClubActivityLog saveActivity(
@@ -151,16 +155,16 @@ class ClubMemberActivityServiceTest {
             String subject,
             String detailText,
             String statusCode,
-            String errorMessage
-    ) {
-        return clubActivityLogRepository.save(ClubActivityLog.builder()
-                .clubId(clubId)
-                .actorClubProfileId(actorClubProfileId)
-                .actorDisplayName(actorDisplayName)
-                .subject(subject)
-                .detailText(detailText)
-                .statusCode(statusCode)
-                .errorMessage(errorMessage)
-                .build());
+            String errorMessage) {
+        return clubActivityLogRepository.save(
+                ClubActivityLog.builder()
+                        .clubId(clubId)
+                        .actorClubProfileId(actorClubProfileId)
+                        .actorDisplayName(actorDisplayName)
+                        .subject(subject)
+                        .detailText(detailText)
+                        .statusCode(statusCode)
+                        .errorMessage(errorMessage)
+                        .build());
     }
 }

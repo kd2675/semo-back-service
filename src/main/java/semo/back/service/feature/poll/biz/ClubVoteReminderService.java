@@ -32,13 +32,18 @@ public class ClubVoteReminderService {
     private final ClubRepository clubs;
     private final ClubNotificationPublisher notifications;
     private final ClubScheduleCommandSupport times;
+
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
     public VoteReminderDtos.Setting get(Long clubId, Long voteId, String key) {
         var a = access.requireActiveMember(clubId, key);
+
         features.requireFeatureEnabled(clubId, "POLL", "투표");
+
         var v = vote(clubId, voteId, false);
+
         requireEdit(a, v);
+
         return response(v, settings.findById(voteId).orElse(null));
     }
 
@@ -48,18 +53,24 @@ public class ClubVoteReminderService {
     public VoteReminderDtos.Setting configure(
             Long clubId, Long voteId, String key, VoteReminderDtos.Configure r) {
         var a = access.requireActiveMember(clubId, key);
+
         features.requireFeatureEnabled(clubId, "POLL", "투표");
+
         var v = vote(clubId, voteId, true);
+
         requireEdit(a, v);
         if (r == null
                 || r.enabled() == null
                 || r.minutesBefore() == null
                 || !Set.of(10, 60, 1440).contains(r.minutesBefore())
                 || r.revision() == null
-                || r.revision() < 0)
+                || r.revision() < 0) {
             throw new SemoException.ValidationException("알림 시점과 버전을 확인해주세요.");
-        if (v.getClosedAt() != null || !now().isBefore(deadline(v)))
+        }
+        if (v.getClosedAt() != null || !now().isBefore(deadline(v))) {
             throw new SemoException.ConflictException("마감한 투표의 알림은 변경할 수 없습니다.");
+        }
+
         var s =
                 settings.findById(voteId)
                         .orElseGet(
@@ -71,14 +82,20 @@ public class ClubVoteReminderService {
                                                 .revision(0L)
                                                 .afterProfileId(0L)
                                                 .build());
+
         if (!Objects.equals(s.getRevision(), r.revision())) {
             if (s.isEnabled() == r.enabled()
                     && s.getMinutesBefore().equals(r.minutesBefore())
-                    && s.getRevision() == r.revision() + 1) return response(v, s);
+                    && s.getRevision() == r.revision() + 1) {
+                return response(v, s);
+            }
+
             throw new SemoException.ConflictException("알림 설정이 변경되었습니다. 다시 확인해주세요.");
         }
+
         s.configure(r.enabled(), r.minutesBefore());
         settings.saveAndFlush(s);
+
         return response(v, s);
     }
 
@@ -95,30 +112,57 @@ public class ClubVoteReminderService {
                         .distinct()
                         .sorted()
                         .toList();
+
         for (int from = 0; from < owners.size(); from += 100) {
             accounts.lockAchievementOwners(
                     owners.subList(from, Math.min(from + 100, owners.size())));
         }
+
         var v = votes.findForUpdate(clubId, voteId).orElse(null);
-        if (v == null) return;
+
+        if (v == null) {
+            return;
+        }
+
         var s = settings.findById(voteId).orElse(null);
-        if (s == null || !s.isEnabled() || v.getClosedAt() != null) return;
+
+        if (s == null || !s.isEnabled() || v.getClosedAt() != null) {
+            return;
+        }
+
         if (!clubs.findById(clubId).map(Club::isActive).orElse(false)
-                || !features.isFeatureEnabled(clubId, "POLL")) return;
+                || !features.isFeatureEnabled(clubId, "POLL")) {
+            return;
+        }
+
         var deadline = deadline(v);
         var start = times.toVoteStartAt(v.getVoteStartDate(), v.getVoteStartTime());
         var now = LocalDateTime.now(clock.withZone(SEOUL));
+
         if (now.isBefore(start)
                 || !now.isBefore(deadline)
-                || now.isBefore(deadline.minusMinutes(s.getMinutesBefore()))) return;
-        if (!deadline.equals(s.getDispatchDeadline())) s.begin(deadline);
-        if (s.getCompletedAt() != null) return;
+                || now.isBefore(deadline.minusMinutes(s.getMinutesBefore()))) {
+            return;
+        }
+
+        if (!deadline.equals(s.getDispatchDeadline())) {
+            s.begin(deadline);
+        }
+
+        if (s.getCompletedAt() != null) {
+            return;
+        }
+
         var recipients =
                 profiles.findUnansweredVoteProfiles(
                         clubId, voteId, s.getAfterProfileId(), PageRequest.of(0, 100));
+
         for (Long id : recipients) {
             // Recheck after waiting for locks and between recipients in a slow batch.
-            if (!LocalDateTime.now(clock.withZone(SEOUL)).isBefore(deadline)) return;
+            if (!LocalDateTime.now(clock.withZone(SEOUL)).isBefore(deadline)) {
+                return;
+            }
+
             notifications.notifyClubProfile(
                     id,
                     new NotificationCommand(
@@ -132,14 +176,21 @@ public class ClubVoteReminderService {
                             "poll-deadline:" + voteId + ":" + deadline));
             s.advance(id);
         }
-        if (recipients.size() < 100) s.complete(now);
+
+        if (recipients.size() < 100) {
+            s.complete(now);
+        }
     }
 
     private VoteReminderDtos.Setting response(ClubScheduleVote v, ScheduleVoteReminder s) {
         int lead = s == null ? 60 : s.getMinutesBefore();
         LocalDateTime due = deadline(v).minusMinutes(lead),
                 start = times.toVoteStartAt(v.getVoteStartDate(), v.getVoteStartTime());
-        if (due.isBefore(start)) due = start;
+
+        if (due.isBefore(start)) {
+            due = start;
+        }
+
         return new VoteReminderDtos.Setting(
                 s != null && s.isEnabled(),
                 lead,
@@ -152,8 +203,9 @@ public class ClubVoteReminderService {
     }
 
     private void requireEdit(ClubAccessResolver.ClubAccess a, ClubScheduleVote v) {
-        if (!permissions.getActionPermission(a, v.getAuthorClubProfileId()).canEdit())
+        if (!permissions.getActionPermission(a, v.getAuthorClubProfileId()).canEdit()) {
             throw new SemoException.ForbiddenException("투표 수정 권한이 필요합니다.");
+        }
     }
 
     private ClubScheduleVote vote(Long clubId, Long id, boolean lock) {

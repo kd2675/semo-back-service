@@ -12,6 +12,4 @@ public record ClubNotificationItemResponse(
         boolean read,
         String readAt,
         String createdAt,
-        String createdAtLabel
-) {
-}
+        String createdAtLabel) {}

@@ -1,6 +1,7 @@
 package semo.back.service.feature.growth.biz;
 
 import org.junit.jupiter.api.Test;
+
 import semo.back.service.database.pub.repository.ClubGrowthEvidenceRow;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -10,20 +11,16 @@ class ClubGrowthCorePolicyTest {
 
     @Test
     void evaluate_allAxesCrossFirstThreshold_upgradesToIron() {
-        ClubGrowthCorePolicy.Projection projection = policy.evaluate(new Evidence(
-                13, 0, 0, 0, 0,
-                13, 0, 0, 0,
-                6, 0, 0, 0, 0, 0, 0,
-                10
-        ), 0);
+        ClubGrowthCorePolicy.Projection projection =
+                policy.evaluate(
+                        new Evidence(13, 0, 0, 0, 0, 13, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 10), 0);
 
         assertThat(projection)
                 .extracting(
                         ClubGrowthCorePolicy.Projection::tierLevel,
                         ClubGrowthCorePolicy.Projection::togetherScore,
                         ClubGrowthCorePolicy.Projection::operationsScore,
-                        ClubGrowthCorePolicy.Projection::continuityScore
-                )
+                        ClubGrowthCorePolicy.Projection::continuityScore)
                 .containsExactly(1, 104L, 104L, 108L);
     }
 
@@ -61,8 +58,9 @@ class ClubGrowthCorePolicyTest {
             long acknowledgedHandoverCount,
             long resolvedCarryoverCount,
             long closedTermCount,
-            long recentActivityCount
-    ) implements ClubGrowthEvidenceRow {
+            long recentActivityCount)
+            implements ClubGrowthEvidenceRow {
+
         private static Evidence empty() {
             return new Evidence(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         }

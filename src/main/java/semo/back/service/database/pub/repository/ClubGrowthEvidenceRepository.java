@@ -3,13 +3,16 @@ package semo.back.service.database.pub.repository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
+
 import semo.back.service.database.pub.entity.Club;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
 
 public interface ClubGrowthEvidenceRepository extends Repository<Club, Long> {
-    @Query(value = """
+    @Query(
+            value =
+                    """
             select
               (select count(*)
                  from club_event_participant participant
@@ -106,9 +109,8 @@ public interface ClubGrowthEvidenceRepository extends Repository<Club, Long> {
                   and activity.create_date >= :recentCutoff) as recentActivityCount
             from club club
             where club.club_id = :clubId
-            """, nativeQuery = true)
+            """,
+            nativeQuery = true)
     Optional<ClubGrowthEvidenceRow> findEvidence(
-            @Param("clubId") Long clubId,
-            @Param("recentCutoff") LocalDateTime recentCutoff
-    );
+            @Param("clubId") Long clubId, @Param("recentCutoff") LocalDateTime recentCutoff);
 }

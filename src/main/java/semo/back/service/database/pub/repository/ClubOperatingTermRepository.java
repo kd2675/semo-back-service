@@ -6,19 +6,21 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+
 import semo.back.service.database.pub.entity.ClubOperatingTerm;
 
 public interface ClubOperatingTermRepository extends JpaRepository<ClubOperatingTerm, Long> {
     List<ClubOperatingTerm> findByClubIdOrderByStartDateDescClubOperatingTermIdDesc(Long clubId);
 
-    Optional<ClubOperatingTerm> findByClubOperatingTermIdAndClubId(Long clubOperatingTermId, Long clubId);
+    Optional<ClubOperatingTerm> findByClubOperatingTermIdAndClubId(
+            Long clubOperatingTermId, Long clubId);
 
-    Optional<ClubOperatingTerm> findFirstByClubIdAndStatusCodeOrderByStartDateDescClubOperatingTermIdDesc(
-            Long clubId,
-            String statusCode
-    );
+    Optional<ClubOperatingTerm>
+            findFirstByClubIdAndStatusCodeOrderByStartDateDescClubOperatingTermIdDesc(
+                    Long clubId, String statusCode);
 
-    @Query("""
+    @Query(
+            """
             select term
             from ClubOperatingTerm term
             where term.clubId = :clubId
@@ -29,15 +31,8 @@ public interface ClubOperatingTermRepository extends JpaRepository<ClubOperating
     List<ClubOperatingTerm> findPlannedFrom(Long clubId, LocalDate fromDate);
 
     boolean existsByClubIdAndTermNameAndStartDate(
-            Long clubId,
-            String termName,
-            LocalDate startDate
-    );
+            Long clubId, String termName, LocalDate startDate);
 
     boolean existsByClubIdAndTermNameAndStartDateAndClubOperatingTermIdNot(
-            Long clubId,
-            String termName,
-            LocalDate startDate,
-            Long clubOperatingTermId
-    );
+            Long clubId, String termName, LocalDate startDate, Long clubOperatingTermId);
 }

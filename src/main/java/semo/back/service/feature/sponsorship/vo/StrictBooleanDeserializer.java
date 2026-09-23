@@ -8,8 +8,14 @@ import tools.jackson.databind.ValueDeserializer;
 public final class StrictBooleanDeserializer extends ValueDeserializer<Boolean> {
     @Override
     public Boolean deserialize(JsonParser parser, DeserializationContext context) {
-        if (parser.hasToken(JsonToken.VALUE_TRUE)) return true;
-        if (parser.hasToken(JsonToken.VALUE_FALSE)) return false;
+        if (parser.hasToken(JsonToken.VALUE_TRUE)) {
+            return true;
+        }
+
+        if (parser.hasToken(JsonToken.VALUE_FALSE)) {
+            return false;
+        }
+
         return (Boolean) context.handleUnexpectedToken(Boolean.class, parser);
     }
 }

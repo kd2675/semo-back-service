@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import semo.back.service.feature.recordsearch.biz.RecordSearchService;
 import semo.back.service.feature.recordsearch.vo.RecordSearchContracts.Result;
+
 import web.common.core.response.base.dto.ResponseDataDTO;
 
 @RequirePrincipalRole
@@ -25,13 +26,28 @@ public class RecordSearchController {
     private final RecordSearchService service;
 
     @GetMapping
-    public ResponseEntity<ResponseDataDTO<Result>> search(UserContext context,
-            @RequestParam(defaultValue = "") String q, @RequestParam(required = false) Long clubId,
+    public ResponseEntity<ResponseDataDTO<Result>> search(
+            UserContext context,
+            @RequestParam(defaultValue = "") String q,
+            @RequestParam(required = false) Long clubId,
             @RequestParam(defaultValue = "ALL") String kind,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+                    LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+                    LocalDate to,
             @RequestParam(defaultValue = "0") int page) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ResponseDataDTO.of(
-                service.search(context == null ? null : context.getUserKey(), q, clubId, kind, from, to, page), "기록 검색 성공"));
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(
+                        ResponseDataDTO.of(
+                                service.search(
+                                        context == null ? null : context.getUserKey(),
+                                        q,
+                                        clubId,
+                                        kind,
+                                        from,
+                                        to,
+                                        page),
+                                "기록 검색 성공"));
     }
 }

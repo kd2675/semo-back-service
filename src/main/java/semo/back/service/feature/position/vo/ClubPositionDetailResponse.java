@@ -12,6 +12,4 @@ public record ClubPositionDetailResponse(
         boolean canAssign,
         ClubPositionSummaryResponse position,
         List<ClubPermissionGroupResponse> permissionGroups,
-        List<ClubPositionTemplateResponse> positionTemplates
-) {
-}
+        List<ClubPositionTemplateResponse> positionTemplates) {}

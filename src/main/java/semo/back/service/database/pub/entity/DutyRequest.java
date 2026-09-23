@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 
 import jakarta.persistence.*;
 import lombok.*;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 @Entity
@@ -48,7 +49,19 @@ public class DutyRequest extends CommonDateEntity {
     @Column(name = "note", nullable = false, length = 1000)
     private String note;
 
-    public void offer(Long profileId, String name) { this.candidateClubProfileId = profileId; this.candidateName = name; this.statusCode = "REVIEW_PENDING"; }
-    public void withdraw() { this.candidateClubProfileId = null; this.candidateName = ""; this.statusCode = "OPEN"; }
-    public void close(String status) { this.statusCode = status; }
+    public void offer(Long profileId, String name) {
+        this.candidateClubProfileId = profileId;
+        this.candidateName = name;
+        this.statusCode = "REVIEW_PENDING";
+    }
+
+    public void withdraw() {
+        this.candidateClubProfileId = null;
+        this.candidateName = "";
+        this.statusCode = "OPEN";
+    }
+
+    public void close(String status) {
+        this.statusCode = status;
+    }
 }

@@ -12,6 +12,7 @@ import semo.back.service.feature.club.biz.PublicClubDiscoveryService;
 import semo.back.service.feature.club.vo.PublicClubPageResponse;
 import semo.back.service.feature.club.vo.ClubDiscoveryFilter;
 import semo.back.service.feature.club.vo.PublicClubSummaryResponse;
+
 import web.common.core.response.base.dto.ResponseDataDTO;
 
 /** Authenticated discovery of clubs whose visibility is PUBLIC. */
@@ -23,14 +24,31 @@ public class PublicClubDiscoveryController {
     private final PublicClubDiscoveryService discovery;
 
     @GetMapping
-    public ResponseDataDTO<PublicClubPageResponse> search(@RequestParam(defaultValue = "") String query,
+    public ResponseDataDTO<PublicClubPageResponse> search(
+            @RequestParam(defaultValue = "") String query,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(required = false) String category, @RequestParam(required = false) String tag,
-            @RequestParam(required = false) String regionScope, @RequestParam(required = false) String province,
-            @RequestParam(required = false) String district, @RequestParam(required = false) String membership,
-            @RequestParam(required = false) String affiliation, @RequestParam(required = false) String sort) {
-        return ResponseDataDTO.of(discovery.search(query, page,
-                new ClubDiscoveryFilter(category, tag, regionScope, province, district, membership, affiliation, sort)), "공개 모임 검색 성공");
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String tag,
+            @RequestParam(required = false) String regionScope,
+            @RequestParam(required = false) String province,
+            @RequestParam(required = false) String district,
+            @RequestParam(required = false) String membership,
+            @RequestParam(required = false) String affiliation,
+            @RequestParam(required = false) String sort) {
+        return ResponseDataDTO.of(
+                discovery.search(
+                        query,
+                        page,
+                        new ClubDiscoveryFilter(
+                                category,
+                                tag,
+                                regionScope,
+                                province,
+                                district,
+                                membership,
+                                affiliation,
+                                sort)),
+                "공개 모임 검색 성공");
     }
 
     @GetMapping("/by-number/{clubNumber}")

@@ -24,40 +24,71 @@ public class PersonalAchievementCaptureAspect {
     private final PersonalAchievementAwardService awards;
 
     @Around("@annotation(record)")
-    public Object capture(ProceedingJoinPoint operation, RecordPersonalAchievements record) throws Throwable {
-        if (!TransactionSynchronizationManager.isActualTransactionActive() || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
-            throw new IllegalStateException("Achievement capture must execute inside the activity write transaction");
+    public Object capture(ProceedingJoinPoint operation, RecordPersonalAchievements record)
+            throws Throwable {
+        if (!TransactionSynchronizationManager.isActualTransactionActive()
+                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
+            throw new IllegalStateException(
+                    "Achievement capture must execute inside the activity write transaction");
         }
+
         var owners = resolveOwners(operation.getArgs(), record);
         var locked = awards.lockOwners(owners);
         var metrics = EnumSet.copyOf(Arrays.asList(record.value()));
+
         // Preserve a milestone reached by elapsed time before its source is edited/deleted.
         // A rejected or rolled-back activity rolls these inserts back as well.
         awards.captureLocked(locked, metrics);
+
         Object result = operation.proceed();
         var after = resolveOwners(operation.getArgs(), record);
+
         after.removeAll(locked);
-        if (!after.isEmpty()) locked.addAll(awards.lockOwners(after)); // Newly initialized profile / membership.
+
+        if (!after.isEmpty()) {
+            locked.addAll(awards.lockOwners(after));
+        } // Newly initialized profile / membership.
         awards.captureLocked(locked, metrics);
+
         return result;
     }
 
     private TreeSet<Long> resolveOwners(Object[] args, RecordPersonalAchievements record) {
         var owners = new TreeSet<Long>();
         Long clubId = args.length > 0 && args[0] instanceof Long id ? id : null;
-        String userKey = Arrays.stream(args).filter(String.class::isInstance).map(String.class::cast).findFirst().orElse(null);
+        String userKey =
+                Arrays.stream(args)
+                        .filter(String.class::isInstance)
+                        .map(String.class::cast)
+                        .findFirst()
+                        .orElse(null);
+
         if (record.scope() == RecordPersonalAchievements.Scope.ACTOR) {
-            if (userKey != null) profiles.findByUserKey(userKey).ifPresent(p -> owners.add(p.getProfileId()));
+            if (userKey != null) {
+                profiles.findByUserKey(userKey).ifPresent(p -> owners.add(p.getProfileId()));
+            }
         } else if (clubId != null) {
-            Long target = args.length > record.targetArgument() && args[record.targetArgument()] instanceof Long id ? id : null;
+            Long target =
+                    args.length > record.targetArgument()
+                                    && args[record.targetArgument()] instanceof Long id
+                            ? id
+                            : null;
+
             switch (record.scope()) {
                 case CLUB -> owners.addAll(profiles.findAchievementOwnersByClubId(clubId));
-                case CLUB_PROFILE -> profiles.findAchievementOwnerByClubProfile(clubId, target).ifPresent(owners::add);
-                case JOIN_REQUEST -> profiles.findAchievementOwnerByJoinRequest(clubId, target).ifPresent(owners::add);
-                case MEMBERSHIP -> profiles.findAchievementOwnerByMembership(clubId, target).ifPresent(owners::add);
-                default -> { }
+                case CLUB_PROFILE ->
+                        profiles.findAchievementOwnerByClubProfile(clubId, target)
+                                .ifPresent(owners::add);
+                case JOIN_REQUEST ->
+                        profiles.findAchievementOwnerByJoinRequest(clubId, target)
+                                .ifPresent(owners::add);
+                case MEMBERSHIP ->
+                        profiles.findAchievementOwnerByMembership(clubId, target)
+                                .ifPresent(owners::add);
+                default -> {}
             }
         }
+
         return owners;
     }
 }

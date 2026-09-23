@@ -14,6 +14,4 @@ public record ClubPositionSummaryResponse(
         int permissionCount,
         int memberCount,
         List<ClubPositionFeatureGrantResponse> featureGrants,
-        List<String> permissionKeys
-) {
-}
+        List<String> permissionKeys) {}

@@ -11,10 +11,15 @@ public final class ClubUsageContext {
     private ClubUsageContext() {}
 
     public static String currentMode() {
-        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes) {
+        if (RequestContextHolder.getRequestAttributes()
+                instanceof ServletRequestAttributes attributes) {
             Object value = attributes.getRequest().getAttribute(ATTRIBUTE);
-            if ("USER".equals(value) || "ADMIN".equals(value)) return (String) value;
+
+            if ("USER".equals(value) || "ADMIN".equals(value)) {
+                return (String) value;
+            }
         }
+
         return null;
     }
 }

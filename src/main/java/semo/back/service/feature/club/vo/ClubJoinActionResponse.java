@@ -6,6 +6,4 @@ public record ClubJoinActionResponse(
         String actionType,
         String joinStatus,
         Long clubJoinRequestId,
-        Long clubMemberId
-) {
-}
+        Long clubMemberId) {}

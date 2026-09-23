@@ -16,6 +16,4 @@ public record TodoItemApplicationsResponse(
         int applicationCount,
         int pendingApplicationCount,
         boolean canReview,
-        List<TodoItemApplicationResponse> applications
-) {
-}
+        List<TodoItemApplicationResponse> applications) {}

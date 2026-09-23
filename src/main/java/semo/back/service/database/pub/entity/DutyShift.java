@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 
 import jakarta.persistence.*;
 import lombok.*;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 @Entity
@@ -45,11 +46,30 @@ public class DutyShift extends CommonDateEntity {
     @Column(name = "row_version", nullable = false)
     private int version;
 
-    public void update(String title, String location, String instructions, LocalDateTime startsAt, LocalDateTime endsAt, int capacity) {
-        this.title = title; this.location = location; this.instructions = instructions;
-        this.startsAt = startsAt; this.endsAt = endsAt; this.capacity = capacity;
-        if (dutyShiftId != null) version++;
+    public void update(
+            String title,
+            String location,
+            String instructions,
+            LocalDateTime startsAt,
+            LocalDateTime endsAt,
+            int capacity) {
+        this.title = title;
+        this.location = location;
+        this.instructions = instructions;
+        this.startsAt = startsAt;
+        this.endsAt = endsAt;
+        this.capacity = capacity;
+
+        if (dutyShiftId != null) {
+            version++;
+        }
     }
-    public void advanceVersion() { version++; }
-    public void close(String status) { this.statusCode = status; }
+
+    public void advanceVersion() {
+        version++;
+    }
+
+    public void close(String status) {
+        this.statusCode = status;
+    }
 }

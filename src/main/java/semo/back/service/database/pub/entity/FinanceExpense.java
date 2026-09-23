@@ -11,6 +11,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 import java.math.BigDecimal;
@@ -92,8 +93,7 @@ public class FinanceExpense extends CommonDateEntity {
             BigDecimal amount,
             LocalDateTime spentAt,
             String relatedEventName,
-            String note
-    ) {
+            String note) {
         this.financePeriodId = financePeriodId;
         this.financeAccountId = financeAccountId;
         this.linkedScheduleEventId = linkedScheduleEventId;

@@ -28,6 +28,4 @@ public record ClubCreateResponse(
         String thumbnailUrl,
         ClubGrowthCoreResponse growthCore,
         ClubAppearanceResponse appearance,
-        ClubParticipationInfo participationInfo
-) {
-}
+        ClubParticipationInfo participationInfo) {}

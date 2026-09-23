@@ -5,6 +5,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.common.util.ImageFileUrlResolver;
 import semo.back.service.database.pub.entity.Club;
@@ -28,38 +29,27 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class ClubBracketServiceTest {
-    @Mock
-    private BracketRecordRepository bracketRecordRepository;
+    @Mock private BracketRecordRepository bracketRecordRepository;
 
-    @Mock
-    private BracketParticipantRepository bracketParticipantRepository;
+    @Mock private BracketParticipantRepository bracketParticipantRepository;
 
-    @Mock
-    private TournamentRecordRepository tournamentRecordRepository;
+    @Mock private TournamentRecordRepository tournamentRecordRepository;
 
-    @Mock
-    private TournamentApplicationRepository tournamentApplicationRepository;
+    @Mock private TournamentApplicationRepository tournamentApplicationRepository;
 
-    @Mock
-    private ClubMemberRepository clubMemberRepository;
+    @Mock private ClubMemberRepository clubMemberRepository;
 
-    @Mock
-    private ClubProfileRepository clubProfileRepository;
+    @Mock private ClubProfileRepository clubProfileRepository;
 
-    @Mock
-    private ClubAccessResolver clubAccessResolver;
+    @Mock private ClubAccessResolver clubAccessResolver;
 
-    @Mock
-    private ClubBracketPermissionService clubBracketPermissionService;
+    @Mock private ClubBracketPermissionService clubBracketPermissionService;
 
-    @Mock
-    private ClubFeatureService clubFeatureService;
+    @Mock private ClubFeatureService clubFeatureService;
 
-    @Mock
-    private ImageFileUrlResolver imageFileUrlResolver;
+    @Mock private ImageFileUrlResolver imageFileUrlResolver;
 
-    @InjectMocks
-    private ClubBracketService clubBracketService;
+    @InjectMocks private ClubBracketService clubBracketService;
 
     @Test
     void getAdminBracketHome_delegatedReviewer_returnsCapabilityScopedHome() {
@@ -68,7 +58,8 @@ class ClubBracketServiceTest {
         when(clubAccessResolver.requireActiveMember(1L, "delegated-reviewer")).thenReturn(access);
         when(clubBracketPermissionService.canReviewBracket(access)).thenReturn(true);
         when(clubBracketPermissionService.canDeleteBracket(access)).thenReturn(false);
-        when(bracketRecordRepository.findByClubIdAndDeletedFalseOrderByCreateDateDescBracketRecordIdDesc(1L))
+        when(bracketRecordRepository
+                        .findByClubIdAndDeletedFalseOrderByCreateDateDescBracketRecordIdDesc(1L))
                 .thenReturn(List.of());
 
         var response = clubBracketService.getAdminBracketHome(1L, "delegated-reviewer");
@@ -100,6 +91,7 @@ class ClubBracketServiceTest {
         when(access.isAdmin()).thenReturn(admin);
         when(club.getClubId()).thenReturn(1L);
         when(club.getName()).thenReturn("권한 테스트 클럽");
+
         return access;
     }
 }

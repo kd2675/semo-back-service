@@ -13,12 +13,15 @@ CREATE TABLE IF NOT EXISTS maintenance_facility (
     row_version INT NOT NULL DEFAULT 0,
     create_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     update_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+
     CONSTRAINT uk_maintenance_facility_club UNIQUE (maintenance_facility_id, club_id),
-    CONSTRAINT fk_maintenance_facility_club FOREIGN KEY (club_id) REFERENCES club(club_id),
+    CONSTRAINT fk_maintenance_facility_club FOREIGN KEY (club_id) REFERENCES club (club_id),
+
     CONSTRAINT ck_maintenance_facility_interval CHECK (inspection_interval_days BETWEEN 1 AND 365),
     CONSTRAINT ck_maintenance_facility_version CHECK (row_version >= 0),
+
     INDEX idx_maintenance_facility_due (club_id, active, next_inspection_due_date, maintenance_facility_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 CREATE TABLE IF NOT EXISTS maintenance_ticket (
     maintenance_ticket_id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -35,17 +38,23 @@ CREATE TABLE IF NOT EXISTS maintenance_ticket (
     row_version INT NOT NULL DEFAULT 0,
     create_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     update_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+
     CONSTRAINT uk_maintenance_ticket_club UNIQUE (maintenance_ticket_id, club_id),
     CONSTRAINT uk_maintenance_ticket_facility UNIQUE (maintenance_ticket_id, maintenance_facility_id, club_id),
-    CONSTRAINT fk_maintenance_ticket_facility FOREIGN KEY (maintenance_facility_id, club_id) REFERENCES maintenance_facility(maintenance_facility_id, club_id),
-    CONSTRAINT fk_maintenance_ticket_reporter FOREIGN KEY (reporter_club_profile_id) REFERENCES club_profile(club_profile_id),
-    CONSTRAINT fk_maintenance_ticket_assignee FOREIGN KEY (assignee_club_profile_id) REFERENCES club_profile(club_profile_id),
-    CONSTRAINT ck_maintenance_ticket_status CHECK (status_code IN ('RECEIVED','IN_PROGRESS','AWAITING_VERIFICATION','RESOLVED','CANCELLED')),
+
+    CONSTRAINT fk_maintenance_ticket_facility FOREIGN KEY (maintenance_facility_id, club_id) REFERENCES maintenance_facility (maintenance_facility_id, club_id),
+    CONSTRAINT fk_maintenance_ticket_reporter FOREIGN KEY (reporter_club_profile_id) REFERENCES club_profile (club_profile_id),
+
+    CONSTRAINT fk_maintenance_ticket_assignee FOREIGN KEY (assignee_club_profile_id) REFERENCES club_profile (club_profile_id),
+    CONSTRAINT ck_maintenance_ticket_status CHECK (
+        status_code IN ('RECEIVED', 'IN_PROGRESS', 'AWAITING_VERIFICATION', 'RESOLVED', 'CANCELLED')
+    ),
     CONSTRAINT ck_maintenance_ticket_version CHECK (row_version >= 0),
+
     INDEX idx_maintenance_ticket_queue (club_id, status_code, maintenance_ticket_id),
     INDEX idx_maintenance_ticket_reporter (club_id, reporter_club_profile_id, maintenance_ticket_id),
     INDEX idx_maintenance_ticket_assignee (club_id, assignee_club_profile_id, maintenance_ticket_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 CREATE TABLE IF NOT EXISTS maintenance_inspection (
     actor_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
@@ -64,13 +73,26 @@ CREATE TABLE IF NOT EXISTS maintenance_inspection (
     maintenance_ticket_id BIGINT NULL,
     create_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     update_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+
     CONSTRAINT uk_maintenance_inspection_club UNIQUE (maintenance_inspection_id, club_id),
-    CONSTRAINT fk_maintenance_inspection_facility FOREIGN KEY (maintenance_facility_id, club_id) REFERENCES maintenance_facility(maintenance_facility_id, club_id),
-    CONSTRAINT fk_maintenance_inspection_ticket FOREIGN KEY (maintenance_ticket_id, maintenance_facility_id, club_id) REFERENCES maintenance_ticket(maintenance_ticket_id, maintenance_facility_id, club_id),
-    CONSTRAINT fk_maintenance_inspection_actor FOREIGN KEY (actor_club_profile_id) REFERENCES club_profile(club_profile_id),
-    CONSTRAINT ck_maintenance_inspection_result CHECK ((result_code = 'PASS' AND maintenance_ticket_id IS NULL) OR (result_code = 'ISSUE' AND maintenance_ticket_id IS NOT NULL)),
+    CONSTRAINT fk_maintenance_inspection_facility FOREIGN KEY (maintenance_facility_id, club_id) REFERENCES maintenance_facility (maintenance_facility_id, club_id),
+
+    CONSTRAINT fk_maintenance_inspection_ticket FOREIGN KEY (maintenance_ticket_id, maintenance_facility_id, club_id)
+        REFERENCES maintenance_ticket (maintenance_ticket_id, maintenance_facility_id, club_id),
+    CONSTRAINT fk_maintenance_inspection_actor FOREIGN KEY (actor_club_profile_id) REFERENCES club_profile (club_profile_id),
+
+    CONSTRAINT ck_maintenance_inspection_result CHECK (
+        (
+            result_code = 'PASS'
+            AND maintenance_ticket_id IS NULL
+        )
+        OR (
+            result_code = 'ISSUE'
+            AND maintenance_ticket_id IS NOT NULL
+        )
+    ),
     INDEX idx_maintenance_inspection_history (club_id, maintenance_facility_id, maintenance_inspection_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 CREATE TABLE IF NOT EXISTS maintenance_event (
     actor_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
@@ -88,15 +110,21 @@ CREATE TABLE IF NOT EXISTS maintenance_event (
     row_version INT NOT NULL DEFAULT 0,
     create_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     update_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+
     CONSTRAINT uk_maintenance_event_club UNIQUE (maintenance_event_id, club_id),
     CONSTRAINT uk_maintenance_event_version UNIQUE (maintenance_ticket_id, row_version),
-    CONSTRAINT fk_maintenance_event_ticket FOREIGN KEY (maintenance_ticket_id, club_id) REFERENCES maintenance_ticket(maintenance_ticket_id, club_id),
-    CONSTRAINT fk_maintenance_event_actor FOREIGN KEY (actor_club_profile_id) REFERENCES club_profile(club_profile_id),
-    CONSTRAINT fk_maintenance_event_assignee FOREIGN KEY (assignee_club_profile_id) REFERENCES club_profile(club_profile_id),
-    CONSTRAINT ck_maintenance_event_action CHECK (action_code IN ('REPORT','ASSIGN','SUBMIT_REPAIR','VERIFY','REWORK','CANCEL')),
+
+    CONSTRAINT fk_maintenance_event_ticket FOREIGN KEY (maintenance_ticket_id, club_id) REFERENCES maintenance_ticket (maintenance_ticket_id, club_id),
+    CONSTRAINT fk_maintenance_event_actor FOREIGN KEY (actor_club_profile_id) REFERENCES club_profile (club_profile_id),
+
+    CONSTRAINT fk_maintenance_event_assignee FOREIGN KEY (assignee_club_profile_id) REFERENCES club_profile (club_profile_id),
+    CONSTRAINT ck_maintenance_event_action CHECK (
+        action_code IN ('REPORT', 'ASSIGN', 'SUBMIT_REPAIR', 'VERIFY', 'REWORK', 'CANCEL')
+    ),
     CONSTRAINT ck_maintenance_event_version CHECK (row_version >= 0),
+
     INDEX idx_maintenance_event_history (club_id, maintenance_ticket_id, maintenance_event_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 CREATE TABLE IF NOT EXISTS maintenance_operation (
     maintenance_operation_id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -110,11 +138,33 @@ CREATE TABLE IF NOT EXISTS maintenance_operation (
     maintenance_inspection_id BIGINT NULL,
     create_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     update_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+
     CONSTRAINT uk_maintenance_operation_key UNIQUE (club_id, operation_key),
-    CONSTRAINT fk_maintenance_operation_club FOREIGN KEY (club_id) REFERENCES club(club_id),
-    CONSTRAINT fk_maintenance_operation_actor FOREIGN KEY (actor_club_profile_id) REFERENCES club_profile(club_profile_id),
-    CONSTRAINT fk_maintenance_operation_ticket FOREIGN KEY (maintenance_ticket_id, club_id) REFERENCES maintenance_ticket(maintenance_ticket_id, club_id),
-    CONSTRAINT fk_maintenance_operation_event FOREIGN KEY (maintenance_event_id, club_id) REFERENCES maintenance_event(maintenance_event_id, club_id),
-    CONSTRAINT fk_maintenance_operation_inspection FOREIGN KEY (maintenance_inspection_id, club_id) REFERENCES maintenance_inspection(maintenance_inspection_id, club_id),
-    CONSTRAINT ck_maintenance_operation_result CHECK ((command_code = 'REPORT' AND maintenance_ticket_id IS NOT NULL AND maintenance_event_id IS NULL AND maintenance_inspection_id IS NULL) OR (command_code = 'EVENT' AND maintenance_ticket_id IS NOT NULL AND maintenance_event_id IS NOT NULL AND maintenance_inspection_id IS NULL) OR (command_code = 'INSPECTION' AND maintenance_inspection_id IS NOT NULL AND maintenance_event_id IS NULL))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    CONSTRAINT fk_maintenance_operation_club FOREIGN KEY (club_id) REFERENCES club (club_id),
+
+    CONSTRAINT fk_maintenance_operation_actor FOREIGN KEY (actor_club_profile_id) REFERENCES club_profile (club_profile_id),
+    CONSTRAINT fk_maintenance_operation_ticket FOREIGN KEY (maintenance_ticket_id, club_id) REFERENCES maintenance_ticket (maintenance_ticket_id, club_id),
+
+    CONSTRAINT fk_maintenance_operation_event FOREIGN KEY (maintenance_event_id, club_id) REFERENCES maintenance_event (maintenance_event_id, club_id),
+    CONSTRAINT fk_maintenance_operation_inspection FOREIGN KEY (maintenance_inspection_id, club_id) REFERENCES maintenance_inspection (maintenance_inspection_id, club_id),
+
+    CONSTRAINT ck_maintenance_operation_result CHECK (
+        (
+            command_code = 'REPORT'
+            AND maintenance_ticket_id IS NOT NULL
+            AND maintenance_event_id IS NULL
+            AND maintenance_inspection_id IS NULL
+        )
+        OR (
+            command_code = 'EVENT'
+            AND maintenance_ticket_id IS NOT NULL
+            AND maintenance_event_id IS NOT NULL
+            AND maintenance_inspection_id IS NULL
+        )
+        OR (
+            command_code = 'INSPECTION'
+            AND maintenance_inspection_id IS NOT NULL
+            AND maintenance_event_id IS NULL
+        )
+    )
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;

@@ -6,6 +6,4 @@ public record UpdateClubDashboardWidgetItemRequest(
         Integer sortOrder,
         Integer columnSpan,
         Integer rowSpan,
-        String titleOverride
-) {
-}
+        String titleOverride) {}

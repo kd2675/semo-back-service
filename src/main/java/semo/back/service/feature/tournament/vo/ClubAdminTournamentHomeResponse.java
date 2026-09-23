@@ -12,6 +12,4 @@ public record ClubAdminTournamentHomeResponse(
         int pendingTournamentCount,
         int approvedTournamentCount,
         int rejectedTournamentCount,
-        List<TournamentSummaryResponse> tournaments
-) {
-}
+        List<TournamentSummaryResponse> tournaments) {}

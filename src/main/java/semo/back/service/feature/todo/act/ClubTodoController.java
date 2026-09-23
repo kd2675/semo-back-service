@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.feature.todo.biz.ClubTodoService;
 import semo.back.service.feature.todo.vo.AdminTodoFilters;
@@ -28,6 +29,7 @@ import semo.back.service.feature.todo.vo.TodoActionResponse;
 import semo.back.service.feature.todo.vo.TodoSummaryResponse;
 import semo.back.service.feature.todo.vo.UpdateClubTodoRequest;
 import semo.back.service.feature.todo.vo.UpdateTodoStatusRequest;
+
 import web.common.core.response.base.dto.ResponseDataDTO;
 
 @RequirePrincipalRole
@@ -41,12 +43,10 @@ public class ClubTodoController {
     public ResponseDataDTO<ClubTodoResponse> getTodos(
             @PathVariable Long clubId,
             @RequestParam(required = false) Integer claimableSize,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         return ResponseDataDTO.of(
                 clubTodoService.getTodos(clubId, requireUserKey(userContext), claimableSize),
-                "할 일 조회 성공"
-        );
+                "할 일 조회 성공");
     }
 
     @PostMapping("/more/todos/{todoItemId}/apply")
@@ -54,36 +54,27 @@ public class ClubTodoController {
             @PathVariable Long clubId,
             @PathVariable Long todoItemId,
             @Valid @RequestBody(required = false) CreateTodoApplicationRequest request,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         return ResponseDataDTO.of(
                 clubTodoService.applyTodo(clubId, todoItemId, requireUserKey(userContext), request),
-                "업무 신청 성공"
-        );
+                "업무 신청 성공");
     }
 
     @DeleteMapping("/more/todos/{todoItemId}/applications/me")
     public ResponseDataDTO<TodoItemApplicationResponse> cancelMyTodoApplication(
-            @PathVariable Long clubId,
-            @PathVariable Long todoItemId,
-            UserContext userContext
-    ) {
+            @PathVariable Long clubId, @PathVariable Long todoItemId, UserContext userContext) {
         return ResponseDataDTO.of(
-                clubTodoService.cancelMyTodoApplication(clubId, todoItemId, requireUserKey(userContext)),
-                "업무 신청 취소 성공"
-        );
+                clubTodoService.cancelMyTodoApplication(
+                        clubId, todoItemId, requireUserKey(userContext)),
+                "업무 신청 취소 성공");
     }
 
     @PostMapping("/more/todos/{todoItemId}/complete")
     public ResponseDataDTO<TodoActionResponse> completeTodo(
-            @PathVariable Long clubId,
-            @PathVariable Long todoItemId,
-            UserContext userContext
-    ) {
+            @PathVariable Long clubId, @PathVariable Long todoItemId, UserContext userContext) {
         return ResponseDataDTO.of(
                 clubTodoService.completeTodo(clubId, todoItemId, requireUserKey(userContext)),
-                "업무 완료 처리 성공"
-        );
+                "업무 완료 처리 성공");
     }
 
     @GetMapping("/admin/more/todos")
@@ -100,8 +91,7 @@ public class ClubTodoController {
             @RequestParam(required = false) Integer size,
             @RequestParam(required = false) Long includeScheduleEventId,
             @RequestParam(required = false) Long includeDecisionRecordId,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         return ResponseDataDTO.of(
                 clubTodoService.getAdminTodos(
                         clubId,
@@ -113,22 +103,18 @@ public class ClubTodoController {
                         size,
                         includeScheduleEventId,
                         includeDecisionRecordId,
-                        new AdminTodoFilters(query, dueFilter, assignmentModeFilter, assigneeProfileId)
-                ),
-                "할 일 운영 조회 성공"
-        );
+                        new AdminTodoFilters(
+                                query, dueFilter, assignmentModeFilter, assigneeProfileId)),
+                "할 일 운영 조회 성공");
     }
 
     @GetMapping("/admin/more/todos/{todoItemId}/applications")
     public ResponseDataDTO<TodoItemApplicationsResponse> getAdminTodoApplications(
-            @PathVariable Long clubId,
-            @PathVariable Long todoItemId,
-            UserContext userContext
-    ) {
+            @PathVariable Long clubId, @PathVariable Long todoItemId, UserContext userContext) {
         return ResponseDataDTO.of(
-                clubTodoService.getAdminTodoApplications(clubId, todoItemId, requireUserKey(userContext)),
-                "업무 신청 목록 조회 성공"
-        );
+                clubTodoService.getAdminTodoApplications(
+                        clubId, todoItemId, requireUserKey(userContext)),
+                "업무 신청 목록 조회 성공");
     }
 
     @PutMapping("/admin/more/todos/{todoItemId}/applications/{todoItemApplicationId}/review")
@@ -137,30 +123,25 @@ public class ClubTodoController {
             @PathVariable Long todoItemId,
             @PathVariable Long todoItemApplicationId,
             @Valid @RequestBody ReviewTodoItemApplicationRequest request,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         return ResponseDataDTO.of(
                 clubTodoService.reviewTodoApplication(
                         clubId,
                         todoItemId,
                         todoItemApplicationId,
                         requireUserKey(userContext),
-                        request
-                ),
-                "업무 신청 검토 성공"
-        );
+                        request),
+                "업무 신청 검토 성공");
     }
 
     @PostMapping("/admin/more/todos")
     public ResponseDataDTO<TodoSummaryResponse> createTodo(
             @PathVariable Long clubId,
             @Valid @RequestBody CreateClubTodoRequest request,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         return ResponseDataDTO.of(
                 clubTodoService.createTodo(clubId, requireUserKey(userContext), request),
-                "할 일 등록 성공"
-        );
+                "할 일 등록 성공");
     }
 
     @PutMapping("/admin/more/todos/{todoItemId}")
@@ -168,12 +149,11 @@ public class ClubTodoController {
             @PathVariable Long clubId,
             @PathVariable Long todoItemId,
             @Valid @RequestBody UpdateClubTodoRequest request,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         return ResponseDataDTO.of(
-                clubTodoService.updateTodo(clubId, todoItemId, requireUserKey(userContext), request),
-                "할 일 수정 성공"
-        );
+                clubTodoService.updateTodo(
+                        clubId, todoItemId, requireUserKey(userContext), request),
+                "할 일 수정 성공");
     }
 
     @PutMapping("/admin/more/todos/{todoItemId}/status")
@@ -181,27 +161,26 @@ public class ClubTodoController {
             @PathVariable Long clubId,
             @PathVariable Long todoItemId,
             @Valid @RequestBody UpdateTodoStatusRequest request,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         return ResponseDataDTO.of(
-                clubTodoService.updateTodoStatus(clubId, todoItemId, requireUserKey(userContext), request),
-                "할 일 상태 변경 성공"
-        );
+                clubTodoService.updateTodoStatus(
+                        clubId, todoItemId, requireUserKey(userContext), request),
+                "할 일 상태 변경 성공");
     }
 
     @PutMapping("/admin/more/todos/{todoItemId}/recurrence/stop")
-    public ResponseDataDTO<Boolean> stopRecurrence(@PathVariable Long clubId, @PathVariable Long todoItemId, UserContext userContext) {
+    public ResponseDataDTO<Boolean> stopRecurrence(
+            @PathVariable Long clubId, @PathVariable Long todoItemId, UserContext userContext) {
         clubTodoService.stopRecurrence(clubId, todoItemId, requireUserKey(userContext));
+
         return ResponseDataDTO.of(true, "이후 반복 생성을 중단했습니다.");
     }
 
     @DeleteMapping("/admin/more/todos/{todoItemId}")
     public ResponseDataDTO<Void> deleteTodo(
-            @PathVariable Long clubId,
-            @PathVariable Long todoItemId,
-            UserContext userContext
-    ) {
+            @PathVariable Long clubId, @PathVariable Long todoItemId, UserContext userContext) {
         clubTodoService.deleteTodo(clubId, todoItemId, requireUserKey(userContext));
+
         return ResponseDataDTO.of(null, "할 일 보관 성공");
     }
 
@@ -209,7 +188,7 @@ public class ClubTodoController {
         if (userContext == null || !StringUtils.hasText(userContext.getUserKey())) {
             throw new SemoException.UnauthorizedException("Login required");
         }
+
         return userContext.getUserKey();
     }
-
 }

@@ -8,7 +8,11 @@ public enum ClubAffiliationType {
 
     private final String label;
 
-    ClubAffiliationType(String label) { this.label = label; }
+    ClubAffiliationType(String label) {
+        this.label = label;
+    }
 
-    public String label() { return label; }
+    public String label() {
+        return label;
+    }
 }

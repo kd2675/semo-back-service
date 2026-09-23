@@ -15,6 +15,7 @@ import semo.back.service.database.pub.entity.MaintenanceOperation;
 
 public interface MaintenanceOperationRepository extends JpaRepository<MaintenanceOperation, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select operation from MaintenanceOperation operation where operation.clubId = :clubId and operation.operationKey = :key")
+    @Query(
+            "select operation from MaintenanceOperation operation where operation.clubId = :clubId and operation.operationKey = :key")
     Optional<MaintenanceOperation> findForUpdate(Long clubId, String key);
 }

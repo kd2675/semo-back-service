@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.ClubMember;
 import semo.back.service.database.pub.entity.ClubProfile;
@@ -33,41 +34,29 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @ActiveProfiles("test")
 class ClubAdminMemberServiceTest {
 
-    @Autowired
-    private ClubAdminMemberService clubAdminMemberService;
+    @Autowired private ClubAdminMemberService clubAdminMemberService;
 
-    @Autowired
-    private ClubService clubService;
+    @Autowired private ClubService clubService;
 
-    @Autowired
-    private ClubRepository clubRepository;
+    @Autowired private ClubRepository clubRepository;
 
-    @Autowired
-    private ClubMemberRepository clubMemberRepository;
+    @Autowired private ClubMemberRepository clubMemberRepository;
 
-    @Autowired
-    private ClubProfileRepository clubProfileRepository;
+    @Autowired private ClubProfileRepository clubProfileRepository;
 
-    @Autowired
-    private ClubFeatureRepository clubFeatureRepository;
+    @Autowired private ClubFeatureRepository clubFeatureRepository;
 
-    @Autowired
-    private ClubEventParticipantRepository clubEventParticipantRepository;
+    @Autowired private ClubEventParticipantRepository clubEventParticipantRepository;
 
-    @Autowired
-    private ClubScheduleEventRepository clubScheduleEventRepository;
+    @Autowired private ClubScheduleEventRepository clubScheduleEventRepository;
 
-    @Autowired
-    private ClubScheduleVoteOptionRepository clubScheduleVoteOptionRepository;
+    @Autowired private ClubScheduleVoteOptionRepository clubScheduleVoteOptionRepository;
 
-    @Autowired
-    private ClubScheduleVoteRepository clubScheduleVoteRepository;
+    @Autowired private ClubScheduleVoteRepository clubScheduleVoteRepository;
 
-    @Autowired
-    private ClubScheduleVoteSelectionRepository clubScheduleVoteSelectionRepository;
+    @Autowired private ClubScheduleVoteSelectionRepository clubScheduleVoteSelectionRepository;
 
-    @Autowired
-    private ProfileUserRepository profileUserRepository;
+    @Autowired private ProfileUserRepository profileUserRepository;
 
     @BeforeEach
     void setUp() {
@@ -85,128 +74,194 @@ class ClubAdminMemberServiceTest {
 
     @Test
     void getAdminMembersExcludesPendingApplicantsFromMemberList() {
-        Long clubId = clubService.createClub(
-                "owner-members-001",
-                "Owner Member",
-                new CreateClubRequest("Member Club", null, "OTHER", "PUBLIC", "APPROVAL", null)
-        ).clubId();
+        Long clubId =
+                clubService
+                        .createClub(
+                                "owner-members-001",
+                                "Owner Member",
+                                new CreateClubRequest(
+                                        "Member Club", null, "OTHER", "PUBLIC", "APPROVAL", null))
+                        .clubId();
 
-        createMember(clubId, "member-active-001", "활동 회원", "MEMBER", "ACTIVE", LocalDateTime.now().minusDays(10));
-        createMember(clubId, "member-dormant-001", "휴면 회원", "MEMBER", "DORMANT", LocalDateTime.now().minusDays(20));
+        createMember(
+                clubId,
+                "member-active-001",
+                "활동 회원",
+                "MEMBER",
+                "ACTIVE",
+                LocalDateTime.now().minusDays(10));
+        createMember(
+                clubId,
+                "member-dormant-001",
+                "휴면 회원",
+                "MEMBER",
+                "DORMANT",
+                LocalDateTime.now().minusDays(20));
         createMember(clubId, "member-pending-001", "가입 대기 회원", "MEMBER", "PENDING", null);
 
-        ClubAdminMembersResponse response = clubAdminMemberService.getAdminMembers(clubId, "owner-members-001");
+        ClubAdminMembersResponse response =
+                clubAdminMemberService.getAdminMembers(clubId, "owner-members-001");
 
         assertThat(response.members()).hasSize(3);
-        assertThat(response.members()).noneMatch(member -> "PENDING".equals(member.membershipStatus()));
+        assertThat(response.members())
+                .noneMatch(member -> "PENDING".equals(member.membershipStatus()));
         assertThat(response.members().stream().filter(member -> member.self()).findFirst())
                 .hasValueSatisfying(member -> assertThat(member.canAssignPositions()).isTrue());
     }
 
     @Test
     void approvePendingMemberActivatesMembershipAndCreatesClubProfile() {
-        Long clubId = clubService.createClub(
-                "owner-members-002",
-                "Owner Member",
-                new CreateClubRequest("Approval Club", null, "OTHER", "PUBLIC", "APPROVAL", null)
-        ).clubId();
+        Long clubId =
+                clubService
+                        .createClub(
+                                "owner-members-002",
+                                "Owner Member",
+                                new CreateClubRequest(
+                                        "Approval Club", null, "OTHER", "PUBLIC", "APPROVAL", null))
+                        .clubId();
 
-        ClubMember pendingMember = createMember(clubId, "member-pending-002", "승인 대기", "MEMBER", "PENDING", null);
+        ClubMember pendingMember =
+                createMember(clubId, "member-pending-002", "승인 대기", "MEMBER", "PENDING", null);
 
-        var response = clubAdminMemberService.approvePendingMember(
-                clubId,
-                pendingMember.getClubMemberId(),
-                "owner-members-002"
-        );
+        var response =
+                clubAdminMemberService.approvePendingMember(
+                        clubId, pendingMember.getClubMemberId(), "owner-members-002");
 
-        ClubMember updated = clubMemberRepository.findById(pendingMember.getClubMemberId()).orElseThrow();
+        ClubMember updated =
+                clubMemberRepository.findById(pendingMember.getClubMemberId()).orElseThrow();
+
         assertThat(updated.getMembershipStatus()).isEqualTo("ACTIVE");
         assertThat(updated.getJoinedAt()).isNotNull();
-        assertThat(clubProfileRepository.findByClubMemberId(pendingMember.getClubMemberId())).isPresent();
+        assertThat(clubProfileRepository.findByClubMemberId(pendingMember.getClubMemberId()))
+                .isPresent();
         assertThat(response.membershipStatus()).isEqualTo("ACTIVE");
     }
 
     @Test
     void updateMemberRoleChangesStoredRoleCode() {
-        Long clubId = clubService.createClub(
-                "owner-members-003",
-                "Owner Member",
-                new CreateClubRequest("Role Club", null, "OTHER", "PUBLIC", "APPROVAL", null)
-        ).clubId();
+        Long clubId =
+                clubService
+                        .createClub(
+                                "owner-members-003",
+                                "Owner Member",
+                                new CreateClubRequest(
+                                        "Role Club", null, "OTHER", "PUBLIC", "APPROVAL", null))
+                        .clubId();
 
-        ClubMember member = createMember(clubId, "member-role-003", "역할 변경 회원", "MEMBER", "ACTIVE", LocalDateTime.now().minusDays(3));
+        ClubMember member =
+                createMember(
+                        clubId,
+                        "member-role-003",
+                        "역할 변경 회원",
+                        "MEMBER",
+                        "ACTIVE",
+                        LocalDateTime.now().minusDays(3));
 
-        var response = clubAdminMemberService.updateMemberRole(
-                clubId,
-                member.getClubMemberId(),
-                "owner-members-003",
-                new UpdateClubAdminMemberRoleRequest("ADMIN")
-        );
+        var response =
+                clubAdminMemberService.updateMemberRole(
+                        clubId,
+                        member.getClubMemberId(),
+                        "owner-members-003",
+                        new UpdateClubAdminMemberRoleRequest("ADMIN"));
 
-        assertThat(clubMemberRepository.findById(member.getClubMemberId()).orElseThrow().getRoleCode()).isEqualTo("ADMIN");
+        assertThat(
+                        clubMemberRepository
+                                .findById(member.getClubMemberId())
+                                .orElseThrow()
+                                .getRoleCode())
+                .isEqualTo("ADMIN");
         assertThat(response.roleCode()).isEqualTo("ADMIN");
     }
 
     @Test
     void updateMemberRole_rejectsOwnerPromotionWithoutOwnershipTransferFlow() {
-        Long clubId = clubService.createClub(
-                "owner-members-owner-guard",
-                "Owner Member",
-                new CreateClubRequest("Owner Guard Club", null, "OTHER", "PUBLIC", "APPROVAL", null)
-        ).clubId();
-        ClubMember member = createMember(
-                clubId,
-                "member-owner-guard",
-                "소유자 승격 대상",
-                "MEMBER",
-                "ACTIVE",
-                LocalDateTime.now().minusDays(3)
-        );
+        Long clubId =
+                clubService
+                        .createClub(
+                                "owner-members-owner-guard",
+                                "Owner Member",
+                                new CreateClubRequest(
+                                        "Owner Guard Club",
+                                        null,
+                                        "OTHER",
+                                        "PUBLIC",
+                                        "APPROVAL",
+                                        null))
+                        .clubId();
+        ClubMember member =
+                createMember(
+                        clubId,
+                        "member-owner-guard",
+                        "소유자 승격 대상",
+                        "MEMBER",
+                        "ACTIVE",
+                        LocalDateTime.now().minusDays(3));
 
-        assertThatThrownBy(() -> clubAdminMemberService.updateMemberRole(
-                clubId,
-                member.getClubMemberId(),
-                "owner-members-owner-guard",
-                new UpdateClubAdminMemberRoleRequest("OWNER")
-        )).isInstanceOf(SemoException.ValidationException.class);
+        assertThatThrownBy(
+                        () ->
+                                clubAdminMemberService.updateMemberRole(
+                                        clubId,
+                                        member.getClubMemberId(),
+                                        "owner-members-owner-guard",
+                                        new UpdateClubAdminMemberRoleRequest("OWNER")))
+                .isInstanceOf(SemoException.ValidationException.class);
     }
 
     @Test
     void updateMemberStatusChangesStoredMembershipStatus() {
-        Long clubId = clubService.createClub(
-                "owner-members-004",
-                "Owner Member",
-                new CreateClubRequest("Status Club", null, "OTHER", "PUBLIC", "APPROVAL", null)
-        ).clubId();
+        Long clubId =
+                clubService
+                        .createClub(
+                                "owner-members-004",
+                                "Owner Member",
+                                new CreateClubRequest(
+                                        "Status Club", null, "OTHER", "PUBLIC", "APPROVAL", null))
+                        .clubId();
 
-        ClubMember member = createMember(clubId, "member-status-004", "상태 변경 회원", "MEMBER", "ACTIVE", LocalDateTime.now().minusDays(5));
+        ClubMember member =
+                createMember(
+                        clubId,
+                        "member-status-004",
+                        "상태 변경 회원",
+                        "MEMBER",
+                        "ACTIVE",
+                        LocalDateTime.now().minusDays(5));
 
-        var response = clubAdminMemberService.updateMemberStatus(
-                clubId,
-                member.getClubMemberId(),
-                "owner-members-004",
-                new UpdateClubAdminMemberStatusRequest("DORMANT")
-        );
+        var response =
+                clubAdminMemberService.updateMemberStatus(
+                        clubId,
+                        member.getClubMemberId(),
+                        "owner-members-004",
+                        new UpdateClubAdminMemberStatusRequest("DORMANT"));
 
-        assertThat(clubMemberRepository.findById(member.getClubMemberId()).orElseThrow().getMembershipStatus()).isEqualTo("DORMANT");
+        assertThat(
+                        clubMemberRepository
+                                .findById(member.getClubMemberId())
+                                .orElseThrow()
+                                .getMembershipStatus())
+                .isEqualTo("DORMANT");
         assertThat(response.membershipStatus()).isEqualTo("DORMANT");
     }
 
     @Test
     void updateMemberStatus_missingClubProfile_provisionsProfileInWriteTransaction() {
-        Long clubId = clubService.createClub(
-                "owner-members-profile-repair",
-                "Owner Member",
-                new CreateClubRequest("Profile Repair Club", null, "OTHER", "PUBLIC", "APPROVAL", null)
-        ).clubId();
-        ClubMember member = createMember(
-                clubId,
-                "member-profile-repair",
-                "프로필 복구 회원",
-                "MEMBER",
-                "PENDING",
-                null
-        );
+        Long clubId =
+                clubService
+                        .createClub(
+                                "owner-members-profile-repair",
+                                "Owner Member",
+                                new CreateClubRequest(
+                                        "Profile Repair Club",
+                                        null,
+                                        "OTHER",
+                                        "PUBLIC",
+                                        "APPROVAL",
+                                        null))
+                        .clubId();
+        ClubMember member =
+                createMember(
+                        clubId, "member-profile-repair", "프로필 복구 회원", "MEMBER", "PENDING", null);
+
         member.updateMembershipStatus("DORMANT");
         clubMemberRepository.save(member);
 
@@ -214,11 +269,11 @@ class ClubAdminMemberServiceTest {
                 clubId,
                 member.getClubMemberId(),
                 "owner-members-profile-repair",
-                new UpdateClubAdminMemberStatusRequest("ACTIVE")
-        );
+                new UpdateClubAdminMemberStatusRequest("ACTIVE"));
 
         assertThat(clubProfileRepository.findByClubMemberId(member.getClubMemberId()))
-                .hasValueSatisfying(profile -> assertThat(profile.getDisplayName()).isEqualTo("프로필 복구 회원"));
+                .hasValueSatisfying(
+                        profile -> assertThat(profile.getDisplayName()).isEqualTo("프로필 복구 회원"));
     }
 
     private ClubMember createMember(
@@ -227,32 +282,36 @@ class ClubAdminMemberServiceTest {
             String displayName,
             String roleCode,
             String membershipStatus,
-            LocalDateTime joinedAt
-    ) {
-        ProfileUser profileUser = profileUserRepository.save(ProfileUser.builder()
-                .userKey(userKey)
-                .displayName(displayName)
-                .tagline(displayName + " 소개")
-                .profileColor("#135bec")
-                .build());
+            LocalDateTime joinedAt) {
+        ProfileUser profileUser =
+                profileUserRepository.save(
+                        ProfileUser.builder()
+                                .userKey(userKey)
+                                .displayName(displayName)
+                                .tagline(displayName + " 소개")
+                                .profileColor("#135bec")
+                                .build());
 
-        ClubMember member = clubMemberRepository.save(ClubMember.builder()
-                .clubId(clubId)
-                .profileId(profileUser.getProfileId())
-                .roleCode(roleCode)
-                .membershipStatus(membershipStatus)
-                .joinedAt(joinedAt)
-                .lastActivityAt(joinedAt)
-                .build());
+        ClubMember member =
+                clubMemberRepository.save(
+                        ClubMember.builder()
+                                .clubId(clubId)
+                                .profileId(profileUser.getProfileId())
+                                .roleCode(roleCode)
+                                .membershipStatus(membershipStatus)
+                                .joinedAt(joinedAt)
+                                .lastActivityAt(joinedAt)
+                                .build());
 
         if (!"PENDING".equals(membershipStatus)) {
-            clubProfileRepository.save(ClubProfile.builder()
-                    .clubMemberId(member.getClubMemberId())
-                    .displayName(displayName)
-                    .tagline(displayName + " 태그라인")
-                    .introText(null)
-                    .avatarFileName(null)
-                    .build());
+            clubProfileRepository.save(
+                    ClubProfile.builder()
+                            .clubMemberId(member.getClubMemberId())
+                            .displayName(displayName)
+                            .tagline(displayName + " 태그라인")
+                            .introText(null)
+                            .avatarFileName(null)
+                            .build());
         }
 
         return member;

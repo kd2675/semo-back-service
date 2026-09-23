@@ -25,6 +25,4 @@ public record ClubFeedbackDetailResponse(
         String updatedAt,
         String updatedAtLabel,
         String answeredAt,
-        String answeredAtLabel
-) {
-}
+        String answeredAtLabel) {}

@@ -10,11 +10,13 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.feature.memberdirectory.biz.ClubMemberDirectoryService;
 import semo.back.service.feature.memberdirectory.vo.ClubAdminMemberDirectoryResponse;
 import semo.back.service.feature.memberdirectory.vo.ClubMemberDirectoryResponse;
 import semo.back.service.feature.memberdirectory.vo.UpdateClubAdminMemberDirectorySettingsRequest;
+
 import web.common.core.response.base.dto.ResponseDataDTO;
 
 @RequirePrincipalRole
@@ -26,43 +28,37 @@ public class ClubMemberDirectoryController {
 
     @GetMapping("/more/members")
     public ResponseDataDTO<ClubMemberDirectoryResponse> getMemberDirectory(
-            @PathVariable Long clubId,
-            UserContext userContext
-    ) {
+            @PathVariable Long clubId, UserContext userContext) {
         return ResponseDataDTO.of(
                 clubMemberDirectoryService.getMemberDirectory(clubId, requireUserKey(userContext)),
-                "회원 디렉터리 조회 성공"
-        );
+                "회원 디렉터리 조회 성공");
     }
 
     @GetMapping("/admin/more/members")
     public ResponseDataDTO<ClubAdminMemberDirectoryResponse> getAdminMemberDirectory(
-            @PathVariable Long clubId,
-            UserContext userContext
-    ) {
+            @PathVariable Long clubId, UserContext userContext) {
         return ResponseDataDTO.of(
-                clubMemberDirectoryService.getAdminMemberDirectory(clubId, requireUserKey(userContext)),
-                "회원 디렉터리 설정 조회 성공"
-        );
+                clubMemberDirectoryService.getAdminMemberDirectory(
+                        clubId, requireUserKey(userContext)),
+                "회원 디렉터리 설정 조회 성공");
     }
 
     @PutMapping("/admin/more/members")
     public ResponseDataDTO<ClubAdminMemberDirectoryResponse> updateAdminMemberDirectory(
             @PathVariable Long clubId,
             @RequestBody UpdateClubAdminMemberDirectorySettingsRequest request,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         return ResponseDataDTO.of(
-                clubMemberDirectoryService.updateAdminMemberDirectory(clubId, requireUserKey(userContext), request),
-                "회원 디렉터리 설정 저장 성공"
-        );
+                clubMemberDirectoryService.updateAdminMemberDirectory(
+                        clubId, requireUserKey(userContext), request),
+                "회원 디렉터리 설정 저장 성공");
     }
 
     private String requireUserKey(UserContext userContext) {
         if (userContext == null || !StringUtils.hasText(userContext.getUserKey())) {
             throw new SemoException.UnauthorizedException("Login required");
         }
+
         return userContext.getUserKey();
     }
-
 }

@@ -20,6 +20,4 @@ public record TournamentApplicationSummaryResponse(
         String appliedAtLabel,
         boolean mine,
         boolean canReview,
-        boolean canCancel
-) {
-}
+        boolean canCancel) {}

@@ -36,7 +36,8 @@ public class PersonalAchievementService {
      */
     public List<Challenge> ownedChallenges(Long profileId) {
         return awards.findByProfileIdOrderByEarnedAtAscPersonalAchievementIdAsc(profileId).stream()
-                .map(PersonalAchievementService::owned).toList();
+                .map(PersonalAchievementService::owned)
+                .toList();
     }
 
     /**
@@ -47,33 +48,64 @@ public class PersonalAchievementService {
      * 주의: 이 메소드는 동의 여부를 판정하지 않으므로 호출자가 공개 동의를 먼저 확인해야 한다.
      */
     public ActivitySummary activitySummary(Long profileId) {
-        var values = progressService.load(List.of(profileId), EnumSet.of(Metric.ATTENDANCE, Metric.ACTIVE_MONTHS,
-                Metric.VOLUNTEER_MINUTES, Metric.RECOGNITIONS, Metric.COMPLETED_TODOS),
-                LocalDateTime.now(ZoneId.of("Asia/Seoul"))).get(profileId);
-        return new ActivitySummary(values.getOrDefault(Metric.ATTENDANCE, 0L), values.getOrDefault(Metric.ACTIVE_MONTHS, 0L),
-                values.getOrDefault(Metric.VOLUNTEER_MINUTES, 0L), values.getOrDefault(Metric.RECOGNITIONS, 0L),
+        var values =
+                progressService
+                        .load(
+                                List.of(profileId),
+                                EnumSet.of(
+                                        Metric.ATTENDANCE,
+                                        Metric.ACTIVE_MONTHS,
+                                        Metric.VOLUNTEER_MINUTES,
+                                        Metric.RECOGNITIONS,
+                                        Metric.COMPLETED_TODOS),
+                                LocalDateTime.now(ZoneId.of("Asia/Seoul")))
+                        .get(profileId);
+
+        return new ActivitySummary(
+                values.getOrDefault(Metric.ATTENDANCE, 0L),
+                values.getOrDefault(Metric.ACTIVE_MONTHS, 0L),
+                values.getOrDefault(Metric.VOLUNTEER_MINUTES, 0L),
+                values.getOrDefault(Metric.RECOGNITIONS, 0L),
                 values.getOrDefault(Metric.COMPLETED_TODOS, 0L));
     }
 
     public Snapshot calculate(Long profileId) {
         var progress = issuance.synchronize(List.of(profileId)).get(profileId);
-        var stats = new Stats(records.countActiveClubs(profileId), progress.getOrDefault(Metric.JOINED_CLUBS, 0L),
-                progress.getOrDefault(Metric.ATTENDANCE, 0L), progress.getOrDefault(Metric.VOLUNTEER_MINUTES, 0L),
-                progress.getOrDefault(Metric.RECOGNITIONS, 0L), progress.getOrDefault(Metric.ACTIVE_MONTHS, 0L),
-                progress.getOrDefault(Metric.COMPLETED_TODOS, 0L));
+        var stats =
+                new Stats(
+                        records.countActiveClubs(profileId),
+                        progress.getOrDefault(Metric.JOINED_CLUBS, 0L),
+                        progress.getOrDefault(Metric.ATTENDANCE, 0L),
+                        progress.getOrDefault(Metric.VOLUNTEER_MINUTES, 0L),
+                        progress.getOrDefault(Metric.RECOGNITIONS, 0L),
+                        progress.getOrDefault(Metric.ACTIVE_MONTHS, 0L),
+                        progress.getOrDefault(Metric.COMPLETED_TODOS, 0L));
         var challenges = new LinkedHashMap<String, Challenge>();
-        PersonalAchievementCatalog.DEFINITIONS.forEach(d -> challenges.put(d.id(), d.evaluate(progress.getOrDefault(d.metric(), 0L))));
+
+        PersonalAchievementCatalog.DEFINITIONS.forEach(
+                d -> challenges.put(d.id(), d.evaluate(progress.getOrDefault(d.metric(), 0L))));
         // Even a retired or changed catalog entry remains in the owner's collection.
         awards.findByProfileIdOrderByEarnedAtAscPersonalAchievementIdAsc(profileId)
                 .forEach(a -> challenges.put(a.getChallengeId(), owned(a)));
+
         return new Snapshot(stats, List.copyOf(challenges.values()));
     }
 
     static Challenge owned(PersonalAchievement award) {
-        return new Challenge(award.getChallengeId(), award.getTitle(), award.getDescription().replace("뱃지", "트로피"), award.getRewardType(),
-                award.getCategory(), award.getEarnedValue(), award.getTargetValue(), award.getUnit(), true,
-                award.getTier(), award.getEvidenceLabel(), award.getEarnedAt());
+        return new Challenge(
+                award.getChallengeId(),
+                award.getTitle(),
+                award.getDescription().replace("뱃지", "트로피"),
+                award.getRewardType(),
+                award.getCategory(),
+                award.getEarnedValue(),
+                award.getTargetValue(),
+                award.getUnit(),
+                true,
+                award.getTier(),
+                award.getEvidenceLabel(),
+                award.getEarnedAt());
     }
 
-    public record Snapshot(Stats stats, List<Challenge> challenges) { }
+    public record Snapshot(Stats stats, List<Challenge> challenges) {}
 }

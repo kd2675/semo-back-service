@@ -11,6 +11,4 @@ public record ClubFeedbackHomeResponse(
         int mySubmissionCount,
         int publicVisibleCount,
         int answeredCount,
-        List<ClubFeedbackSummaryResponse> items
-) {
-}
+        List<ClubFeedbackSummaryResponse> items) {}

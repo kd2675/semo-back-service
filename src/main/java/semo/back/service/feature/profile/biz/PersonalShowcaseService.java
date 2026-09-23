@@ -40,24 +40,47 @@ public class PersonalShowcaseService {
     public ShowcaseSettings getSettings(String userKey) {
         var profile = profile(userKey);
         var row = settings.findById(profile.getProfileId()).orElse(null);
-        if (row == null) return new ShowcaseSettings(List.of(), null);
+
+        if (row == null) {
+            return new ShowcaseSettings(List.of(), null);
+        }
+
         var challenges = achievements.ownedChallenges(profile.getProfileId());
-        return new ShowcaseSettings(earnedIds(split(row.getFeaturedChallengeIds()), challenges), validGoal(row.getGoalChallengeId(), challenges));
+
+        return new ShowcaseSettings(
+                earnedIds(split(row.getFeaturedChallengeIds()), challenges),
+                validGoal(row.getGoalChallengeId(), challenges));
     }
 
-    @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
+    @Transactional(
+            transactionManager = "pubTransactionManager",
+            isolation = Isolation.READ_COMMITTED)
     public ShowcaseSettings updateSettings(String userKey, UpdateShowcase body) {
-        var profile = profiles.findForUpdateByUserKey(userKey)
-                .orElseThrow(() -> new SemoException.UnauthorizedException("프로필을 찾을 수 없습니다."));
+        var profile =
+                profiles.findForUpdateByUserKey(userKey)
+                        .orElseThrow(
+                                () -> new SemoException.UnauthorizedException("프로필을 찾을 수 없습니다."));
         var challenges = achievements.ownedChallenges(profile.getProfileId());
+
         validateIds(body.featuredIds(), challenges);
-        if (body.goalId() != null && !knownGoal(body.goalId()) && challenges.stream().noneMatch(c -> c.id().equals(body.goalId()))) {
+        if (body.goalId() != null
+                && !knownGoal(body.goalId())
+                && challenges.stream().noneMatch(c -> c.id().equals(body.goalId()))) {
             throw new SemoException.ValidationException("선택한 도전과제를 찾을 수 없습니다.");
         }
+
         String goal = validGoal(body.goalId(), challenges);
-        var row = settings.findById(profile.getProfileId()).orElseGet(() -> PersonalShowcase.builder().profileId(profile.getProfileId()).build());
+        var row =
+                settings.findById(profile.getProfileId())
+                        .orElseGet(
+                                () ->
+                                        PersonalShowcase.builder()
+                                                .profileId(profile.getProfileId())
+                                                .build());
+
         row.update(String.join(",", body.featuredIds()), goal);
         settings.save(row);
+
         return new ShowcaseSettings(List.copyOf(body.featuredIds()), goal);
     }
 
@@ -68,9 +91,12 @@ public class PersonalShowcaseService {
      *
      * 주의: 가입 신청 저장 트랜잭션 안에서 호출한다.
      */
-    @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
+    @Transactional(
+            transactionManager = "pubTransactionManager",
+            isolation = Isolation.READ_COMMITTED)
     public void attachToSubmission(ClubJoinRequest request, ShareSelection selection) {
-        saveSelection(request, selection == null ? new ShareSelection(List.of(), false) : selection);
+        saveSelection(
+                request, selection == null ? new ShareSelection(List.of(), false) : selection);
     }
 
     public MyApplicationShowcase getMyApplication(Long clubId, String userKey) {
@@ -78,68 +104,157 @@ public class PersonalShowcaseService {
         var request = ownPending(clubId, profile.getProfileId());
         var row = shares.findById(request.getClubJoinRequestId()).orElse(null);
         var view = build(profile, row);
-        return new MyApplicationShowcase(new ShareSelection(view.trophies().stream().map(SharedTrophy::id).toList(), view.summary() != null), view);
+
+        return new MyApplicationShowcase(
+                new ShareSelection(
+                        view.trophies().stream().map(SharedTrophy::id).toList(),
+                        view.summary() != null),
+                view);
     }
 
-    @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
-    public MyApplicationShowcase updateMyApplication(Long clubId, String userKey, ShareSelection selection) {
+    @Transactional(
+            transactionManager = "pubTransactionManager",
+            isolation = Isolation.READ_COMMITTED)
+    public MyApplicationShowcase updateMyApplication(
+            Long clubId, String userKey, ShareSelection selection) {
         // Same order as join review and trophy capture: account, then request.
-        var profile = profiles.findForUpdateByUserKey(userKey)
-                .orElseThrow(() -> new SemoException.UnauthorizedException("프로필을 찾을 수 없습니다."));
-        // Acquire the lock on the first read: a prior unlocked entity can retain stale PENDING state in JPA.
-        var request = requests.findOwnForUpdate(clubId, profile.getProfileId()).orElseThrow(this::missingRequest);
+        var profile =
+                profiles.findForUpdateByUserKey(userKey)
+                        .orElseThrow(
+                                () -> new SemoException.UnauthorizedException("프로필을 찾을 수 없습니다."));
+        // Acquire the lock on the first read: a prior unlocked entity can retain stale PENDING
+        // state in JPA.
+        var request =
+                requests.findOwnForUpdate(clubId, profile.getProfileId())
+                        .orElseThrow(this::missingRequest);
+
         requirePending(request);
+
         saveSelection(request, selection);
+
         return getMyApplication(clubId, userKey);
     }
 
     public ApplicantShowcase getApplicant(Long clubId, Long requestId, String userKey) {
         accessResolver.requireAdmin(clubId, userKey);
         features.requireFeatureEnabled(clubId, "JOIN_REQUEST", "가입 신청");
-        var request = requests.findByClubJoinRequestIdAndClubId(requestId, clubId).orElseThrow(this::missingRequest);
+
+        var request =
+                requests.findByClubJoinRequestIdAndClubId(requestId, clubId)
+                        .orElseThrow(this::missingRequest);
+
         requirePending(request);
+
         var profile = profiles.findById(request.getProfileId()).orElseThrow(this::missingRequest);
+
         return build(profile, shares.findById(requestId).orElse(null));
     }
 
     private void saveSelection(ClubJoinRequest request, ShareSelection selection) {
-        // Empty selection must stay available even if a source ledger cannot be read: revocation always works.
-        if (selection == null || selection.trophyIds() == null) throw new SemoException.ValidationException("공개할 트로피를 확인해주세요.");
-        if (!selection.trophyIds().isEmpty()) validateIds(selection.trophyIds(), achievements.ownedChallenges(request.getProfileId()));
+        // Empty selection must stay available even if a source ledger cannot be read: revocation
+        // always works.
+        if (selection == null || selection.trophyIds() == null) {
+            throw new SemoException.ValidationException("공개할 트로피를 확인해주세요.");
+        }
+
+        if (!selection.trophyIds().isEmpty()) {
+            validateIds(
+                    selection.trophyIds(), achievements.ownedChallenges(request.getProfileId()));
+        }
+
         var row = shares.findById(request.getClubJoinRequestId()).orElse(null);
-        if (row == null && selection.trophyIds().isEmpty() && !selection.shareActivitySummary()) return;
-        if (row == null) row = ClubJoinRequestShowcase.builder().clubJoinRequestId(request.getClubJoinRequestId()).build();
+
+        if (row == null && selection.trophyIds().isEmpty() && !selection.shareActivitySummary()) {
+            return;
+        }
+
+        if (row == null) {
+            row =
+                    ClubJoinRequestShowcase.builder()
+                            .clubJoinRequestId(request.getClubJoinRequestId())
+                            .build();
+        }
+
         row.update(String.join(",", selection.trophyIds()), selection.shareActivitySummary());
         shares.saveAndFlush(row);
     }
 
     private ApplicantShowcase build(ProfileUser profile, ClubJoinRequestShowcase row) {
-        if (row == null || (split(row.getSharedChallengeIds()).isEmpty() && !row.isShareActivitySummary())) {
-            return new ApplicantShowcase(profile.getDisplayName(), profile.getTagline(), false, List.of(), null, null, profileBadges.forProfile(profile.getProfileId()));
+        if (row == null
+                || (split(row.getSharedChallengeIds()).isEmpty()
+                        && !row.isShareActivitySummary())) {
+            return new ApplicantShowcase(
+                    profile.getDisplayName(),
+                    profile.getTagline(),
+                    false,
+                    List.of(),
+                    null,
+                    null,
+                    profileBadges.forProfile(profile.getProfileId()));
         }
+
         var ids = split(row.getSharedChallengeIds());
-        var owned = ids.isEmpty() ? List.<Challenge>of() : achievements.ownedChallenges(profile.getProfileId());
-        var trophies = ids.stream()
-                .map(id -> owned.stream().filter(c -> c.id().equals(id)).findFirst().orElse(null))
-                .filter(Objects::nonNull)
-                .map(c -> new SharedTrophy(c.id(), c.title(), c.description(), c.rewardType(), c.category(), c.target(), c.unit(), c.tier(), c.evidenceLabel(), c.earnedAt()))
-                .toList();
-        var summary = row.isShareActivitySummary() ? achievements.activitySummary(profile.getProfileId()) : null;
-        return new ApplicantShowcase(profile.getDisplayName(), profile.getTagline(), true, trophies, summary, row.getUpdateDate(), profileBadges.forProfile(profile.getProfileId()));
+        var owned =
+                ids.isEmpty()
+                        ? List.<Challenge>of()
+                        : achievements.ownedChallenges(profile.getProfileId());
+        var trophies =
+                ids.stream()
+                        .map(
+                                id ->
+                                        owned.stream()
+                                                .filter(c -> c.id().equals(id))
+                                                .findFirst()
+                                                .orElse(null))
+                        .filter(Objects::nonNull)
+                        .map(
+                                c ->
+                                        new SharedTrophy(
+                                                c.id(),
+                                                c.title(),
+                                                c.description(),
+                                                c.rewardType(),
+                                                c.category(),
+                                                c.target(),
+                                                c.unit(),
+                                                c.tier(),
+                                                c.evidenceLabel(),
+                                                c.earnedAt()))
+                        .toList();
+        var summary =
+                row.isShareActivitySummary()
+                        ? achievements.activitySummary(profile.getProfileId())
+                        : null;
+
+        return new ApplicantShowcase(
+                profile.getDisplayName(),
+                profile.getTagline(),
+                true,
+                trophies,
+                summary,
+                row.getUpdateDate(),
+                profileBadges.forProfile(profile.getProfileId()));
     }
 
     private ProfileUser profile(String userKey) {
-        return profiles.findByUserKey(userKey).orElseThrow(() -> new SemoException.UnauthorizedException("프로필을 찾을 수 없습니다."));
+        return profiles.findByUserKey(userKey)
+                .orElseThrow(() -> new SemoException.UnauthorizedException("프로필을 찾을 수 없습니다."));
     }
 
     private ClubJoinRequest ownPending(Long clubId, Long profileId) {
-        var request = requests.findByClubIdAndProfileId(clubId, profileId).orElseThrow(this::missingRequest);
+        var request =
+                requests.findByClubIdAndProfileId(clubId, profileId)
+                        .orElseThrow(this::missingRequest);
+
         requirePending(request);
+
         return request;
     }
 
     private void requirePending(ClubJoinRequest request) {
-        if (!"PENDING".equals(request.getRequestStatus())) throw missingRequest();
+        if (!"PENDING".equals(request.getRequestStatus())) {
+            throw missingRequest();
+        }
     }
 
     private SemoException.ResourceNotFoundException missingRequest() {
@@ -147,7 +262,9 @@ public class PersonalShowcaseService {
     }
 
     private void validateIds(List<String> ids, List<Challenge> challenges) {
-        if (ids == null || ids.size() > 3 || new HashSet<>(ids).size() != ids.size()
+        if (ids == null
+                || ids.size() > 3
+                || new HashSet<>(ids).size() != ids.size()
                 || ids.stream().anyMatch(id -> id == null || !id.matches("[a-z0-9-]{1,60}"))
                 || earnedIds(ids, challenges).size() != ids.size()) {
             throw new SemoException.ValidationException("보유한 트로피를 중복 없이 최대 3개 선택해주세요.");
@@ -155,7 +272,9 @@ public class PersonalShowcaseService {
     }
 
     private List<String> earnedIds(List<String> ids, List<Challenge> challenges) {
-        return ids.stream().filter(id -> challenges.stream().anyMatch(c -> c.id().equals(id) && c.achieved())).toList();
+        return ids.stream()
+                .filter(id -> challenges.stream().anyMatch(c -> c.id().equals(id) && c.achieved()))
+                .toList();
     }
 
     private String validGoal(String id, List<Challenge> challenges) {
@@ -163,8 +282,11 @@ public class PersonalShowcaseService {
     }
 
     private boolean knownGoal(String id) {
-        return PersonalAchievementCatalog.DEFINITIONS.stream().anyMatch(definition -> definition.id().equals(id));
+        return PersonalAchievementCatalog.DEFINITIONS.stream()
+                .anyMatch(definition -> definition.id().equals(id));
     }
 
-    private List<String> split(String value) { return value == null || value.isBlank() ? List.of() : Arrays.asList(value.split(",")); }
+    private List<String> split(String value) {
+        return value == null || value.isBlank() ? List.of() : Arrays.asList(value.split(","));
+    }
 }

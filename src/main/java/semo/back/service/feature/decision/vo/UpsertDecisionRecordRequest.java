@@ -25,6 +25,4 @@ public record UpsertDecisionRecordRequest(
         @NotNull @Size(min = 1, max = 50) List<@NotNull @Positive Long> deciderClubProfileIds,
         @NotNull @Size(max = 100) List<@NotNull @Positive Long> participantClubProfileIds,
         @NotNull @Size(max = 50) List<@Valid DecisionResourceReferenceRequest> relatedResources,
-        @NotNull @Size(max = 50) List<@NotNull @Positive Long> followUpTodoItemIds
-) {
-}
+        @NotNull @Size(max = 50) List<@NotNull @Positive Long> followUpTodoItemIds) {}

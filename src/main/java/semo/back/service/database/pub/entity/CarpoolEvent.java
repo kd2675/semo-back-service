@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 
 import jakarta.persistence.*;
 import lombok.*;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 @Entity
@@ -62,5 +63,4 @@ public class CarpoolEvent extends CommonDateEntity {
 
     @Column(name = "row_version", nullable = false)
     private int version;
-
 }

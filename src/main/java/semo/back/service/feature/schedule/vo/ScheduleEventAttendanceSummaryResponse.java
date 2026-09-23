@@ -6,6 +6,4 @@ public record ScheduleEventAttendanceSummaryResponse(
         int lateCount,
         int absentCount,
         int excusedCount,
-        int unmarkedCount
-) {
-}
+        int unmarkedCount) {}

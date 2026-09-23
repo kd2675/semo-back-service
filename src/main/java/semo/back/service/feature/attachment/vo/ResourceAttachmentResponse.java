@@ -11,6 +11,4 @@ public record ResourceAttachmentResponse(
         long sizeBytes,
         String visibilityScope,
         String downloadUrl,
-        String createdAt
-) {
-}
+        String createdAt) {}

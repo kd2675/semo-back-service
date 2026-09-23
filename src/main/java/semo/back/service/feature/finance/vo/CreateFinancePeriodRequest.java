@@ -13,6 +13,4 @@ public record CreateFinancePeriodRequest(
         @NotNull LocalDate endDate,
         Long clubOperatingTermId,
         BigDecimal openingBalance,
-        @Size(max = 1000) String note
-) {
-}
+        @Size(max = 1000) String note) {}

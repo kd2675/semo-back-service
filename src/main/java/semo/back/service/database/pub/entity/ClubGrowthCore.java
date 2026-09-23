@@ -9,6 +9,7 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 import java.time.LocalDateTime;
@@ -52,18 +53,7 @@ public class ClubGrowthCore extends CommonDateEntity {
     private long rowVersion;
 
     public static ClubGrowthCore initial(Long clubId, int policyVersion) {
-        return new ClubGrowthCore(
-                clubId,
-                0,
-                0,
-                0,
-                0,
-                0,
-                policyVersion,
-                null,
-                null,
-                0
-        );
+        return new ClubGrowthCore(clubId, 0, 0, 0, 0, 0, policyVersion, null, null, 0);
     }
 
     public void applyProjection(
@@ -73,11 +63,11 @@ public class ClubGrowthCore extends CommonDateEntity {
             long nextContinuityScore,
             int nextRecentActivityCount,
             int nextPolicyVersion,
-            LocalDateTime projectedAt
-    ) {
+            LocalDateTime projectedAt) {
         if (nextTierLevel > tierLevel) {
             tierChangedAt = projectedAt;
         }
+
         tierLevel = Math.max(tierLevel, nextTierLevel);
         togetherScore = Math.max(0, nextTogetherScore);
         operationsScore = Math.max(0, nextOperationsScore);

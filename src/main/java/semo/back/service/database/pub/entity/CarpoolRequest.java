@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 
 import jakarta.persistence.*;
 import lombok.*;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 @Entity
@@ -36,5 +37,7 @@ public class CarpoolRequest extends CommonDateEntity {
     @Column(name = "status_code", nullable = false, length = 20)
     private String statusCode;
 
-    public void close(String status) { this.statusCode = status; }
+    public void close(String status) {
+        this.statusCode = status;
+    }
 }

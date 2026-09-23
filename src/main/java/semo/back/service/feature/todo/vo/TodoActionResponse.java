@@ -9,6 +9,4 @@ public record TodoActionResponse(
         Long completedByClubProfileId,
         String completedByDisplayName,
         String completedAt,
-        String completedAtLabel
-) {
-}
+        String completedAtLabel) {}

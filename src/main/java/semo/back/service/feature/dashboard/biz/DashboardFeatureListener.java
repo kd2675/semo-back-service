@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.event.TransactionPhase;
+
 import semo.back.service.feature.clubfeature.api.ClubFeaturesChanged;
 
 @Component
@@ -12,9 +13,13 @@ import semo.back.service.feature.clubfeature.api.ClubFeaturesChanged;
 @Slf4j
 public class DashboardFeatureListener {
     private final ClubDashboardService dashboard;
+
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void changed(ClubFeaturesChanged event) {
-        try { dashboard.syncWidgetsForClub(event.clubId()); }
-        catch (RuntimeException exception) { log.warn("Widget sync deferred until next read. clubId={}", event.clubId(), exception); }
+        try {
+            dashboard.syncWidgetsForClub(event.clubId());
+        } catch (RuntimeException exception) {
+            log.warn("Widget sync deferred until next read. clubId={}", event.clubId(), exception);
+        }
     }
 }

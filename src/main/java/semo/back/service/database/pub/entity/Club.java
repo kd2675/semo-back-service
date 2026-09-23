@@ -11,6 +11,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 @Entity
@@ -82,5 +83,7 @@ public class Club extends CommonDateEntity {
     @Column(name = "active", nullable = false)
     private boolean active;
 
-    public void close() { this.active = false; }
+    public void close() {
+        this.active = false;
+    }
 }

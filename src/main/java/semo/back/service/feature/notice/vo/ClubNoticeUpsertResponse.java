@@ -9,6 +9,4 @@ public record ClubNoticeUpsertResponse(
         String scheduleAt,
         String scheduleAtLabel,
         boolean scheduleTimeEnabled,
-        String locationLabel
-) {
-}
+        String locationLabel) {}

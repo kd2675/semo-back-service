@@ -12,6 +12,4 @@ public record ClubMoreFeatureStatusResponse(
         int adminOverdueCount,
         boolean favorite,
         LocalDateTime lastUsedAt,
-        boolean queueAvailable
-) {
-}
+        boolean queueAvailable) {}

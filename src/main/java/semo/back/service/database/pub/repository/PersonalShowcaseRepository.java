@@ -4,4 +4,4 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import semo.back.service.database.pub.entity.PersonalShowcase;
 
-public interface PersonalShowcaseRepository extends JpaRepository<PersonalShowcase, Long> { }
+public interface PersonalShowcaseRepository extends JpaRepository<PersonalShowcase, Long> {}

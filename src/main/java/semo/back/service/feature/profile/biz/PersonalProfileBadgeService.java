@@ -28,6 +28,7 @@ public class PersonalProfileBadgeService {
 
     public FeaturedBadges get(String userKey) {
         Long profileId = profileId(userKey);
+
         return new FeaturedBadges(forProfile(profileId));
     }
 
@@ -35,24 +36,47 @@ public class PersonalProfileBadgeService {
         return read(List.of(profileId)).getOrDefault(profileId, List.of());
     }
 
-    @Transactional(transactionManager = "pubTransactionManager", isolation = Isolation.READ_COMMITTED)
+    @Transactional(
+            transactionManager = "pubTransactionManager",
+            isolation = Isolation.READ_COMMITTED)
     public FeaturedBadges update(String userKey, UpdateFeaturedBadges body) {
         var profile = profiles.findForUpdateByUserKey(userKey).orElseThrow(this::unauthorized);
         List<String> ids = body == null ? null : body.badgeIds();
-        if (ids == null || ids.size() > 3 || new HashSet<>(ids).size() != ids.size()
+
+        if (ids == null
+                || ids.size() > 3
+                || new HashSet<>(ids).size() != ids.size()
                 || ids.stream().anyMatch(id -> id == null || !id.matches("[a-z0-9-]{1,60}"))) {
             throw invalidSelection();
         }
+
         // Clearing public decorations remains possible without consulting activity ledgers.
         if (!ids.isEmpty()) {
-            var owned = achievements.findByProfileIdOrderByEarnedAtAscPersonalAchievementIdAsc(profile.getProfileId())
-                    .stream().map(a -> a.getChallengeId()).toList();
-            if (!owned.containsAll(ids)) throw invalidSelection();
+            var owned =
+                    achievements
+                            .findByProfileIdOrderByEarnedAtAscPersonalAchievementIdAsc(
+                                    profile.getProfileId())
+                            .stream()
+                            .map(a -> a.getChallengeId())
+                            .toList();
+
+            if (!owned.containsAll(ids)) {
+                throw invalidSelection();
+            }
         }
+
         badges.deleteByProfileId(profile.getProfileId());
+
         var next = new ArrayList<PersonalProfileBadge>();
-        for (int i = 0; i < ids.size(); i++) next.add(new PersonalProfileBadge(profile.getProfileId(), i, ids.get(i)));
-        if (!next.isEmpty()) badges.saveAll(next);
+
+        for (int i = 0; i < ids.size(); i++) {
+            next.add(new PersonalProfileBadge(profile.getProfileId(), i, ids.get(i)));
+        }
+
+        if (!next.isEmpty()) {
+            badges.saveAll(next);
+        }
+
         return get(userKey);
     }
 
@@ -65,36 +89,98 @@ public class PersonalProfileBadgeService {
      */
     public List<LookupResult> lookup(String userKey, Lookup body) {
         profileId(userKey);
-        if (body == null || body.targets() == null || body.targets().isEmpty() || body.targets().size() > 100
-                || body.targets().stream().anyMatch(t -> t == null || t.type() == null || t.id() == null || t.id() <= 0)) {
+
+        if (body == null
+                || body.targets() == null
+                || body.targets().isEmpty()
+                || body.targets().size() > 100
+                || body.targets().stream()
+                        .anyMatch(
+                                t ->
+                                        t == null
+                                                || t.type() == null
+                                                || t.id() == null
+                                                || t.id() <= 0)) {
             throw new SemoException.ValidationException("조회할 프로필을 100개 이내로 지정해주세요.");
         }
+
         List<Target> targets = body.targets().stream().distinct().toList();
         Map<Target, Long> owners = new HashMap<>();
-        for (Target t : targets) if (t.type() == TargetType.PROFILE) owners.put(t, t.id());
-        var clubProfiles = targets.stream().filter(t -> t.type() == TargetType.CLUB_PROFILE).map(Target::id).toList();
-        var members = targets.stream().filter(t -> t.type() == TargetType.CLUB_MEMBER).map(Target::id).toList();
-        if (!clubProfiles.isEmpty()) badges.findClubProfileOwners(clubProfiles)
-                .forEach(row -> owners.put(new Target(TargetType.CLUB_PROFILE, row.targetId()), row.profileId()));
-        if (!members.isEmpty()) badges.findClubMemberOwners(members)
-                .forEach(row -> owners.put(new Target(TargetType.CLUB_MEMBER, row.targetId()), row.profileId()));
+
+        for (Target t : targets) {
+            if (t.type() == TargetType.PROFILE) {
+                owners.put(t, t.id());
+            }
+        }
+
+        var clubProfiles =
+                targets.stream()
+                        .filter(t -> t.type() == TargetType.CLUB_PROFILE)
+                        .map(Target::id)
+                        .toList();
+        var members =
+                targets.stream()
+                        .filter(t -> t.type() == TargetType.CLUB_MEMBER)
+                        .map(Target::id)
+                        .toList();
+
+        if (!clubProfiles.isEmpty()) {
+            badges.findClubProfileOwners(clubProfiles)
+                    .forEach(
+                            row ->
+                                    owners.put(
+                                            new Target(TargetType.CLUB_PROFILE, row.targetId()),
+                                            row.profileId()));
+        }
+
+        if (!members.isEmpty()) {
+            badges.findClubMemberOwners(members)
+                    .forEach(
+                            row ->
+                                    owners.put(
+                                            new Target(TargetType.CLUB_MEMBER, row.targetId()),
+                                            row.profileId()));
+        }
+
         var published = read(owners.values().stream().distinct().toList());
-        return targets.stream().map(t -> new LookupResult(t.type(), t.id(), published.getOrDefault(owners.get(t), List.of()))).toList();
+
+        return targets.stream()
+                .map(
+                        t ->
+                                new LookupResult(
+                                        t.type(),
+                                        t.id(),
+                                        published.getOrDefault(owners.get(t), List.of())))
+                .toList();
     }
 
     private Map<Long, List<Badge>> read(List<Long> ids) {
         Map<Long, List<Badge>> result = new HashMap<>();
-        if (ids.isEmpty()) return result;
+
+        if (ids.isEmpty()) {
+            return result;
+        }
+
         for (var row : badges.findPublicBadges(ids)) {
             var items = result.computeIfAbsent(row.profileId(), ignored -> new ArrayList<>());
-            if (items.size() < 3) items.add(new Badge(row.id(), row.title(), row.category(), row.tier()));
+
+            if (items.size() < 3) {
+                items.add(new Badge(row.id(), row.title(), row.category(), row.tier()));
+            }
         }
+
         return result;
     }
 
     private Long profileId(String userKey) {
         return profiles.findByUserKey(userKey).orElseThrow(this::unauthorized).getProfileId();
     }
-    private SemoException.UnauthorizedException unauthorized() { return new SemoException.UnauthorizedException("프로필을 찾을 수 없습니다."); }
-    private SemoException.ValidationException invalidSelection() { return new SemoException.ValidationException("보유한 뱃지를 중복 없이 최대 3개 선택해주세요."); }
+
+    private SemoException.UnauthorizedException unauthorized() {
+        return new SemoException.UnauthorizedException("프로필을 찾을 수 없습니다.");
+    }
+
+    private SemoException.ValidationException invalidSelection() {
+        return new SemoException.ValidationException("보유한 뱃지를 중복 없이 최대 3개 선택해주세요.");
+    }
 }

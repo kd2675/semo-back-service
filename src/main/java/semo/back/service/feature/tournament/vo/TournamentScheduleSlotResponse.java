@@ -8,6 +8,4 @@ public record TournamentScheduleSlotResponse(
         String startAtLabel,
         String endAt,
         String endAtLabel,
-        String note
-) {
-}
+        String note) {}

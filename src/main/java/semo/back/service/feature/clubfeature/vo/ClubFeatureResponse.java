@@ -16,6 +16,4 @@ public record ClubFeatureResponse(
         boolean mandatory,
         String mandatoryReason,
         boolean available,
-        String unavailableReason
-) {
-}
+        String unavailableReason) {}

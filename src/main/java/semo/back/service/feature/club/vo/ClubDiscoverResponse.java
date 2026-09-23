@@ -7,6 +7,4 @@ public record ClubDiscoverResponse(
         boolean recommended,
         String recommendationLabel,
         int totalCount,
-        List<ClubDiscoverSummaryResponse> clubs
-) {
-}
+        List<ClubDiscoverSummaryResponse> clubs) {}

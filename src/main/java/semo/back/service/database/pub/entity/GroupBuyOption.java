@@ -1,7 +1,9 @@
 package semo.back.service.database.pub.entity;
 
 import semo.back.service.common.jpa.CommonDateEntity;
+
 import java.math.BigDecimal;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -43,5 +45,4 @@ public class GroupBuyOption extends CommonDateEntity {
 
     @Column(name = "sort_order", nullable = false)
     private Integer sortOrder;
-
 }

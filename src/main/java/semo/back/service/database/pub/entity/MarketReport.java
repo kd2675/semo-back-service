@@ -6,7 +6,10 @@ import lombok.*;
 import semo.back.service.common.jpa.CommonDateEntity;
 
 @Entity
-@Table(name = "market_report", uniqueConstraints = @UniqueConstraint(columnNames = {"club_id", "reporter_profile_id", "request_key"}))
+@Table(
+        name = "market_report",
+        uniqueConstraints =
+                @UniqueConstraint(columnNames = {"club_id", "reporter_profile_id", "request_key"}))
 @Getter
 @Setter
 @Builder

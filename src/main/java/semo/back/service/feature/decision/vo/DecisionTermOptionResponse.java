@@ -7,6 +7,4 @@ public record DecisionTermOptionResponse(
         String termName,
         String statusCode,
         LocalDate startDate,
-        LocalDate endDate
-) {
-}
+        LocalDate endDate) {}

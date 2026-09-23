@@ -13,20 +13,30 @@ import lombok.NoArgsConstructor;
 
 /** Explicit public profile decorations; independent of private trophy displays and join consent. */
 @Entity
-@Table(name = "personal_profile_badge", uniqueConstraints = {
-        @UniqueConstraint(name = "uk_profile_badge_slot", columnNames = {"profile_id", "display_order"}),
-        @UniqueConstraint(name = "uk_profile_badge_challenge", columnNames = {"profile_id", "challenge_id"})
-})
+@Table(
+        name = "personal_profile_badge",
+        uniqueConstraints = {
+            @UniqueConstraint(
+                    name = "uk_profile_badge_slot",
+                    columnNames = {"profile_id", "display_order"}),
+            @UniqueConstraint(
+                    name = "uk_profile_badge_challenge",
+                    columnNames = {"profile_id", "challenge_id"})
+        })
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class PersonalProfileBadge {
-    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "personal_profile_badge_id")
     private Long personalProfileBadgeId;
+
     @Column(name = "profile_id", nullable = false)
     private Long profileId;
+
     @Column(name = "display_order", nullable = false)
     private int displayOrder;
+
     @Column(name = "challenge_id", nullable = false, length = 60)
     private String challengeId;
 

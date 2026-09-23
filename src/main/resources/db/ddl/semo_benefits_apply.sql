@@ -14,14 +14,22 @@ CREATE TABLE IF NOT EXISTS membership_benefit (
     row_version INT NOT NULL DEFAULT 0,
     create_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     update_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+
     CONSTRAINT uk_membership_benefit_club UNIQUE (membership_benefit_id, club_id),
-    CONSTRAINT fk_membership_benefit_club FOREIGN KEY (club_id) REFERENCES club(club_id),
-    CONSTRAINT ck_membership_benefit_limits CHECK (total_quantity BETWEEN 1 AND 1000000 AND per_member_limit BETWEEN 1 AND 100 AND per_member_limit <= total_quantity),
+    CONSTRAINT fk_membership_benefit_club FOREIGN KEY (club_id) REFERENCES club (club_id),
+
+    CONSTRAINT ck_membership_benefit_limits CHECK (
+        total_quantity BETWEEN 1 AND 1000000
+        AND per_member_limit BETWEEN 1 AND 100
+        AND per_member_limit <= total_quantity
+    ),
     CONSTRAINT ck_membership_benefit_version CHECK (row_version >= 0),
+
     CONSTRAINT ck_membership_benefit_dates CHECK (ends_on >= starts_on),
-    CONSTRAINT ck_membership_benefit_status CHECK (status_code IN ('ACTIVE','PAUSED','CLOSED')),
+    CONSTRAINT ck_membership_benefit_status CHECK (status_code IN ('ACTIVE', 'PAUSED', 'CLOSED')),
+
     INDEX idx_membership_benefit_feed (club_id, status_code, ends_on, membership_benefit_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 CREATE TABLE IF NOT EXISTS benefit_issuance (
     benefit_issuance_id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -33,14 +41,17 @@ CREATE TABLE IF NOT EXISTS benefit_issuance (
     status_code VARCHAR(20) NOT NULL,
     create_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     update_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+
     CONSTRAINT uk_benefit_issuance_scope UNIQUE (benefit_issuance_id, membership_benefit_id, club_id),
-    CONSTRAINT fk_benefit_issuance_benefit FOREIGN KEY (membership_benefit_id, club_id) REFERENCES membership_benefit(membership_benefit_id, club_id),
-    CONSTRAINT fk_benefit_issuance_profile FOREIGN KEY (club_profile_id) REFERENCES club_profile(club_profile_id),
-    CONSTRAINT ck_benefit_issuance_status CHECK (status_code IN ('ISSUED','REDEEMED','CANCELLED','EXPIRED')),
+    CONSTRAINT fk_benefit_issuance_benefit FOREIGN KEY (membership_benefit_id, club_id) REFERENCES membership_benefit (membership_benefit_id, club_id),
+
+    CONSTRAINT fk_benefit_issuance_profile FOREIGN KEY (club_profile_id) REFERENCES club_profile (club_profile_id),
+    CONSTRAINT ck_benefit_issuance_status CHECK (status_code IN ('ISSUED', 'REDEEMED', 'CANCELLED', 'EXPIRED')),
+
     INDEX idx_benefit_issuance_person (club_id, club_profile_id, status_code, membership_benefit_id),
     INDEX idx_benefit_issuance_quota (membership_benefit_id, status_code, club_profile_id),
     INDEX idx_benefit_issuance_history (membership_benefit_id, club_profile_id, benefit_issuance_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 CREATE TABLE IF NOT EXISTS benefit_event (
     actor_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
@@ -60,20 +71,50 @@ CREATE TABLE IF NOT EXISTS benefit_event (
     row_version INT NOT NULL DEFAULT 0,
     create_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     update_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+
     CONSTRAINT uk_benefit_event_club UNIQUE (benefit_event_id, club_id),
     CONSTRAINT uk_benefit_event_source UNIQUE (benefit_event_id, benefit_issuance_id, membership_benefit_id, club_id),
-    CONSTRAINT fk_benefit_event_benefit FOREIGN KEY (membership_benefit_id, club_id) REFERENCES membership_benefit(membership_benefit_id, club_id),
-    CONSTRAINT fk_benefit_event_issuance FOREIGN KEY (benefit_issuance_id, membership_benefit_id, club_id) REFERENCES benefit_issuance(benefit_issuance_id, membership_benefit_id, club_id),
-    CONSTRAINT fk_benefit_event_source FOREIGN KEY (source_event_id, benefit_issuance_id, membership_benefit_id, club_id) REFERENCES benefit_event(benefit_event_id, benefit_issuance_id, membership_benefit_id, club_id),
-    CONSTRAINT fk_benefit_event_actor FOREIGN KEY (actor_club_profile_id) REFERENCES club_profile(club_profile_id),
-    CONSTRAINT fk_benefit_event_beneficiary FOREIGN KEY (beneficiary_club_profile_id) REFERENCES club_profile(club_profile_id),
+
+    CONSTRAINT fk_benefit_event_benefit FOREIGN KEY (membership_benefit_id, club_id) REFERENCES membership_benefit (membership_benefit_id, club_id),
+    CONSTRAINT fk_benefit_event_issuance FOREIGN KEY (benefit_issuance_id, membership_benefit_id, club_id) REFERENCES benefit_issuance (benefit_issuance_id, membership_benefit_id, club_id),
+
+    CONSTRAINT fk_benefit_event_source FOREIGN KEY (source_event_id, benefit_issuance_id, membership_benefit_id, club_id)
+        REFERENCES benefit_event (benefit_event_id, benefit_issuance_id, membership_benefit_id, club_id),
+    CONSTRAINT fk_benefit_event_actor FOREIGN KEY (actor_club_profile_id) REFERENCES club_profile (club_profile_id),
+
+    CONSTRAINT fk_benefit_event_beneficiary FOREIGN KEY (beneficiary_club_profile_id) REFERENCES club_profile (club_profile_id),
     CONSTRAINT ck_benefit_event_version CHECK (row_version >= 0),
-    CONSTRAINT ck_benefit_event_action CHECK (action_code IN ('CREATE','UPDATE','ISSUE','REDEEM','CANCEL_ISSUANCE','REVERSE_REDEMPTION','PAUSE_ISSUANCE','RESUME_ISSUANCE','EXPIRE_ISSUANCE','EXPIRE_ISSUANCES','CLOSE_BENEFIT')),
-    CONSTRAINT ck_benefit_event_source CHECK ((action_code = 'REVERSE_REDEMPTION' AND source_event_id IS NOT NULL AND benefit_issuance_id IS NOT NULL) OR (action_code <> 'REVERSE_REDEMPTION' AND source_event_id IS NULL)),
+
+    CONSTRAINT ck_benefit_event_action CHECK (
+        action_code IN (
+            'CREATE',
+            'UPDATE',
+            'ISSUE',
+            'REDEEM',
+            'CANCEL_ISSUANCE',
+            'REVERSE_REDEMPTION',
+            'PAUSE_ISSUANCE',
+            'RESUME_ISSUANCE',
+            'EXPIRE_ISSUANCE',
+            'EXPIRE_ISSUANCES',
+            'CLOSE_BENEFIT'
+        )
+    ),
+    CONSTRAINT ck_benefit_event_source CHECK (
+        (
+            action_code = 'REVERSE_REDEMPTION'
+            AND source_event_id IS NOT NULL
+            AND benefit_issuance_id IS NOT NULL
+        )
+        OR (
+            action_code <> 'REVERSE_REDEMPTION'
+            AND source_event_id IS NULL
+        )
+    ),
     INDEX idx_benefit_event_history (membership_benefit_id, benefit_event_id),
     INDEX idx_benefit_event_beneficiary (membership_benefit_id, beneficiary_club_profile_id, benefit_event_id),
     INDEX idx_benefit_event_redemption (benefit_issuance_id, action_code, benefit_event_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 CREATE TABLE IF NOT EXISTS benefit_operation (
     benefit_operation_id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -84,8 +125,10 @@ CREATE TABLE IF NOT EXISTS benefit_operation (
     benefit_event_id BIGINT NOT NULL,
     create_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     update_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+
     CONSTRAINT uk_benefit_operation_key UNIQUE (club_id, operation_key),
-    CONSTRAINT fk_benefit_operation_club FOREIGN KEY (club_id) REFERENCES club(club_id),
-    CONSTRAINT fk_benefit_operation_actor FOREIGN KEY (actor_club_profile_id) REFERENCES club_profile(club_profile_id),
-    CONSTRAINT fk_benefit_operation_event FOREIGN KEY (benefit_event_id, club_id) REFERENCES benefit_event(benefit_event_id, club_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    CONSTRAINT fk_benefit_operation_club FOREIGN KEY (club_id) REFERENCES club (club_id),
+
+    CONSTRAINT fk_benefit_operation_actor FOREIGN KEY (actor_club_profile_id) REFERENCES club_profile (club_profile_id),
+    CONSTRAINT fk_benefit_operation_event FOREIGN KEY (benefit_event_id, club_id) REFERENCES benefit_event (benefit_event_id, club_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;

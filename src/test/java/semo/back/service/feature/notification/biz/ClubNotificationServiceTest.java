@@ -18,6 +18,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Pageable;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.ClubNotification;
 import semo.back.service.database.pub.entity.ProfileUser;
@@ -29,17 +30,15 @@ import semo.back.service.feature.notification.vo.ClubNotificationSummaryResponse
 
 @ExtendWith(MockitoExtension.class)
 class ClubNotificationServiceTest {
-    @Mock
-    private ProfileUserRepository profileUserRepository;
-    @Mock
-    private ClubNotificationRepository clubNotificationRepository;
+    @Mock private ProfileUserRepository profileUserRepository;
+    @Mock private ClubNotificationRepository clubNotificationRepository;
 
-    @InjectMocks
-    private ClubNotificationService clubNotificationService;
+    @InjectMocks private ClubNotificationService clubNotificationService;
 
     @Test
     void getSummary_authenticatedUser_returnsUnreadCount() {
-        when(profileUserRepository.findByUserKey("user-key")).thenReturn(Optional.of(profileUser()));
+        when(profileUserRepository.findByUserKey("user-key"))
+                .thenReturn(Optional.of(profileUser()));
         when(clubNotificationRepository.countByProfileIdAndReadAtIsNull(7L)).thenReturn(4L);
 
         ClubNotificationSummaryResponse response = clubNotificationService.getSummary("user-key");
@@ -49,17 +48,19 @@ class ClubNotificationServiceTest {
 
     @Test
     void getNotifications_pageOverflow_returnsCursorWithoutOverflowItem() {
-        when(profileUserRepository.findByUserKey("user-key")).thenReturn(Optional.of(profileUser()));
-        when(clubNotificationRepository.findFeed(anyLong(), anyBoolean(), isNull(), any(Pageable.class)))
-                .thenReturn(List.of(notification(30L, null), notification(20L, null), notification(10L, null)));
+        when(profileUserRepository.findByUserKey("user-key"))
+                .thenReturn(Optional.of(profileUser()));
+        when(clubNotificationRepository.findFeed(
+                        anyLong(), anyBoolean(), isNull(), any(Pageable.class)))
+                .thenReturn(
+                        List.of(
+                                notification(30L, null),
+                                notification(20L, null),
+                                notification(10L, null)));
         when(clubNotificationRepository.countByProfileIdAndReadAtIsNull(7L)).thenReturn(3L);
 
-        ClubNotificationFeedResponse response = clubNotificationService.getNotifications(
-                "user-key",
-                true,
-                null,
-                2
-        );
+        ClubNotificationFeedResponse response =
+                clubNotificationService.getNotifications("user-key", true, null, 2);
 
         assertThat(response)
                 .extracting(
@@ -67,15 +68,15 @@ class ClubNotificationServiceTest {
                         ClubNotificationFeedResponse::unreadOnly,
                         ClubNotificationFeedResponse::hasNext,
                         ClubNotificationFeedResponse::nextCursor,
-                        feed -> feed.items().stream().map(item -> item.notificationId()).toList()
-                )
+                        feed -> feed.items().stream().map(item -> item.notificationId()).toList())
                 .containsExactly(3L, true, true, 20L, List.of(30L, 20L));
     }
 
     @Test
     void markRead_ownedUnreadNotification_returnsRemainingUnreadCount() {
         ClubNotification notification = notification(30L, null);
-        when(profileUserRepository.findByUserKey("user-key")).thenReturn(Optional.of(profileUser()));
+        when(profileUserRepository.findByUserKey("user-key"))
+                .thenReturn(Optional.of(profileUser()));
         when(clubNotificationRepository.findByClubNotificationIdAndProfileId(30L, 7L))
                 .thenReturn(Optional.of(notification));
         when(clubNotificationRepository.countByProfileIdAndReadAtIsNull(7L)).thenReturn(2L);
@@ -87,7 +88,8 @@ class ClubNotificationServiceTest {
 
     @Test
     void markRead_otherUsersNotification_returnsNotFound() {
-        when(profileUserRepository.findByUserKey("user-key")).thenReturn(Optional.of(profileUser()));
+        when(profileUserRepository.findByUserKey("user-key"))
+                .thenReturn(Optional.of(profileUser()));
         when(clubNotificationRepository.findByClubNotificationIdAndProfileId(30L, 7L))
                 .thenReturn(Optional.empty());
 

@@ -13,13 +13,14 @@ public record ClubTermMetricsResponse(
         String currencyCode,
         String snapshotSource,
         LocalDateTime recordedAt,
-        int criteriaVersion
-) {
+        int criteriaVersion) {
+
     public static ClubTermMetricsResponse empty() {
         return new ClubTermMetricsResponse(0, 0, 0, 0, 0, BigDecimal.ZERO, "KRW", "LIVE", null, 1);
     }
 
     public static ClubTermMetricsResponse missing() {
-        return new ClubTermMetricsResponse(0, 0, 0, 0, 0, BigDecimal.ZERO, "KRW", "MISSING", null, 1);
+        return new ClubTermMetricsResponse(
+                0, 0, 0, 0, 0, BigDecimal.ZERO, "KRW", "MISSING", null, 1);
     }
 }

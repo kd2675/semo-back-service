@@ -16,6 +16,4 @@ public record ClubTermCarryoverItemResponse(
         LocalDateTime dueAt,
         String statusCode,
         LocalDateTime transferredAt,
-        LocalDateTime resolvedAt
-) {
-}
+        LocalDateTime resolvedAt) {}

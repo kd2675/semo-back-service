@@ -12,6 +12,4 @@ public record ClubExecutiveAssignmentResponse(
         String positionIconName,
         String positionColorHex,
         String responsibility,
-        int sortOrder
-) {
-}
+        int sortOrder) {}

@@ -9,6 +9,4 @@ public record ScheduleAttendanceEventSummaryResponse(
         String attendanceStatus,
         String checkedInAtLabel,
         int goingCount,
-        int attendedCount
-) {
-}
+        int attendedCount) {}

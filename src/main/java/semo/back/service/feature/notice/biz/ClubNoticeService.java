@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+
 import semo.back.service.feature.profile.biz.RecordPersonalAchievements;
 import semo.back.service.feature.profile.biz.PersonalAchievementCatalog.Metric;
 
@@ -44,9 +45,12 @@ public class ClubNoticeService {
     private static final String NOTICE_IMAGE_TARGET_DIR = "semo/notices";
     private static final int DEFAULT_PAGE_SIZE = 10;
     private static final int MAX_PAGE_SIZE = 30;
-    private static final DateTimeFormatter DATE_TIME_REQUEST_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
-    private static final DateTimeFormatter DATE_TIME_LABEL_FORMATTER = DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm");
-    private static final DateTimeFormatter DATE_LABEL_FORMATTER = DateTimeFormatter.ofPattern("yyyy.MM.dd");
+    private static final DateTimeFormatter DATE_TIME_REQUEST_FORMATTER =
+            DateTimeFormatter.ISO_LOCAL_DATE_TIME;
+    private static final DateTimeFormatter DATE_TIME_LABEL_FORMATTER =
+            DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm");
+    private static final DateTimeFormatter DATE_LABEL_FORMATTER =
+            DateTimeFormatter.ofPattern("yyyy.MM.dd");
 
     private final ClubNoticeRepository clubNoticeRepository;
     private final ClubRepository clubRepository;
@@ -60,13 +64,23 @@ public class ClubNoticeService {
 
     public ClubNoticeDetailResponse getNoticeDetail(Long clubId, Long noticeId, String userKey) {
         requireNoticeFeature(clubId);
-        ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
+
+        ClubAccessResolver.ClubAccess access =
+                clubAccessResolver.requireActiveMember(clubId, userKey);
         Club club = getActiveClub(clubId);
         ClubNotice notice = getNotice(clubId, noticeId);
-        ClubProfile authorProfile = clubProfileRepository.findById(notice.getAuthorClubProfileId())
-                .orElseThrow(() -> new SemoException.ResourceNotFoundException("ClubProfile", "clubProfileId", notice.getAuthorClubProfileId()));
-        ClubNoticePermissionService.NoticeActionPermission actionPermission = clubNoticePermissionService
-                .getActionPermission(access, notice.getAuthorClubProfileId());
+        ClubProfile authorProfile =
+                clubProfileRepository
+                        .findById(notice.getAuthorClubProfileId())
+                        .orElseThrow(
+                                () ->
+                                        new SemoException.ResourceNotFoundException(
+                                                "ClubProfile",
+                                                "clubProfileId",
+                                                notice.getAuthorClubProfileId()));
+        ClubNoticePermissionService.NoticeActionPermission actionPermission =
+                clubNoticePermissionService.getActionPermission(
+                        access, notice.getAuthorClubProfileId());
 
         return new ClubNoticeDetailResponse(
                 club.getClubId(),
@@ -97,121 +111,189 @@ public class ClubNoticeService {
                 actionPermission.canEdit(),
                 actionPermission.canDelete(),
                 null,
-                null
-        );
+                null);
     }
 
-    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @Transactional(
+            isolation = Isolation.READ_COMMITTED,
+            transactionManager = "pubTransactionManager",
+            propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "공지관리")
-    @RecordPersonalAchievements(value = {Metric.ATTENDANCE, Metric.ACTIVE_MONTHS, Metric.CLOSED_VOTES})
-    public ClubNoticeUpsertResponse createNotice(Long clubId, String userKey, UpsertClubNoticeRequest request) {
+    @RecordPersonalAchievements(
+            value = {Metric.ATTENDANCE, Metric.ACTIVE_MONTHS, Metric.CLOSED_VOTES})
+    public ClubNoticeUpsertResponse createNotice(
+            Long clubId, String userKey, UpsertClubNoticeRequest request) {
         requireNoticeFeature(clubId);
-        ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
+
+        ClubAccessResolver.ClubAccess access =
+                clubAccessResolver.requireActiveMember(clubId, userKey);
+
         requireCreatePermission(access);
         validateRequest(request);
+
         ClubActivityContextHolder.setDetails(
                 "공지 '" + request.title().trim() + "'을 생성했습니다.",
-                "공지 '" + request.title().trim() + "' 생성에 실패했습니다."
-        );
+                "공지 '" + request.title().trim() + "' 생성에 실패했습니다.");
+
         boolean postToBoard = resolvePostToBoard(request.postToBoard());
-        boolean postToCalendar = resolvePostToCalendar(request.postToCalendar(), request.postToSchedule());
-        LocalDateTime rawScheduleAt = postToCalendar ? parseOptionalDateTime(request.scheduleAt()) : null;
-        LocalDateTime rawScheduleEndAt = postToCalendar ? parseOptionalDateTime(request.scheduleEndAt()) : null;
-        boolean scheduleTimeEnabled = postToCalendar
-                && resolveScheduleTimeEnabled(request.scheduleTimeEnabled(), rawScheduleAt, rawScheduleEndAt);
-        ClubNotice notice = clubNoticeRepository.save(ClubNotice.builder()
-                .clubId(clubId)
-                .authorClubProfileId(access.clubProfile().getClubProfileId())
-                .creatorMode(semo.back.service.feature.activity.biz.ClubUsageContext.currentMode())
-                .title(request.title().trim())
-                .content(request.content().trim())
-                .imageFileName(finalizeNoticeImageFileName(request.fileName(), null))
-                .locationLabel(trimToNull(request.locationLabel()))
-                .scheduleAt(postToCalendar ? normalizeScheduleStart(rawScheduleAt, scheduleTimeEnabled) : null)
-                .scheduleEndAt(postToCalendar ? normalizeScheduleEnd(rawScheduleEndAt, scheduleTimeEnabled) : null)
-                .scheduleTimeEnabled(scheduleTimeEnabled)
-                .sharedToBoard(postToBoard)
-                .sharedToCalendar(postToCalendar)
-                .pinned(Boolean.TRUE.equals(request.pinned()))
-                .publishedAt(LocalDateTime.now())
-                .deleted(false)
-                .build());
+        boolean postToCalendar =
+                resolvePostToCalendar(request.postToCalendar(), request.postToSchedule());
+        LocalDateTime rawScheduleAt =
+                postToCalendar ? parseOptionalDateTime(request.scheduleAt()) : null;
+        LocalDateTime rawScheduleEndAt =
+                postToCalendar ? parseOptionalDateTime(request.scheduleEndAt()) : null;
+        boolean scheduleTimeEnabled =
+                postToCalendar
+                        && resolveScheduleTimeEnabled(
+                                request.scheduleTimeEnabled(), rawScheduleAt, rawScheduleEndAt);
+        ClubNotice notice =
+                clubNoticeRepository.save(
+                        ClubNotice.builder()
+                                .clubId(clubId)
+                                .authorClubProfileId(access.clubProfile().getClubProfileId())
+                                .creatorMode(
+                                        semo.back.service.feature.activity.biz.ClubUsageContext
+                                                .currentMode())
+                                .title(request.title().trim())
+                                .content(request.content().trim())
+                                .imageFileName(
+                                        finalizeNoticeImageFileName(request.fileName(), null))
+                                .locationLabel(trimToNull(request.locationLabel()))
+                                .scheduleAt(
+                                        postToCalendar
+                                                ? normalizeScheduleStart(
+                                                        rawScheduleAt, scheduleTimeEnabled)
+                                                : null)
+                                .scheduleEndAt(
+                                        postToCalendar
+                                                ? normalizeScheduleEnd(
+                                                        rawScheduleEndAt, scheduleTimeEnabled)
+                                                : null)
+                                .scheduleTimeEnabled(scheduleTimeEnabled)
+                                .sharedToBoard(postToBoard)
+                                .sharedToCalendar(postToCalendar)
+                                .pinned(Boolean.TRUE.equals(request.pinned()))
+                                .publishedAt(LocalDateTime.now())
+                                .deleted(false)
+                                .build());
+
         syncNoticeShares(notice);
+
         return toUpsertResponse(notice);
     }
 
-    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @Transactional(
+            isolation = Isolation.READ_COMMITTED,
+            transactionManager = "pubTransactionManager",
+            propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "공지관리")
-    @RecordPersonalAchievements(value = {Metric.ATTENDANCE, Metric.ACTIVE_MONTHS, Metric.CLOSED_VOTES})
-    public ClubNoticeUpsertResponse updateNotice(Long clubId, Long noticeId, String userKey, UpsertClubNoticeRequest request) {
+    @RecordPersonalAchievements(
+            value = {Metric.ATTENDANCE, Metric.ACTIVE_MONTHS, Metric.CLOSED_VOTES})
+    public ClubNoticeUpsertResponse updateNotice(
+            Long clubId, Long noticeId, String userKey, UpsertClubNoticeRequest request) {
         requireNoticeFeature(clubId);
-        ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
+
+        ClubAccessResolver.ClubAccess access =
+                clubAccessResolver.requireActiveMember(clubId, userKey);
+
         validateRequest(request);
+
         ClubNotice current = getNotice(clubId, noticeId);
+
         requireUpdatePermission(access, current.getAuthorClubProfileId());
+
         ClubActivityContextHolder.setDetails(
                 "공지 '" + current.getTitle() + "'을 수정했습니다.",
-                "공지 '" + current.getTitle() + "' 수정에 실패했습니다."
-        );
+                "공지 '" + current.getTitle() + "' 수정에 실패했습니다.");
+
         boolean postToBoard = resolvePostToBoard(request.postToBoard());
-        boolean postToCalendar = resolvePostToCalendar(request.postToCalendar(), request.postToSchedule());
-        LocalDateTime rawScheduleAt = postToCalendar ? parseOptionalDateTime(request.scheduleAt()) : null;
-        LocalDateTime rawScheduleEndAt = postToCalendar ? parseOptionalDateTime(request.scheduleEndAt()) : null;
-        boolean scheduleTimeEnabled = postToCalendar
-                && resolveScheduleTimeEnabled(request.scheduleTimeEnabled(), rawScheduleAt, rawScheduleEndAt);
-        ClubNotice updated = clubNoticeRepository.save(ClubNotice.builder()
-                .noticeId(current.getNoticeId())
-                .clubId(current.getClubId())
-                .authorClubProfileId(current.getAuthorClubProfileId())
-                .creatorMode(current.getCreatorMode())
-                .title(request.title().trim())
-                .content(request.content().trim())
-                .imageFileName(finalizeNoticeImageFileName(request.fileName(), current.getImageFileName()))
-                .locationLabel(trimToNull(request.locationLabel()))
-                .scheduleAt(postToCalendar ? normalizeScheduleStart(rawScheduleAt, scheduleTimeEnabled) : null)
-                .scheduleEndAt(postToCalendar ? normalizeScheduleEnd(rawScheduleEndAt, scheduleTimeEnabled) : null)
-                .scheduleTimeEnabled(scheduleTimeEnabled)
-                .sharedToBoard(postToBoard)
-                .sharedToCalendar(postToCalendar)
-                .pinned(Boolean.TRUE.equals(request.pinned()))
-                .publishedAt(current.getPublishedAt())
-                .deleted(false)
-                .build());
+        boolean postToCalendar =
+                resolvePostToCalendar(request.postToCalendar(), request.postToSchedule());
+        LocalDateTime rawScheduleAt =
+                postToCalendar ? parseOptionalDateTime(request.scheduleAt()) : null;
+        LocalDateTime rawScheduleEndAt =
+                postToCalendar ? parseOptionalDateTime(request.scheduleEndAt()) : null;
+        boolean scheduleTimeEnabled =
+                postToCalendar
+                        && resolveScheduleTimeEnabled(
+                                request.scheduleTimeEnabled(), rawScheduleAt, rawScheduleEndAt);
+        ClubNotice updated =
+                clubNoticeRepository.save(
+                        ClubNotice.builder()
+                                .noticeId(current.getNoticeId())
+                                .clubId(current.getClubId())
+                                .authorClubProfileId(current.getAuthorClubProfileId())
+                                .creatorMode(current.getCreatorMode())
+                                .title(request.title().trim())
+                                .content(request.content().trim())
+                                .imageFileName(
+                                        finalizeNoticeImageFileName(
+                                                request.fileName(), current.getImageFileName()))
+                                .locationLabel(trimToNull(request.locationLabel()))
+                                .scheduleAt(
+                                        postToCalendar
+                                                ? normalizeScheduleStart(
+                                                        rawScheduleAt, scheduleTimeEnabled)
+                                                : null)
+                                .scheduleEndAt(
+                                        postToCalendar
+                                                ? normalizeScheduleEnd(
+                                                        rawScheduleEndAt, scheduleTimeEnabled)
+                                                : null)
+                                .scheduleTimeEnabled(scheduleTimeEnabled)
+                                .sharedToBoard(postToBoard)
+                                .sharedToCalendar(postToCalendar)
+                                .pinned(Boolean.TRUE.equals(request.pinned()))
+                                .publishedAt(current.getPublishedAt())
+                                .deleted(false)
+                                .build());
+
         syncNoticeShares(updated);
+
         return toUpsertResponse(updated);
     }
 
-    @Transactional(isolation = Isolation.READ_COMMITTED, transactionManager = "pubTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    @Transactional(
+            isolation = Isolation.READ_COMMITTED,
+            transactionManager = "pubTransactionManager",
+            propagation = Propagation.REQUIRES_NEW)
     @RecordClubActivity(subject = "공지관리")
-    @RecordPersonalAchievements(value = {Metric.ATTENDANCE, Metric.ACTIVE_MONTHS, Metric.CLOSED_VOTES})
+    @RecordPersonalAchievements(
+            value = {Metric.ATTENDANCE, Metric.ACTIVE_MONTHS, Metric.CLOSED_VOTES})
     public void deleteNotice(Long clubId, Long noticeId, String userKey) {
         requireNoticeFeature(clubId);
-        ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(clubId, userKey);
+
+        ClubAccessResolver.ClubAccess access =
+                clubAccessResolver.requireActiveMember(clubId, userKey);
         ClubNotice current = getNotice(clubId, noticeId);
+
         requireDeletePermission(access, current.getAuthorClubProfileId());
+
         ClubActivityContextHolder.setDetails(
                 "공지 '" + current.getTitle() + "'을 삭제했습니다.",
-                "공지 '" + current.getTitle() + "' 삭제에 실패했습니다."
-        );
-        clubNoticeRepository.save(ClubNotice.builder()
-                .noticeId(current.getNoticeId())
-                .clubId(current.getClubId())
-                .authorClubProfileId(current.getAuthorClubProfileId())
-                .creatorMode(current.getCreatorMode())
-                .title(current.getTitle())
-                .content(current.getContent())
-                .imageFileName(current.getImageFileName())
-                .locationLabel(current.getLocationLabel())
-                .scheduleAt(current.getScheduleAt())
-                .scheduleEndAt(current.getScheduleEndAt())
-                .scheduleTimeEnabled(current.isScheduleTimeEnabled())
-                .sharedToBoard(current.isSharedToBoard())
-                .sharedToCalendar(current.isSharedToCalendar())
-                .pinned(current.isPinned())
-                .publishedAt(current.getPublishedAt())
-                .deleted(true)
-                .build());
-        clubContentShareService.removeAllShares(clubId, ClubContentShareService.CONTENT_NOTICE, noticeId);
+                "공지 '" + current.getTitle() + "' 삭제에 실패했습니다.");
+
+        clubNoticeRepository.save(
+                ClubNotice.builder()
+                        .noticeId(current.getNoticeId())
+                        .clubId(current.getClubId())
+                        .authorClubProfileId(current.getAuthorClubProfileId())
+                        .creatorMode(current.getCreatorMode())
+                        .title(current.getTitle())
+                        .content(current.getContent())
+                        .imageFileName(current.getImageFileName())
+                        .locationLabel(current.getLocationLabel())
+                        .scheduleAt(current.getScheduleAt())
+                        .scheduleEndAt(current.getScheduleEndAt())
+                        .scheduleTimeEnabled(current.isScheduleTimeEnabled())
+                        .sharedToBoard(current.isSharedToBoard())
+                        .sharedToCalendar(current.isSharedToCalendar())
+                        .pinned(current.isPinned())
+                        .publishedAt(current.getPublishedAt())
+                        .deleted(true)
+                        .build());
+        clubContentShareService.removeAllShares(
+                clubId, ClubContentShareService.CONTENT_NOTICE, noticeId);
     }
 
     public List<ClubNotice> getScheduledNotices(Long clubId, LocalDateTime from, LocalDateTime to) {
@@ -219,38 +301,39 @@ public class ClubNoticeService {
     }
 
     public List<ClubNotice> getActiveNotices(Long clubId) {
-        return clubNoticeRepository.findAllByClubIdAndDeletedFalseOrderByPublishedAtDescNoticeIdDesc(clubId);
+        return clubNoticeRepository
+                .findAllByClubIdAndDeletedFalseOrderByPublishedAtDescNoticeIdDesc(clubId);
     }
 
     public List<ClubNotice> getPinnedNotices(Long clubId) {
-        return clubNoticeRepository.findAllByClubIdAndDeletedFalseAndPinnedTrueOrderByPublishedAtDescNoticeIdDesc(clubId);
+        return clubNoticeRepository
+                .findAllByClubIdAndDeletedFalseAndPinnedTrueOrderByPublishedAtDescNoticeIdDesc(
+                        clubId);
     }
 
     public List<ClubNotice> getDirectNoticesByAuthor(Long clubId, Long authorClubProfileId) {
-        return clubNoticeRepository.findDirectNoticesByClubIdAndAuthorClubProfileIdOrderByPublishedAtDescNoticeIdDesc(
-                clubId,
-                authorClubProfileId
-        );
+        return clubNoticeRepository
+                .findDirectNoticesByClubIdAndAuthorClubProfileIdOrderByPublishedAtDescNoticeIdDesc(
+                        clubId, authorClubProfileId);
     }
 
     public List<ClubNotice> getDirectPinnedNoticesByAuthor(Long clubId, Long authorClubProfileId) {
-        return clubNoticeRepository.findDirectPinnedNoticesByClubIdAndAuthorClubProfileIdOrderByPublishedAtDescNoticeIdDesc(
-                clubId,
-                authorClubProfileId
-        );
+        return clubNoticeRepository
+                .findDirectPinnedNoticesByClubIdAndAuthorClubProfileIdOrderByPublishedAtDescNoticeIdDesc(
+                        clubId, authorClubProfileId);
     }
 
     public List<ClubNoticeSummaryResponse> toNoticeSummaries(
-            ClubAccessResolver.ClubAccess access,
-            List<ClubNotice> notices
-    ) {
+            ClubAccessResolver.ClubAccess access, List<ClubNotice> notices) {
         Map<Long, ClubProfile> profileById = loadProfiles(notices);
+
         return notices.stream()
-                .map(notice -> toSummaryResponse(
-                        access,
-                        notice,
-                        profileById.get(notice.getAuthorClubProfileId())
-                ))
+                .map(
+                        notice ->
+                                toSummaryResponse(
+                                        access,
+                                        notice,
+                                        profileById.get(notice.getAuthorClubProfileId())))
                 .toList();
     }
 
@@ -264,39 +347,54 @@ public class ClubNoticeService {
                 formatDateTimeValue(notice.getScheduleAt()),
                 formatScheduleDateTime(notice.getScheduleAt(), notice.isScheduleTimeEnabled()),
                 notice.isScheduleTimeEnabled(),
-                notice.getLocationLabel()
-        );
+                notice.getLocationLabel());
     }
 
     private Club getActiveClub(Long clubId) {
-        return clubRepository.findById(clubId)
+        return clubRepository
+                .findById(clubId)
                 .filter(Club::isActive)
-                .orElseThrow(() -> new SemoException.ResourceNotFoundException("Club", "clubId", clubId));
+                .orElseThrow(
+                        () ->
+                                new SemoException.ResourceNotFoundException(
+                                        "Club", "clubId", clubId));
     }
 
     private ClubNotice getNotice(Long clubId, Long noticeId) {
-        return clubNoticeRepository.findByNoticeIdAndClubIdAndDeletedFalse(noticeId, clubId)
-                .orElseThrow(() -> new SemoException.ResourceNotFoundException("ClubNotice", "noticeId", noticeId));
+        return clubNoticeRepository
+                .findByNoticeIdAndClubIdAndDeletedFalse(noticeId, clubId)
+                .orElseThrow(
+                        () ->
+                                new SemoException.ResourceNotFoundException(
+                                        "ClubNotice", "noticeId", noticeId));
     }
 
     private Map<Long, ClubProfile> loadProfiles(List<ClubNotice> notices) {
         if (notices.isEmpty()) {
             return Map.of();
         }
+
         Map<Long, ClubProfile> result = new HashMap<>();
-        clubProfileRepository.findAllById(notices.stream().map(ClubNotice::getAuthorClubProfileId).distinct().toList())
+
+        clubProfileRepository
+                .findAllById(
+                        notices.stream()
+                                .map(ClubNotice::getAuthorClubProfileId)
+                                .distinct()
+                                .toList())
                 .forEach(profile -> result.put(profile.getClubProfileId(), profile));
+
         return result;
     }
 
     private ClubNoticeSummaryResponse toSummaryResponse(
-            ClubAccessResolver.ClubAccess access,
-            ClubNotice notice,
-            ClubProfile authorProfile
-    ) {
-        String authorName = authorProfile == null ? "Unknown Member" : authorProfile.getDisplayName();
-        ClubNoticePermissionService.NoticeActionPermission actionPermission = clubNoticePermissionService
-                .getActionPermission(access, notice.getAuthorClubProfileId());
+            ClubAccessResolver.ClubAccess access, ClubNotice notice, ClubProfile authorProfile) {
+        String authorName =
+                authorProfile == null ? "Unknown Member" : authorProfile.getDisplayName();
+        ClubNoticePermissionService.NoticeActionPermission actionPermission =
+                clubNoticePermissionService.getActionPermission(
+                        access, notice.getAuthorClubProfileId());
+
         return new ClubNoticeSummaryResponse(
                 notice.getNoticeId(),
                 notice.getTitle(),
@@ -308,8 +406,13 @@ public class ClubNoticeService {
                 notice.getAuthorClubProfileId(),
                 authorName,
                 null,
-                authorProfile == null ? null : imageFileUrlResolver.resolveImageUrl(authorProfile.getAvatarFileName()),
-                authorProfile == null ? null : imageFileUrlResolver.resolveThumbnailUrl(authorProfile.getAvatarFileName()),
+                authorProfile == null
+                        ? null
+                        : imageFileUrlResolver.resolveImageUrl(authorProfile.getAvatarFileName()),
+                authorProfile == null
+                        ? null
+                        : imageFileUrlResolver.resolveThumbnailUrl(
+                                authorProfile.getAvatarFileName()),
                 formatDateTime(notice.getPublishedAt()),
                 toTimeAgo(notice.getPublishedAt()),
                 notice.isPinned(),
@@ -324,15 +427,16 @@ public class ClubNoticeService {
                 actionPermission.canEdit(),
                 actionPermission.canDelete(),
                 null,
-                null
-        );
+                null);
     }
 
     private String summarizeContent(String content) {
         String normalized = trimToNull(content);
+
         if (normalized == null) {
             return "";
         }
+
         return normalized.length() <= 140 ? normalized : normalized.substring(0, 140) + "...";
     }
 
@@ -340,6 +444,7 @@ public class ClubNoticeService {
         if (!StringUtils.hasText(value)) {
             return null;
         }
+
         return value.trim();
     }
 
@@ -347,6 +452,7 @@ public class ClubNoticeService {
         if (!StringUtils.hasText(value)) {
             return null;
         }
+
         try {
             return LocalDateTime.parse(value, DATE_TIME_REQUEST_FORMATTER);
         } catch (RuntimeException exception) {
@@ -358,15 +464,21 @@ public class ClubNoticeService {
         if (request == null) {
             throw new SemoException.ValidationException("공지 요청이 비어 있습니다.");
         }
+
         if (!resolvePostToCalendar(request.postToCalendar(), request.postToSchedule())) {
             return;
         }
+
         LocalDateTime startAt = parseOptionalDateTime(request.scheduleAt());
         LocalDateTime endAt = parseOptionalDateTime(request.scheduleEndAt());
+
         if (startAt == null || endAt == null) {
             throw new SemoException.ValidationException("캘린더 공유 공지는 시작 날짜와 종료 날짜를 모두 입력해야 합니다.");
         }
-        boolean scheduleTimeEnabled = resolveScheduleTimeEnabled(request.scheduleTimeEnabled(), startAt, endAt);
+
+        boolean scheduleTimeEnabled =
+                resolveScheduleTimeEnabled(request.scheduleTimeEnabled(), startAt, endAt);
+
         if (scheduleTimeEnabled && endAt.isBefore(startAt)) {
             throw new SemoException.ValidationException("종료 시간은 시작 시간보다 빠를 수 없습니다.");
         }
@@ -383,20 +495,20 @@ public class ClubNoticeService {
         if (postToCalendar != null) {
             return postToCalendar;
         }
+
         if (postToSchedule != null) {
             return postToSchedule;
         }
+
         return true;
     }
 
     private boolean resolveScheduleTimeEnabled(
-            Boolean scheduleTimeEnabled,
-            LocalDateTime scheduleAt,
-            LocalDateTime scheduleEndAt
-    ) {
+            Boolean scheduleTimeEnabled, LocalDateTime scheduleAt, LocalDateTime scheduleEndAt) {
         if (scheduleTimeEnabled != null) {
             return scheduleTimeEnabled;
         }
+
         return hasExplicitTime(scheduleAt) || hasExplicitTime(scheduleEndAt);
     }
 
@@ -404,6 +516,7 @@ public class ClubNoticeService {
         if (value == null) {
             return false;
         }
+
         return !value.toLocalTime().equals(LocalTime.MIDNIGHT);
     }
 
@@ -411,6 +524,7 @@ public class ClubNoticeService {
         if (value == null) {
             return null;
         }
+
         return scheduleTimeEnabled ? value : value.toLocalDate().atStartOfDay();
     }
 
@@ -418,6 +532,7 @@ public class ClubNoticeService {
         if (value == null) {
             return null;
         }
+
         return scheduleTimeEnabled ? value : value.toLocalDate().atTime(23, 59);
     }
 
@@ -425,6 +540,7 @@ public class ClubNoticeService {
         if (value == null) {
             return null;
         }
+
         return value.format(DATE_TIME_LABEL_FORMATTER);
     }
 
@@ -432,9 +548,11 @@ public class ClubNoticeService {
         if (value == null) {
             return null;
         }
+
         if (!scheduleTimeEnabled) {
             return value.toLocalDate().format(DATE_LABEL_FORMATTER);
         }
+
         return formatDateTime(value);
     }
 
@@ -442,6 +560,7 @@ public class ClubNoticeService {
         if (value == null) {
             return null;
         }
+
         return value.format(DATE_TIME_REQUEST_FORMATTER);
     }
 
@@ -449,22 +568,30 @@ public class ClubNoticeService {
         if (value == null) {
             return "";
         }
+
         Duration duration = Duration.between(value, LocalDateTime.now());
         long minutes = Math.max(duration.toMinutes(), 0);
+
         if (minutes < 1) {
             return "just now";
         }
+
         if (minutes < 60) {
             return minutes + "m ago";
         }
+
         long hours = duration.toHours();
+
         if (hours < 24) {
             return hours + "h ago";
         }
+
         long days = duration.toDays();
+
         if (days < 7) {
             return days + "d ago";
         }
+
         return formatDateTime(value);
     }
 
@@ -488,12 +615,15 @@ public class ClubNoticeService {
 
     private String finalizeNoticeImageFileName(String requestFileName, String currentFileName) {
         String normalized = trimToNull(requestFileName);
+
         if (normalized == null) {
             return null;
         }
+
         if (normalized.equals(trimToNull(currentFileName))) {
             return currentFileName;
         }
+
         return imageFinalizeClient.finalizeImage(normalized, NOTICE_IMAGE_TARGET_DIR).fileName();
     }
 
@@ -509,14 +639,12 @@ public class ClubNoticeService {
                 notice.getClubId(),
                 ClubContentShareService.CONTENT_NOTICE,
                 notice.getNoticeId(),
-                notice.isSharedToBoard() && !notice.isDeleted()
-        );
+                notice.isSharedToBoard() && !notice.isDeleted());
         clubContentShareService.syncCalendarShare(
                 notice.getClubId(),
                 ClubContentShareService.CONTENT_NOTICE,
                 notice.getNoticeId(),
-                notice.isSharedToCalendar() && !notice.isDeleted()
-        );
+                notice.isSharedToCalendar() && !notice.isDeleted());
     }
 
     private void requireCreatePermission(ClubAccessResolver.ClubAccess access) {
@@ -525,14 +653,20 @@ public class ClubNoticeService {
         }
     }
 
-    private void requireUpdatePermission(ClubAccessResolver.ClubAccess access, Long authorClubProfileId) {
-        if (!clubNoticePermissionService.getActionPermission(access, authorClubProfileId).canEdit()) {
+    private void requireUpdatePermission(
+            ClubAccessResolver.ClubAccess access, Long authorClubProfileId) {
+        if (!clubNoticePermissionService
+                .getActionPermission(access, authorClubProfileId)
+                .canEdit()) {
             throw new SemoException.ForbiddenException("공지 수정 또는 삭제 권한이 없습니다.");
         }
     }
 
-    private void requireDeletePermission(ClubAccessResolver.ClubAccess access, Long authorClubProfileId) {
-        if (!clubNoticePermissionService.getActionPermission(access, authorClubProfileId).canDelete()) {
+    private void requireDeletePermission(
+            ClubAccessResolver.ClubAccess access, Long authorClubProfileId) {
+        if (!clubNoticePermissionService
+                .getActionPermission(access, authorClubProfileId)
+                .canDelete()) {
             throw new SemoException.ForbiddenException("공지 수정 또는 삭제 권한이 없습니다.");
         }
     }

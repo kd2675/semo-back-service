@@ -13,23 +13,36 @@ import semo.back.service.database.pub.repository.ProfileUserRepository;
 @Component
 @RequiredArgsConstructor
 @Slf4j
-@ConditionalOnProperty(name = "semo.personal-achievements.reconcile.enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(
+        name = "semo.personal-achievements.reconcile.enabled",
+        havingValue = "true",
+        matchIfMissing = true)
 public class PersonalAchievementReconciler {
     private final ProfileUserRepository profiles;
     private final PersonalAchievementAwardService awards;
     private long afterProfileId;
 
-    @Scheduled(initialDelayString = "${semo.personal-achievements.reconcile.initial-delay-ms:30000}",
+    @Scheduled(
+            initialDelayString = "${semo.personal-achievements.reconcile.initial-delay-ms:30000}",
             fixedDelayString = "${semo.personal-achievements.reconcile.fixed-delay-ms:60000}")
     public synchronized void reconcile() {
         try {
             var owners = profiles.findAchievementOwnerBatch(afterProfileId, PageRequest.of(0, 100));
-            if (owners.isEmpty()) { afterProfileId = 0; return; }
+
+            if (owners.isEmpty()) {
+                afterProfileId = 0;
+
+                return;
+            }
+
             awards.synchronize(owners);
             afterProfileId = owners.getLast();
         } catch (RuntimeException error) {
             // Retry this batch on the next run; never report a failed write as an empty collection.
-            log.error("Personal achievement reconciliation failed after profile {}", afterProfileId, error);
+            log.error(
+                    "Personal achievement reconciliation failed after profile {}",
+                    afterProfileId,
+                    error);
         }
     }
 }

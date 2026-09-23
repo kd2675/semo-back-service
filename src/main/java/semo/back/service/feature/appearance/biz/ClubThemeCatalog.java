@@ -14,23 +14,38 @@ public final class ClubThemeCatalog {
 
     private static Set<String> loadKeys() {
         var resource = ClubThemeCatalog.class.getResourceAsStream("/club-theme-keys.txt");
+
         if (resource == null) {
-            throw new IllegalStateException("Missing generated club-theme-keys.txt; run frontend themes:sync before release.");
+            throw new IllegalStateException(
+                    "Missing generated club-theme-keys.txt; run frontend themes:sync before release.");
         }
-        try (var reader = new BufferedReader(new InputStreamReader(resource, StandardCharsets.UTF_8))) {
-            List<String> keys = reader.lines().map(String::strip)
-                    .filter(line -> !line.isEmpty() && !line.startsWith("#")).toList();
+
+        try (var reader =
+                new BufferedReader(new InputStreamReader(resource, StandardCharsets.UTF_8))) {
+            List<String> keys =
+                    reader.lines()
+                            .map(String::strip)
+                            .filter(line -> !line.isEmpty() && !line.startsWith("#"))
+                            .toList();
             Set<String> uniqueKeys = Set.copyOf(keys);
-            if (uniqueKeys.size() != keys.size() || !uniqueKeys.contains(DEFAULT_THEME)
-                    || uniqueKeys.stream().anyMatch(key -> key.length() > 60 || !key.matches("[a-z][a-z0-9]*-[a-z][a-z0-9]*"))) {
+
+            if (uniqueKeys.size() != keys.size()
+                    || !uniqueKeys.contains(DEFAULT_THEME)
+                    || uniqueKeys.stream()
+                            .anyMatch(
+                                    key ->
+                                            key.length() > 60
+                                                    || !key.matches(
+                                                            "[a-z][a-z0-9]*-[a-z][a-z0-9]*"))) {
                 throw new IllegalStateException("Invalid generated club theme catalogue.");
             }
+
             return uniqueKeys;
         } catch (IOException exception) {
-            throw new IllegalStateException("Failed to read generated club theme catalogue.", exception);
+            throw new IllegalStateException(
+                    "Failed to read generated club theme catalogue.", exception);
         }
     }
 
-    private ClubThemeCatalog() {
-    }
+    private ClubThemeCatalog() {}
 }

@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 
 import jakarta.persistence.*;
 import lombok.*;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 @Entity
@@ -57,11 +58,34 @@ public class CarpoolRide extends CommonDateEntity {
     @Column(name = "row_version", nullable = false)
     private int version;
 
-    public void update(String title, String origin, String destination, String instructions, String meeting, LocalDateTime departure, LocalDateTime arrival, int seats) {
-        this.title = title; this.originArea = origin; this.destinationArea = destination; this.instructions = instructions;
-        this.meetingDetails = meeting; this.departsAt = departure; this.arrivesAt = arrival; this.passengerSeats = seats;
-        if (carpoolRideId != null) version++;
+    public void update(
+            String title,
+            String origin,
+            String destination,
+            String instructions,
+            String meeting,
+            LocalDateTime departure,
+            LocalDateTime arrival,
+            int seats) {
+        this.title = title;
+        this.originArea = origin;
+        this.destinationArea = destination;
+        this.instructions = instructions;
+        this.meetingDetails = meeting;
+        this.departsAt = departure;
+        this.arrivesAt = arrival;
+        this.passengerSeats = seats;
+
+        if (carpoolRideId != null) {
+            version++;
+        }
     }
-    public void advanceVersion() { version++; }
-    public void close(String status) { this.statusCode = status; }
+
+    public void advanceVersion() {
+        version++;
+    }
+
+    public void close(String status) {
+        this.statusCode = status;
+    }
 }

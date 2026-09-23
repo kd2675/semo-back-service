@@ -10,6 +10,4 @@ public record ClubJoinRequestInboxResponse(
         int requestedTodayCount,
         int messageAttachedCount,
         String latestRequestedAtLabel,
-        List<ClubJoinRequestInboxItemResponse> requests
-) {
-}
+        List<ClubJoinRequestInboxItemResponse> requests) {}

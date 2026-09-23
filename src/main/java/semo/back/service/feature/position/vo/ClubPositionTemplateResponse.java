@@ -10,6 +10,4 @@ public record ClubPositionTemplateResponse(
         String colorHex,
         List<ClubPositionTemplateGrantResponse> featureGrants,
         List<String> permissionKeys,
-        int featureCount
-) {
-}
+        int featureCount) {}

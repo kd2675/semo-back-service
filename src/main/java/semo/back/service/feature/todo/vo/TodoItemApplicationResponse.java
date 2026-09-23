@@ -12,6 +12,4 @@ public record TodoItemApplicationResponse(
         String appliedAtLabel,
         String reviewedAtLabel,
         boolean mine,
-        boolean canReview
-) {
-}
+        boolean canReview) {}

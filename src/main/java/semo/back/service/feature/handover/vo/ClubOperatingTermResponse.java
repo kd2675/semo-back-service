@@ -12,6 +12,4 @@ public record ClubOperatingTermResponse(
         String statusCode,
         String description,
         LocalDateTime activatedAt,
-        LocalDateTime closedAt
-) {
-}
+        LocalDateTime closedAt) {}

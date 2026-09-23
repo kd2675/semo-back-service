@@ -12,6 +12,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 import java.time.LocalDateTime;
@@ -20,12 +21,10 @@ import java.time.LocalDateTime;
 @Table(
         name = "club_position_sensitive_grant",
         uniqueConstraints = {
-                @UniqueConstraint(
-                        name = "uk_club_position_sensitive_grant",
-                        columnNames = {"club_position_id", "permission_key"}
-                )
-        }
-)
+            @UniqueConstraint(
+                    name = "uk_club_position_sensitive_grant",
+                    columnNames = {"club_position_id", "permission_key"})
+        })
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor

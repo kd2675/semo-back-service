@@ -6,6 +6,7 @@ import java.util.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import semo.back.service.database.pub.entity.ClubPositionActivity;
 import semo.back.service.database.pub.repository.*;
 import semo.back.service.feature.activity.biz.ClubActivityActorResolver;
@@ -21,8 +22,16 @@ public class PositionActivityRecorder {
     private final ClubPositionFeatureGrantRepository grants;
     private final ClubPositionActivityRepository activities;
     private final TodoItemRepository todos;
+
     public record Role(Long id, Long historyId, String name) {}
-    public record Context(Long clubId, Long actorId, String actorName, String feature, List<Role> roles, LocalDateTime occurredAt) {}
+
+    public record Context(
+            Long clubId,
+            Long actorId,
+            String actorName,
+            String feature,
+            List<Role> roles,
+            LocalDateTime occurredAt) {}
 
     /**
      * 작업 직전 담당자의 이름과 관련 직책·담당 기간을 포착한다.
@@ -31,23 +40,62 @@ public class PositionActivityRecorder {
      */
     public Context capture(Long clubId, String userKey, String subject) {
         String feature = feature(subject);
-        if (clubId == null || feature == null) return null;
+
+        if (clubId == null || feature == null) {
+            return null;
+        }
+
         var actor = actors.resolve(clubId, userKey);
-        if (actor.actorClubMemberId() == null) return null;
+
+        if (actor.actorClubMemberId() == null) {
+            return null;
+        }
+
         var assigned = assignments.findByClubMemberId(actor.actorClubMemberId());
         var relevant = new ArrayList<Role>();
+
         for (var assignment : assigned) {
-            var position = positions.findByClubPositionIdAndClubId(assignment.getClubPositionId(), clubId).orElse(null);
-            if (position == null || !position.isActive()) continue;
-            boolean related = grants.findByClubPositionId(position.getClubPositionId()).stream()
-                    .anyMatch(g -> g.getFeatureKey().equals(feature) && !"NONE".equals(g.getAccessLevel()));
+            var position =
+                    positions
+                            .findByClubPositionIdAndClubId(assignment.getClubPositionId(), clubId)
+                            .orElse(null);
+
+            if (position == null || !position.isActive()) {
+                continue;
+            }
+
+            boolean related =
+                    grants.findByClubPositionId(position.getClubPositionId()).stream()
+                            .anyMatch(
+                                    g ->
+                                            g.getFeatureKey().equals(feature)
+                                                    && !"NONE".equals(g.getAccessLevel()));
+
             // 직책 지정 업무는 기능 전체 운영 권한이 없어도 아래 기록 단계에서 해당 직책에 귀속한다.
             if (related || "TODO".equals(feature)) {
-                var history = histories.findOpenHistories(actor.actorClubMemberId(), position.getClubPositionId()).stream().findFirst().orElse(null);
-                relevant.add(new Role(position.getClubPositionId(), history == null ? null : history.getClubMemberPositionHistoryId(), position.getDisplayName()));
+                var history =
+                        histories
+                                .findOpenHistories(
+                                        actor.actorClubMemberId(), position.getClubPositionId())
+                                .stream()
+                                .findFirst()
+                                .orElse(null);
+
+                relevant.add(
+                        new Role(
+                                position.getClubPositionId(),
+                                history == null ? null : history.getClubMemberPositionHistoryId(),
+                                position.getDisplayName()));
             }
         }
-        return new Context(clubId, actor.actorClubProfileId(), actor.actorDisplayName(), feature, List.copyOf(relevant), LocalDateTime.now());
+
+        return new Context(
+                clubId,
+                actor.actorClubProfileId(),
+                actor.actorDisplayName(),
+                feature,
+                List.copyOf(relevant),
+                LocalDateTime.now());
     }
 
     /**
@@ -58,46 +106,136 @@ public class PositionActivityRecorder {
      * 주의: 작업자가 현재 해당 직책을 맡지 않았어도 직책 지정 업무의 처리 기록은 그 직책에 남는다.
      */
     public void record(Context context, String subject, String action, String detail, Long todoId) {
-        if (context == null) return;
-        var todo = todoId == null ? null : todos.findByTodoItemIdAndClubId(todoId, context.clubId()).orElse(null);
-        if ("TODO".equals(context.feature()) && todo != null && todo.getResponsiblePositionId() != null) {
-            var position = positions.findByClubPositionIdAndClubId(todo.getResponsiblePositionId(), context.clubId()).orElse(null);
-            if (position == null) return;
-            var held = context.roles().stream().filter(role -> role.id().equals(position.getClubPositionId())).findFirst().orElse(null);
-            append(context.clubId(), position.getClubPositionId(), held == null ? null : held.historyId(), context.actorId(), context.actorName(),
-                    held == null ? position.getDisplayName() : held.name(), context.feature(), action, subject, detail, todoId, context.occurredAt());
+        if (context == null) {
             return;
         }
+
+        var todo =
+                todoId == null
+                        ? null
+                        : todos.findByTodoItemIdAndClubId(todoId, context.clubId()).orElse(null);
+
+        if ("TODO".equals(context.feature())
+                && todo != null
+                && todo.getResponsiblePositionId() != null) {
+            var position =
+                    positions
+                            .findByClubPositionIdAndClubId(
+                                    todo.getResponsiblePositionId(), context.clubId())
+                            .orElse(null);
+
+            if (position == null) {
+                return;
+            }
+
+            var held =
+                    context.roles().stream()
+                            .filter(role -> role.id().equals(position.getClubPositionId()))
+                            .findFirst()
+                            .orElse(null);
+
+            append(
+                    context.clubId(),
+                    position.getClubPositionId(),
+                    held == null ? null : held.historyId(),
+                    context.actorId(),
+                    context.actorName(),
+                    held == null ? position.getDisplayName() : held.name(),
+                    context.feature(),
+                    action,
+                    subject,
+                    detail,
+                    todoId,
+                    context.occurredAt());
+
+            return;
+        }
+
         for (Role role : context.roles()) {
             if ("TODO".equals(context.feature())) {
                 if (todo != null && todo.getResponsiblePositionId() != null) {
-                    if (!role.id().equals(todo.getResponsiblePositionId())) continue;
-                } else if (grants.findByClubPositionId(role.id()).stream().noneMatch(g -> "TODO".equals(g.getFeatureKey()) && !"NONE".equals(g.getAccessLevel()))) continue;
+                    if (!role.id().equals(todo.getResponsiblePositionId())) {
+                        continue;
+                    }
+                } else if (grants.findByClubPositionId(role.id()).stream()
+                        .noneMatch(
+                                g ->
+                                        "TODO".equals(g.getFeatureKey())
+                                                && !"NONE".equals(g.getAccessLevel()))) {
+                    continue;
+                }
             }
-            append(context.clubId(), role.id(), role.historyId(), context.actorId(), context.actorName(), role.name(), context.feature(), action, subject, detail, todoId, context.occurredAt());
+
+            append(
+                    context.clubId(),
+                    role.id(),
+                    role.historyId(),
+                    context.actorId(),
+                    context.actorName(),
+                    role.name(),
+                    context.feature(),
+                    action,
+                    subject,
+                    detail,
+                    todoId,
+                    context.occurredAt());
         }
     }
+
     /**
      * 당시 담당자·직책명과 원본 참조를 직책 활동 원장에 저장한다.
      *
      * 처리 규칙: 현재 요청의 사용자·운영자 사용 모드를 포함하며 원본 컨텍스트가 없으면 업무 ID를 참조로 사용한다.
      */
-    public void append(Long clubId, Long positionId, Long historyId, Long actorId, String actorName, String positionName,
-            String feature, String action, String subject, String detail, Long todoId, LocalDateTime at) {
-        var source = semo.back.service.feature.activity.biz.ClubActivityContextHolder.currentSnapshot().source();
-        activities.save(ClubPositionActivity.builder().clubId(clubId).clubPositionId(positionId).assignmentHistoryId(historyId)
-                .actorMode(semo.back.service.feature.activity.biz.ClubUsageContext.currentMode())
-                .actorClubProfileId(actorId).actorName(limit(actorName, 100)).positionName(limit(positionName, 100))
-                .featureKey(feature).actionCode(limit(action, 100)).subject(limit(subject, 100)).detailText(limit(detail, 500))
-                .todoItemId(todoId)
-                .resourceType(source == null ? (todoId == null ? null : "TODO") : source.type())
-                .resourceId(source == null ? todoId : source.id()).resourceVersion(source == null ? null : source.version())
-                .occurredAt(at).build());
+    public void append(
+            Long clubId,
+            Long positionId,
+            Long historyId,
+            Long actorId,
+            String actorName,
+            String positionName,
+            String feature,
+            String action,
+            String subject,
+            String detail,
+            Long todoId,
+            LocalDateTime at) {
+        var source =
+                semo.back.service.feature.activity.biz.ClubActivityContextHolder.currentSnapshot()
+                        .source();
+
+        activities.save(
+                ClubPositionActivity.builder()
+                        .clubId(clubId)
+                        .clubPositionId(positionId)
+                        .assignmentHistoryId(historyId)
+                        .actorMode(
+                                semo.back.service.feature.activity.biz.ClubUsageContext
+                                        .currentMode())
+                        .actorClubProfileId(actorId)
+                        .actorName(limit(actorName, 100))
+                        .positionName(limit(positionName, 100))
+                        .featureKey(feature)
+                        .actionCode(limit(action, 100))
+                        .subject(limit(subject, 100))
+                        .detailText(limit(detail, 500))
+                        .todoItemId(todoId)
+                        .resourceType(
+                                source == null ? (todoId == null ? null : "TODO") : source.type())
+                        .resourceId(source == null ? todoId : source.id())
+                        .resourceVersion(source == null ? null : source.version())
+                        .occurredAt(at)
+                        .build());
     }
+
     private String limit(String value, int max) {
-        if (value == null || value.isBlank()) return "기록";
+        if (value == null || value.isBlank()) {
+            return "기록";
+        }
+
         return value.substring(0, Math.min(value.length(), max));
     }
+
     public static String feature(String subject) {
         return switch (subject) {
             case "공지관리" -> "NOTICE";

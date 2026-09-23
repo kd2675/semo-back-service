@@ -4,6 +4,7 @@ import java.util.List;
 
 /** Server-calculated delegation delta, not an override of normal member or OWNER/ADMIN access. */
 public record ClubPositionAssignmentPreviewResponse(String revision, List<MemberChange> members) {
+
     public record MemberChange(
             Long clubMemberId,
             String displayName,
@@ -13,6 +14,5 @@ public record ClubPositionAssignmentPreviewResponse(String revision, List<Member
             List<String> remainingPositions,
             List<String> addedPermissions,
             List<String> removedPermissions,
-            List<String> retainedPermissions
-    ) {}
+            List<String> retainedPermissions) {}
 }

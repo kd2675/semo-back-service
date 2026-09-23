@@ -2,6 +2,7 @@ package semo.back.service.feature.todo.biz.support;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+
 import semo.back.service.database.pub.entity.ClubProfile;
 import semo.back.service.database.pub.entity.ClubScheduleEvent;
 import semo.back.service.database.pub.entity.DecisionRecord;
@@ -46,80 +47,92 @@ public class ClubTodoViewSupport {
     private static final String APPLICATION_STATUS_REJECTED = "REJECTED";
     private static final String APPLICATION_STATUS_WITHDRAWN = "WITHDRAWN";
 
-    private static final DateTimeFormatter REQUEST_DATE_TIME_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
-    private static final DateTimeFormatter DATE_TIME_LABEL_FORMATTER = DateTimeFormatter.ofPattern(
-            "yyyy.MM.dd HH:mm",
-            Locale.KOREAN
-    );
+    private static final DateTimeFormatter REQUEST_DATE_TIME_FORMATTER =
+            DateTimeFormatter.ISO_LOCAL_DATE_TIME;
+    private static final DateTimeFormatter DATE_TIME_LABEL_FORMATTER =
+            DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm", Locale.KOREAN);
 
-    private final semo.back.service.database.pub.repository.ClubMemberPositionRepository positionAssignees;
+    private final semo.back.service.database.pub.repository.ClubMemberPositionRepository
+            positionAssignees;
     private final ClubProfileRepository clubProfileRepository;
     private final ClubTodoPermissionService clubTodoPermissionService;
 
     public Map<Long, ClubProfile> resolveClubProfiles(
-            List<List<TodoItem>> itemGroups,
-            List<List<TodoItemApplication>> applicationGroups
-    ) {
+            List<List<TodoItem>> itemGroups, List<List<TodoItemApplication>> applicationGroups) {
         return resolveClubProfiles(itemGroups, applicationGroups, List.of());
     }
 
     public Map<Long, ClubProfile> resolveClubProfiles(
             List<List<TodoItem>> itemGroups,
             List<List<TodoItemApplication>> applicationGroups,
-            List<List<TodoItemAssignee>> assigneeGroups
-    ) {
-        List<Long> ids = Stream.concat(
-                        Stream.concat(
-                                itemGroups.stream()
+            List<List<TodoItemAssignee>> assigneeGroups) {
+        List<Long> ids =
+                Stream.concat(
+                                Stream.concat(
+                                        itemGroups.stream()
+                                                .filter(Objects::nonNull)
+                                                .flatMap(Collection::stream)
+                                                .flatMap(
+                                                        item ->
+                                                                Stream.of(
+                                                                        item
+                                                                                .getCreatedByClubProfileId(),
+                                                                        item
+                                                                                .getAssignedClubProfileId(),
+                                                                        item
+                                                                                .getCompletedByClubProfileId())),
+                                        applicationGroups.stream()
+                                                .filter(Objects::nonNull)
+                                                .flatMap(Collection::stream)
+                                                .flatMap(
+                                                        application ->
+                                                                Stream.of(
+                                                                        application
+                                                                                .getClubProfileId(),
+                                                                        application
+                                                                                .getReviewedByClubProfileId()))),
+                                assigneeGroups.stream()
                                         .filter(Objects::nonNull)
                                         .flatMap(Collection::stream)
-                                        .flatMap(item -> Stream.of(
-                                                item.getCreatedByClubProfileId(),
-                                                item.getAssignedClubProfileId(),
-                                                item.getCompletedByClubProfileId()
-                                        )),
-                                applicationGroups.stream()
-                                        .filter(Objects::nonNull)
-                                        .flatMap(Collection::stream)
-                                        .flatMap(application -> Stream.of(
-                                                application.getClubProfileId(),
-                                                application.getReviewedByClubProfileId()
-                                        ))
-                        ),
-                        assigneeGroups.stream()
-                                .filter(Objects::nonNull)
-                                .flatMap(Collection::stream)
-                                .flatMap(assignee -> Stream.of(
-                                        assignee.getClubProfileId(),
-                                        assignee.getAssignedByClubProfileId()
-                                ))
-                )
-                .filter(Objects::nonNull)
-                .distinct()
-                .toList();
+                                        .flatMap(
+                                                assignee ->
+                                                        Stream.of(
+                                                                assignee.getClubProfileId(),
+                                                                assignee
+                                                                        .getAssignedByClubProfileId())))
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .toList();
+
         if (ids.isEmpty()) {
             return Map.of();
         }
+
         return clubProfileRepository.findAllById(ids).stream()
                 .collect(Collectors.toMap(ClubProfile::getClubProfileId, Function.identity()));
     }
 
-    public Map<Long, Integer> resolveApplicationCountByTodoItemId(List<TodoItemApplication> applications) {
+    public Map<Long, Integer> resolveApplicationCountByTodoItemId(
+            List<TodoItemApplication> applications) {
         return applications.stream()
-                .filter(application -> !APPLICATION_STATUS_WITHDRAWN.equals(application.getApplicationStatus()))
-                .collect(Collectors.toMap(
-                        TodoItemApplication::getTodoItemId,
-                        application -> 1,
-                        Integer::sum,
-                        LinkedHashMap::new
-                ));
+                .filter(
+                        application ->
+                                !APPLICATION_STATUS_WITHDRAWN.equals(
+                                        application.getApplicationStatus()))
+                .collect(
+                        Collectors.toMap(
+                                TodoItemApplication::getTodoItemId,
+                                application -> 1,
+                                Integer::sum,
+                                LinkedHashMap::new));
     }
 
     public Comparator<TodoItem> todoPriorityComparator() {
-        return Comparator
-                .comparing((TodoItem item) -> !isOverdue(item))
+        return Comparator.comparing((TodoItem item) -> !isOverdue(item))
                 .thenComparing(item -> prioritySortOrder(item.getPriorityCode()))
-                .thenComparing(item -> item.getStatusCode(), Comparator.comparingInt(this::statusSortOrder))
+                .thenComparing(
+                        item -> item.getStatusCode(),
+                        Comparator.comparingInt(this::statusSortOrder))
                 .thenComparing(item -> item.getDueAt() == null)
                 .thenComparing(TodoItem::getDueAt, Comparator.nullsLast(LocalDateTime::compareTo))
                 .thenComparing(TodoItem::getTodoItemId, Comparator.reverseOrder());
@@ -131,8 +144,7 @@ public class ClubTodoViewSupport {
             ClubAccessResolver.ClubAccess access,
             boolean adminView,
             Map<Long, Integer> applicationCountByTodoItemId,
-            Map<Long, TodoItemApplication> myApplicationByTodoItemId
-    ) {
+            Map<Long, TodoItemApplication> myApplicationByTodoItemId) {
         return toSummaryResponse(
                 item,
                 profileById,
@@ -142,8 +154,7 @@ public class ClubTodoViewSupport {
                 myApplicationByTodoItemId,
                 Map.of(),
                 Map.of(),
-                Map.of()
-        );
+                Map.of());
     }
 
     public TodoSummaryResponse toSummaryResponse(
@@ -155,41 +166,54 @@ public class ClubTodoViewSupport {
             Map<Long, TodoItemApplication> myApplicationByTodoItemId,
             Map<Long, List<Long>> assigneeIdsByTodoItemId,
             Map<Long, ClubScheduleEvent> scheduleById,
-            Map<Long, DecisionRecord> decisionById
-    ) {
+            Map<Long, DecisionRecord> decisionById) {
         TodoItemApplication myApplication = myApplicationByTodoItemId.get(item.getTodoItemId());
-        String myApplicationStatus = myApplication == null ? null : myApplication.getApplicationStatus();
+        String myApplicationStatus =
+                myApplication == null ? null : myApplication.getApplicationStatus();
         List<Long> assigneeIds = resolveAssigneeIds(item, assigneeIdsByTodoItemId);
-        List<TodoAssigneeResponse> assignees = assigneeIds.stream()
-                .map(clubProfileId -> new TodoAssigneeResponse(
-                        clubProfileId,
-                        resolveDisplayName(profileById, clubProfileId)
-                ))
-                .toList();
-        int recruitmentCapacity = item.getRecruitmentCapacity() == null
-                ? 1
-                : Math.max(1, item.getRecruitmentCapacity());
+        List<TodoAssigneeResponse> assignees =
+                assigneeIds.stream()
+                        .map(
+                                clubProfileId ->
+                                        new TodoAssigneeResponse(
+                                                clubProfileId,
+                                                resolveDisplayName(profileById, clubProfileId)))
+                        .toList();
+        int recruitmentCapacity =
+                item.getRecruitmentCapacity() == null
+                        ? 1
+                        : Math.max(1, item.getRecruitmentCapacity());
         boolean recruitmentFull = assigneeIds.size() >= recruitmentCapacity;
-        boolean assignedToViewer = assigneeIds.contains(access.clubProfile().getClubProfileId())
-                || (item.getResponsiblePositionId() != null && positionAssignees.holdsPosition(item.getClubId(), item.getResponsiblePositionId(), access.clubProfile().getClubProfileId()));
-        boolean canApply = ASSIGNMENT_MODE_OPEN_SUPPORT.equals(item.getAssignmentMode())
-                && !recruitmentFull
-                && (STATUS_OPEN.equals(item.getStatusCode()) || STATUS_IN_PROGRESS.equals(item.getStatusCode()))
-                && (myApplication == null
-                || APPLICATION_STATUS_REJECTED.equals(myApplicationStatus)
-                || APPLICATION_STATUS_WITHDRAWN.equals(myApplicationStatus));
-        boolean canCancelApplication = ASSIGNMENT_MODE_OPEN_SUPPORT.equals(item.getAssignmentMode())
-                && STATUS_OPEN.equals(item.getStatusCode())
-                && APPLICATION_STATUS_APPLIED.equals(myApplicationStatus);
-        boolean canComplete = assignedToViewer
-                && !isTerminalStatus(item.getStatusCode())
-                && (!ASSIGNMENT_MODE_OPEN_SUPPORT.equals(item.getAssignmentMode())
-                || STATUS_IN_PROGRESS.equals(item.getStatusCode()));
+        boolean assignedToViewer =
+                assigneeIds.contains(access.clubProfile().getClubProfileId())
+                        || (item.getResponsiblePositionId() != null
+                                && positionAssignees.holdsPosition(
+                                        item.getClubId(),
+                                        item.getResponsiblePositionId(),
+                                        access.clubProfile().getClubProfileId()));
+        boolean canApply =
+                ASSIGNMENT_MODE_OPEN_SUPPORT.equals(item.getAssignmentMode())
+                        && !recruitmentFull
+                        && (STATUS_OPEN.equals(item.getStatusCode())
+                                || STATUS_IN_PROGRESS.equals(item.getStatusCode()))
+                        && (myApplication == null
+                                || APPLICATION_STATUS_REJECTED.equals(myApplicationStatus)
+                                || APPLICATION_STATUS_WITHDRAWN.equals(myApplicationStatus));
+        boolean canCancelApplication =
+                ASSIGNMENT_MODE_OPEN_SUPPORT.equals(item.getAssignmentMode())
+                        && STATUS_OPEN.equals(item.getStatusCode())
+                        && APPLICATION_STATUS_APPLIED.equals(myApplicationStatus);
+        boolean canComplete =
+                assignedToViewer
+                        && !isTerminalStatus(item.getStatusCode())
+                        && (!ASSIGNMENT_MODE_OPEN_SUPPORT.equals(item.getAssignmentMode())
+                                || STATUS_IN_PROGRESS.equals(item.getStatusCode()));
         boolean canEdit = adminView && clubTodoPermissionService.canCreateTodo(access);
         boolean canManageStatus = adminView && clubTodoPermissionService.canManageStatus(access);
-        boolean canReviewApplications = adminView
-                && clubTodoPermissionService.canAssignTodo(access)
-                && ASSIGNMENT_MODE_OPEN_SUPPORT.equals(item.getAssignmentMode());
+        boolean canReviewApplications =
+                adminView
+                        && clubTodoPermissionService.canAssignTodo(access)
+                        && ASSIGNMENT_MODE_OPEN_SUPPORT.equals(item.getAssignmentMode());
 
         return new TodoSummaryResponse(
                 item.getTodoItemId(),
@@ -198,7 +222,9 @@ public class ClubTodoViewSupport {
                 item.getTodoType(),
                 toTodoTypeLabel(item.getTodoType()),
                 item.getAssignmentMode(),
-                item.getResponsiblePositionId() == null ? toAssignmentModeLabel(item.getAssignmentMode()) : "직책 배정 · " + item.getResponsiblePositionName(),
+                item.getResponsiblePositionId() == null
+                        ? toAssignmentModeLabel(item.getAssignmentMode())
+                        : "직책 배정 · " + item.getResponsiblePositionName(),
                 item.getStatusCode(),
                 toStatusLabel(item.getStatusCode()),
                 normalizePriorityCode(item.getPriorityCode()),
@@ -210,10 +236,14 @@ public class ClubTodoViewSupport {
                 formatWorkTimeLabel(item.getWorkStartAt(), item.getWorkEndAt()),
                 isOverdue(item),
                 assigneeIds.isEmpty() ? null : assigneeIds.getFirst(),
-                item.getResponsiblePositionId() != null ? item.getResponsiblePositionName() + " 현재 담당자" : assignees.isEmpty() ? null : assignees.stream()
-                        .map(TodoAssigneeResponse::displayName)
-                        .filter(Objects::nonNull)
-                        .collect(Collectors.joining(", ")),
+                item.getResponsiblePositionId() != null
+                        ? item.getResponsiblePositionName() + " 현재 담당자"
+                        : assignees.isEmpty()
+                                ? null
+                                : assignees.stream()
+                                        .map(TodoAssigneeResponse::displayName)
+                                        .filter(Objects::nonNull)
+                                        .collect(Collectors.joining(", ")),
                 assignees,
                 assignees.size(),
                 recruitmentCapacity,
@@ -228,8 +258,7 @@ public class ClubTodoViewSupport {
                 toRecurrenceLabel(
                         item.getRecurrenceFrequency(),
                         item.getRecurrenceInterval(),
-                        item.getRecurrenceEndDate()
-                ),
+                        item.getRecurrenceEndDate()),
                 resolveDisplayName(profileById, item.getCreatedByClubProfileId()),
                 resolveDisplayName(profileById, item.getCompletedByClubProfileId()),
                 formatDateTime(item.getCompletedAt()),
@@ -248,8 +277,7 @@ public class ClubTodoViewSupport {
                 item.getResponsiblePositionId(),
                 item.getResponsiblePositionName(),
                 item.getRecurrenceMode() == null ? "AFTER_COMPLETION" : item.getRecurrenceMode(),
-                formatDateTime(item.getNextOccurrenceAt())
-        );
+                formatDateTime(item.getNextOccurrenceAt()));
     }
 
     public TodoActionResponse toActionResponse(TodoItem item, Map<Long, ClubProfile> profileById) {
@@ -262,16 +290,14 @@ public class ClubTodoViewSupport {
                 item.getCompletedByClubProfileId(),
                 resolveDisplayName(profileById, item.getCompletedByClubProfileId()),
                 formatDateTime(item.getCompletedAt()),
-                formatDateTimeLabel(item.getCompletedAt())
-        );
+                formatDateTimeLabel(item.getCompletedAt()));
     }
 
     public TodoItemApplicationResponse toApplicationResponse(
             TodoItemApplication application,
             Map<Long, ClubProfile> profileById,
             Long viewerClubProfileId,
-            boolean canReview
-    ) {
+            boolean canReview) {
         return new TodoItemApplicationResponse(
                 application.getTodoItemApplicationId(),
                 application.getTodoItemId(),
@@ -284,15 +310,16 @@ public class ClubTodoViewSupport {
                 formatDateTimeLabel(application.getCreateDate()),
                 formatDateTimeLabel(application.getReviewedAt()),
                 Objects.equals(application.getClubProfileId(), viewerClubProfileId),
-                canReview && APPLICATION_STATUS_APPLIED.equals(application.getApplicationStatus())
-        );
+                canReview && APPLICATION_STATUS_APPLIED.equals(application.getApplicationStatus()));
     }
 
     public String resolveDisplayName(Map<Long, ClubProfile> profileById, Long clubProfileId) {
         if (clubProfileId == null) {
             return null;
         }
+
         ClubProfile clubProfile = profileById.get(clubProfileId);
+
         return clubProfile == null ? null : clubProfile.getDisplayName();
     }
 
@@ -335,6 +362,7 @@ public class ClubTodoViewSupport {
         if (applicationStatus == null) {
             return null;
         }
+
         return switch (applicationStatus) {
             case APPLICATION_STATUS_APPLIED -> "신청 대기";
             case APPLICATION_STATUS_SELECTED -> "선정";
@@ -360,12 +388,15 @@ public class ClubTodoViewSupport {
         if (startAt == null && endAt == null) {
             return null;
         }
+
         if (startAt == null) {
             return "종료 " + formatDateTimeLabel(endAt);
         }
+
         if (endAt == null) {
             return formatDateTimeLabel(startAt) + " 시작";
         }
+
         return formatDateTimeLabel(startAt) + " ~ " + formatDateTimeLabel(endAt);
     }
 
@@ -414,30 +445,30 @@ public class ClubTodoViewSupport {
     }
 
     private String toRecurrenceLabel(
-            String recurrenceFrequency,
-            Integer recurrenceInterval,
-            LocalDate recurrenceEndDate
-    ) {
+            String recurrenceFrequency, Integer recurrenceInterval, LocalDate recurrenceEndDate) {
         String frequency = normalizeRecurrenceFrequency(recurrenceFrequency);
+
         if ("NONE".equals(frequency)) {
             return "반복 없음";
         }
+
         int interval = normalizeRecurrenceInterval(recurrenceInterval);
         String unit = "WEEKLY".equals(frequency) ? "주" : "개월";
-        String label = interval == 1
-                ? "WEEKLY".equals(frequency) ? "매주" : "매월"
-                : interval + unit + "마다";
+        String label =
+                interval == 1 ? "WEEKLY".equals(frequency) ? "매주" : "매월" : interval + unit + "마다";
+
         return recurrenceEndDate == null ? label : label + " · " + recurrenceEndDate + "까지";
     }
 
     private List<Long> resolveAssigneeIds(
-            TodoItem item,
-            Map<Long, List<Long>> assigneeIdsByTodoItemId
-    ) {
-        List<Long> assignedIds = assigneeIdsByTodoItemId.getOrDefault(item.getTodoItemId(), List.of());
+            TodoItem item, Map<Long, List<Long>> assigneeIdsByTodoItemId) {
+        List<Long> assignedIds =
+                assigneeIdsByTodoItemId.getOrDefault(item.getTodoItemId(), List.of());
+
         if (!assignedIds.isEmpty()) {
             return assignedIds;
         }
+
         return item.getAssignedClubProfileId() == null
                 ? List.of()
                 : List.of(item.getAssignedClubProfileId());
@@ -447,15 +478,20 @@ public class ClubTodoViewSupport {
         if (eventId == null) {
             return null;
         }
+
         ClubScheduleEvent event = scheduleById.get(eventId);
+
         return event == null ? null : event.getTitle();
     }
 
-    private String resolveDecisionTitle(Map<Long, DecisionRecord> decisionById, Long decisionRecordId) {
+    private String resolveDecisionTitle(
+            Map<Long, DecisionRecord> decisionById, Long decisionRecordId) {
         if (decisionRecordId == null) {
             return null;
         }
+
         DecisionRecord decision = decisionById.get(decisionRecordId);
+
         return decision == null ? null : decision.getTitle();
     }
 }

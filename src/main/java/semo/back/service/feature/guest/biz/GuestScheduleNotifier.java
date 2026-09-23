@@ -28,7 +28,10 @@ public class GuestScheduleNotifier {
                 && Objects.equals(before.getStartAt(), after.getStartAt())
                 && Objects.equals(before.getEndAt(), after.getEndAt())
                 && before.isGuestApplicationsEnabled() == after.isGuestApplicationsEnabled()
-                && Objects.equals(before.getEventStatus(), after.getEventStatus())) return;
+                && Objects.equals(before.getEventStatus(), after.getEventStatus())) {
+            return;
+        }
+
         for (var a :
                 applications.findByClubIdAndEventIdAndStatusCodeIn(
                         before.getClubId(),

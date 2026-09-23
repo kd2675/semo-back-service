@@ -14,18 +14,17 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 @Entity
 @Table(
         name = "club_term_carryover_item",
         uniqueConstraints = {
-                @UniqueConstraint(
-                        name = "uk_club_term_carryover_resource",
-                        columnNames = {"to_term_id", "resource_type", "resource_id"}
-                )
-        }
-)
+            @UniqueConstraint(
+                    name = "uk_club_term_carryover_resource",
+                    columnNames = {"to_term_id", "resource_type", "resource_id"})
+        })
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor

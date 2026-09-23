@@ -23,6 +23,4 @@ public record FinanceExpenseRevisionResponse(
         String previousStatusCode,
         String nextStatusCode,
         String reason,
-        String revisedAt
-) {
-}
+        String revisedAt) {}

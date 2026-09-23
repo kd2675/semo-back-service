@@ -14,6 +14,8 @@ import org.springframework.data.jpa.repository.Query;
 import semo.back.service.database.pub.entity.MaintenanceEvent;
 
 public interface MaintenanceEventRepository extends JpaRepository<MaintenanceEvent, Long> {
-    Page<MaintenanceEvent> findByClubIdAndMaintenanceTicketIdOrderByMaintenanceEventIdDesc(Long clubId, Long ticketId, Pageable pageable);
+    Page<MaintenanceEvent> findByClubIdAndMaintenanceTicketIdOrderByMaintenanceEventIdDesc(
+            Long clubId, Long ticketId, Pageable pageable);
+
     long countByMaintenanceTicketId(Long ticketId);
 }

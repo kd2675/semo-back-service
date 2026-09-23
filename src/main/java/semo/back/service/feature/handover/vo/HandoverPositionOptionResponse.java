@@ -5,6 +5,4 @@ public record HandoverPositionOptionResponse(
         String displayName,
         String description,
         String iconName,
-        String colorHex
-) {
-}
+        String colorHex) {}

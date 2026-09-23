@@ -18,7 +18,10 @@ public interface ClubPublicNumberRepository extends JpaRepository<ClubPublicNumb
      * 영향 행 수는 JDBC 설정마다 달라질 수 있으므로 호출자는 모임에 저장된 번호로 성공을 판정한다.
      */
     @Modifying(flushAutomatically = true)
-    @Query(value = "INSERT INTO club_public_number (club_id, public_number) VALUES (:clubId, :publicNumber)"
-            + " ON DUPLICATE KEY UPDATE club_id=club_id", nativeQuery = true)
+    @Query(
+            value =
+                    "INSERT INTO club_public_number (club_id, public_number) VALUES (:clubId, :publicNumber)"
+                            + " ON DUPLICATE KEY UPDATE club_id=club_id",
+            nativeQuery = true)
     int reserve(Long clubId, String publicNumber);
 }

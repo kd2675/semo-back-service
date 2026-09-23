@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.ClubMember;
 import semo.back.service.database.pub.entity.ClubNotification;
@@ -22,19 +23,29 @@ public class ClubNotificationPublisher {
     private final NotificationPreferenceService notificationPreferences;
 
     public void notifyClubProfile(Long recipientClubProfileId, NotificationCommand command) {
-        ClubProfile clubProfile = clubProfileRepository.findById(recipientClubProfileId)
-                .orElseThrow(() -> new SemoException.ResourceNotFoundException(
-                        "ClubProfile",
-                        "clubProfileId",
-                        recipientClubProfileId
-                ));
-        ClubMember clubMember = clubMemberRepository.findById(clubProfile.getClubMemberId())
-                .orElseThrow(() -> new SemoException.ResourceNotFoundException(
-                        "ClubMember",
-                        "clubMemberId",
-                        clubProfile.getClubMemberId()
-                ));
-        if (!"ACTIVE".equals(clubMember.getMembershipStatus())) return;
+        ClubProfile clubProfile =
+                clubProfileRepository
+                        .findById(recipientClubProfileId)
+                        .orElseThrow(
+                                () ->
+                                        new SemoException.ResourceNotFoundException(
+                                                "ClubProfile",
+                                                "clubProfileId",
+                                                recipientClubProfileId));
+        ClubMember clubMember =
+                clubMemberRepository
+                        .findById(clubProfile.getClubMemberId())
+                        .orElseThrow(
+                                () ->
+                                        new SemoException.ResourceNotFoundException(
+                                                "ClubMember",
+                                                "clubMemberId",
+                                                clubProfile.getClubMemberId()));
+
+        if (!"ACTIVE".equals(clubMember.getMembershipStatus())) {
+            return;
+        }
+
         notifyProfile(clubMember.getProfileId(), command);
     }
 
@@ -52,37 +63,48 @@ public class ClubNotificationPublisher {
         if (command == null) {
             throw new SemoException.ValidationException("알림 명령이 누락되었습니다.");
         }
-        if (!notificationPreferences.allows(recipientProfileId, command.clubId())) return;
+
+        if (!notificationPreferences.allows(recipientProfileId, command.clubId())) {
+            return;
+        }
+
         String eventKey = normalizeEventKey(recipientProfileId, command.eventKey());
+
         if (clubNotificationRepository.existsByEventKey(eventKey)) {
             return;
         }
+
         String targetPath = normalizeTargetPath(command.targetPath());
-        clubNotificationRepository.save(ClubNotification.builder()
-                .profileId(recipientProfileId)
-                .clubId(command.clubId())
-                .notificationType(limit(command.notificationType(), 50))
-                .title(limit(command.title(), 150))
-                .message(limit(command.message(), 500))
-                .resourceType(limitNullable(command.resourceType(), 50))
-                .resourceId(command.resourceId())
-                .targetPath(targetPath)
-                .eventKey(eventKey)
-                .build());
+
+        clubNotificationRepository.save(
+                ClubNotification.builder()
+                        .profileId(recipientProfileId)
+                        .clubId(command.clubId())
+                        .notificationType(limit(command.notificationType(), 50))
+                        .title(limit(command.title(), 150))
+                        .message(limit(command.message(), 500))
+                        .resourceType(limitNullable(command.resourceType(), 50))
+                        .resourceId(command.resourceId())
+                        .targetPath(targetPath)
+                        .eventKey(eventKey)
+                        .build());
     }
 
     private String normalizeEventKey(Long recipientProfileId, String eventKey) {
         if (eventKey == null || eventKey.isBlank()) {
             throw new SemoException.ValidationException("알림 필수값이 누락되었습니다.");
         }
+
         String rawEventKey = eventKey.trim();
         String scopedEventKey = recipientProfileId + ":" + rawEventKey;
+
         if (scopedEventKey.length() <= 190) {
             return scopedEventKey;
         }
-        String fingerprint = UUID.nameUUIDFromBytes(
-                scopedEventKey.getBytes(StandardCharsets.UTF_8)
-        ).toString();
+
+        String fingerprint =
+                UUID.nameUUIDFromBytes(scopedEventKey.getBytes(StandardCharsets.UTF_8)).toString();
+
         return scopedEventKey.substring(0, 153) + ":" + fingerprint;
     }
 
@@ -90,10 +112,13 @@ public class ClubNotificationPublisher {
         if (targetPath == null || targetPath.isBlank()) {
             return null;
         }
+
         String normalized = targetPath.trim();
+
         if (!normalized.startsWith("/") || normalized.startsWith("//")) {
             throw new SemoException.ValidationException("알림 이동 경로는 앱 내부 경로여야 합니다.");
         }
+
         return limit(normalized, 500);
     }
 
@@ -101,7 +126,9 @@ public class ClubNotificationPublisher {
         if (value == null || value.isBlank()) {
             throw new SemoException.ValidationException("알림 필수값이 누락되었습니다.");
         }
+
         String trimmed = value.trim();
+
         return trimmed.length() <= maxLength ? trimmed : trimmed.substring(0, maxLength);
     }
 
@@ -117,7 +144,5 @@ public class ClubNotificationPublisher {
             String resourceType,
             Long resourceId,
             String targetPath,
-            String eventKey
-    ) {
-    }
+            String eventKey) {}
 }

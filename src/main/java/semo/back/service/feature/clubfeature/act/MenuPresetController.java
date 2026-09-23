@@ -18,6 +18,7 @@ import semo.back.service.common.exception.SemoException;
 import semo.back.service.feature.clubfeature.biz.MenuPresetService;
 import semo.back.service.feature.clubfeature.vo.CreateMenuPresetRequest;
 import semo.back.service.feature.clubfeature.vo.MenuPresetResponse;
+
 import web.common.core.response.base.dto.ResponseDataDTO;
 
 @RequirePrincipalRole
@@ -34,7 +35,8 @@ public class MenuPresetController {
      */
     @GetMapping
     public ResponseDataDTO<List<MenuPresetResponse>> getPresets(UserContext context) {
-        return ResponseDataDTO.of(menuPresetService.getPresets(requireUserKey(context)), "내 메뉴 프리셋 조회 성공");
+        return ResponseDataDTO.of(
+                menuPresetService.getPresets(requireUserKey(context)), "내 메뉴 프리셋 조회 성공");
     }
 
     /**
@@ -43,8 +45,10 @@ public class MenuPresetController {
      * 처리 규칙: 프리셋 저장 경로만 호출하며 모임의 활성 기능 적용은 별도 관리자 API가 담당한다.
      */
     @PostMapping
-    public ResponseDataDTO<MenuPresetResponse> createPreset(@Valid @RequestBody CreateMenuPresetRequest request, UserContext context) {
-        return ResponseDataDTO.of(menuPresetService.createPreset(requireUserKey(context), request), "내 메뉴 프리셋 저장 성공");
+    public ResponseDataDTO<MenuPresetResponse> createPreset(
+            @Valid @RequestBody CreateMenuPresetRequest request, UserContext context) {
+        return ResponseDataDTO.of(
+                menuPresetService.createPreset(requireUserKey(context), request), "내 메뉴 프리셋 저장 성공");
     }
 
     /**
@@ -54,13 +58,16 @@ public class MenuPresetController {
      */
     @DeleteMapping("/{presetId}")
     public ResponseDataDTO<Long> deletePreset(@PathVariable Long presetId, UserContext context) {
-        return ResponseDataDTO.of(menuPresetService.deletePreset(requireUserKey(context), presetId), "내 메뉴 프리셋 삭제 성공");
+        return ResponseDataDTO.of(
+                menuPresetService.deletePreset(requireUserKey(context), presetId),
+                "내 메뉴 프리셋 삭제 성공");
     }
 
     private String requireUserKey(UserContext context) {
         if (context == null || context.getUserKey() == null || context.getUserKey().isBlank()) {
             throw new SemoException.UnauthorizedException("로그인이 필요합니다.");
         }
+
         return context.getUserKey();
     }
 }

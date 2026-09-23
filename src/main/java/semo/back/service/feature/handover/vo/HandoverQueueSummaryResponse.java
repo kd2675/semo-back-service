@@ -9,6 +9,4 @@ public record HandoverQueueSummaryResponse(
         int openFeedbackCount,
         int pendingJoinRequestCount,
         int openHandoverNoteCount,
-        int openCarryoverCount
-) {
-}
+        int openCarryoverCount) {}

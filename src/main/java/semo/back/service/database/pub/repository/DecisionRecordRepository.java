@@ -10,17 +10,20 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+
 import semo.back.service.database.pub.entity.DecisionRecord;
 
 public interface DecisionRecordRepository extends JpaRepository<DecisionRecord, Long> {
     List<DecisionRecord> findByClubIdAndDeletedFalseOrderByDecisionRecordIdDesc(Long clubId);
 
-    Optional<DecisionRecord> findByDecisionRecordIdAndClubIdAndDeletedFalse(Long decisionRecordId, Long clubId);
+    Optional<DecisionRecord> findByDecisionRecordIdAndClubIdAndDeletedFalse(
+            Long decisionRecordId, Long clubId);
 
     long countByClubIdAndDeletedFalseAndStatusCode(Long clubId, String statusCode);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
+    @Query(
+            """
             select decision
             from DecisionRecord decision
             where decision.decisionRecordId = :decisionRecordId
@@ -29,7 +32,8 @@ public interface DecisionRecordRepository extends JpaRepository<DecisionRecord, 
             """)
     Optional<DecisionRecord> findForUpdate(Long decisionRecordId, Long clubId);
 
-    @Query("""
+    @Query(
+            """
             select decision
             from DecisionRecord decision
             where decision.clubId = :clubId
@@ -43,7 +47,8 @@ public interface DecisionRecordRepository extends JpaRepository<DecisionRecord, 
             """)
     List<DecisionRecord> findMemberFeed(Long clubId, Collection<String> statusCodes);
 
-    @Query("""
+    @Query(
+            """
             select count(decision)
             from DecisionRecord decision
             where decision.clubId = :clubId
@@ -54,7 +59,8 @@ public interface DecisionRecordRepository extends JpaRepository<DecisionRecord, 
             """)
     long countReviewDue(Long clubId, LocalDate today);
 
-    @Query("""
+    @Query(
+            """
             select decision
             from DecisionRecord decision
             where decision.clubId = :clubId
@@ -64,7 +70,8 @@ public interface DecisionRecordRepository extends JpaRepository<DecisionRecord, 
             """)
     List<DecisionRecord> findRecentConfirmed(Long clubId, Pageable pageable);
 
-    @Query("""
+    @Query(
+            """
             select decision
             from DecisionRecord decision
             where decision.clubId = :clubId

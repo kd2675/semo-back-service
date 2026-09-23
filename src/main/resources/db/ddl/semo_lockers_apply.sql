@@ -11,12 +11,15 @@ CREATE TABLE IF NOT EXISTS locker_resource (
     row_version INT NOT NULL DEFAULT 0,
     create_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     update_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+
     CONSTRAINT uk_locker_resource_club UNIQUE (locker_resource_id, club_id),
     CONSTRAINT uk_locker_resource_label UNIQUE (club_id, resource_label),
-    CONSTRAINT fk_locker_resource_club FOREIGN KEY (club_id) REFERENCES club(club_id),
+
+    CONSTRAINT fk_locker_resource_club FOREIGN KEY (club_id) REFERENCES club (club_id),
     CONSTRAINT ck_locker_resource_version CHECK (row_version >= 0),
+
     INDEX idx_locker_resource_feed (club_id, active, locker_resource_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 CREATE TABLE IF NOT EXISTS locker_allocation (
     locker_allocation_id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -38,22 +41,76 @@ CREATE TABLE IF NOT EXISTS locker_allocation (
     requested_ends_on DATE NULL,
     create_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     update_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+
     CONSTRAINT uk_locker_allocation_club UNIQUE (locker_allocation_id, club_id),
-    CONSTRAINT fk_locker_allocation_club FOREIGN KEY (club_id) REFERENCES club(club_id),
-    CONSTRAINT fk_locker_allocation_resource FOREIGN KEY (locker_resource_id, club_id) REFERENCES locker_resource(locker_resource_id, club_id),
-    CONSTRAINT fk_locker_allocation_claimant FOREIGN KEY (claimant_club_profile_id) REFERENCES club_profile(club_profile_id),
+    CONSTRAINT fk_locker_allocation_club FOREIGN KEY (club_id) REFERENCES club (club_id),
+
+    CONSTRAINT fk_locker_allocation_resource FOREIGN KEY (locker_resource_id, club_id) REFERENCES locker_resource (locker_resource_id, club_id),
+    CONSTRAINT fk_locker_allocation_claimant FOREIGN KEY (claimant_club_profile_id) REFERENCES club_profile (club_profile_id),
+
     CONSTRAINT ck_locker_allocation_version CHECK (row_version >= 0),
-    CONSTRAINT ck_locker_allocation_status CHECK (status_code IN ('WAITING','OFFERED','ASSIGNED','RENEWAL_PENDING','RETURN_PENDING','CLOSED','CANCELLED','REJECTED','OFFER_EXPIRED')),
-    CONSTRAINT ck_locker_allocation_waiting CHECK (status_code <> 'WAITING' OR (locker_resource_id IS NULL AND offer_due_at IS NULL AND proposed_ends_on IS NULL AND assigned_at IS NULL AND ends_on IS NULL)),
-    CONSTRAINT ck_locker_allocation_offer CHECK (status_code NOT IN ('OFFERED','OFFER_EXPIRED','ASSIGNED','RENEWAL_PENDING','RETURN_PENDING','CLOSED') OR (locker_resource_id IS NOT NULL AND offer_due_at IS NOT NULL AND proposed_ends_on IS NOT NULL)),
-    CONSTRAINT ck_locker_allocation_assigned CHECK (status_code NOT IN ('ASSIGNED','RENEWAL_PENDING','RETURN_PENDING','CLOSED') OR (assigned_at IS NOT NULL AND ends_on IS NOT NULL)),
-    CONSTRAINT ck_locker_allocation_renewal CHECK ((status_code = 'RENEWAL_PENDING' AND requested_ends_on IS NOT NULL AND requested_ends_on > ends_on) OR (status_code <> 'RENEWAL_PENDING' AND requested_ends_on IS NULL)),
+    CONSTRAINT ck_locker_allocation_status CHECK (
+        status_code IN (
+            'WAITING',
+            'OFFERED',
+            'ASSIGNED',
+            'RENEWAL_PENDING',
+            'RETURN_PENDING',
+            'CLOSED',
+            'CANCELLED',
+            'REJECTED',
+            'OFFER_EXPIRED'
+        )
+    ),
+    CONSTRAINT ck_locker_allocation_waiting CHECK (
+        status_code <> 'WAITING'
+        OR (
+            locker_resource_id IS NULL
+            AND offer_due_at IS NULL
+            AND proposed_ends_on IS NULL
+            AND assigned_at IS NULL
+            AND ends_on IS NULL
+        )
+    ),
+    CONSTRAINT ck_locker_allocation_offer CHECK (
+        status_code NOT IN (
+            'OFFERED',
+            'OFFER_EXPIRED',
+            'ASSIGNED',
+            'RENEWAL_PENDING',
+            'RETURN_PENDING',
+            'CLOSED'
+        )
+        OR (
+            locker_resource_id IS NOT NULL
+            AND offer_due_at IS NOT NULL
+            AND proposed_ends_on IS NOT NULL
+        )
+    ),
+    CONSTRAINT ck_locker_allocation_assigned CHECK (
+        status_code NOT IN ('ASSIGNED', 'RENEWAL_PENDING', 'RETURN_PENDING', 'CLOSED')
+        OR (
+            assigned_at IS NOT NULL
+            AND ends_on IS NOT NULL
+        )
+    ),
+    CONSTRAINT ck_locker_allocation_renewal CHECK (
+        (
+            status_code = 'RENEWAL_PENDING'
+            AND requested_ends_on IS NOT NULL
+            AND requested_ends_on > ends_on
+        )
+        OR (
+            status_code <> 'RENEWAL_PENDING'
+            AND requested_ends_on IS NULL
+        )
+    ),
     INDEX idx_locker_allocation_fifo (club_id, status_code, queued_at, locker_allocation_id),
     INDEX idx_locker_allocation_owner (club_id, claimant_club_profile_id, status_code),
     INDEX idx_locker_allocation_holder (club_id, locker_resource_id, status_code),
     INDEX idx_locker_allocation_offer_due (club_id, status_code, offer_due_at),
     INDEX idx_locker_allocation_term_due (club_id, status_code, ends_on)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 CREATE TABLE IF NOT EXISTS locker_event (
     actor_mode VARCHAR(10) NULL COMMENT 'USER/ADMIN; NULL means historical mode unknown',
@@ -87,21 +144,71 @@ CREATE TABLE IF NOT EXISTS locker_event (
     row_version INT NOT NULL DEFAULT 0,
     create_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     update_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+
     CONSTRAINT uk_locker_event_club UNIQUE (locker_event_id, club_id),
     CONSTRAINT uk_locker_event_source UNIQUE (locker_event_id, locker_allocation_id, club_id),
-    CONSTRAINT fk_locker_event_club FOREIGN KEY (club_id) REFERENCES club(club_id),
-    CONSTRAINT fk_locker_event_allocation FOREIGN KEY (locker_allocation_id, club_id) REFERENCES locker_allocation(locker_allocation_id, club_id),
-    CONSTRAINT fk_locker_event_resource FOREIGN KEY (locker_resource_id, club_id) REFERENCES locker_resource(locker_resource_id, club_id),
-    CONSTRAINT fk_locker_event_source FOREIGN KEY (source_event_id, locker_allocation_id, club_id) REFERENCES locker_event(locker_event_id, locker_allocation_id, club_id),
-    CONSTRAINT fk_locker_event_actor FOREIGN KEY (actor_club_profile_id) REFERENCES club_profile(club_profile_id),
-    CONSTRAINT fk_locker_event_claimant FOREIGN KEY (claimant_club_profile_id) REFERENCES club_profile(club_profile_id),
-    CONSTRAINT ck_locker_event_version CHECK (row_version >= 0 AND (resource_version IS NULL OR resource_version >= 0)),
-    CONSTRAINT ck_locker_event_action CHECK (action_code IN ('CREATE_RESOURCE','UPDATE_RESOURCE','REQUEST','OFFER','CANCEL_REQUEST','REJECT_REQUEST','ACCEPT','DECLINE','CANCEL_OFFER','EXPIRE_OFFER','REQUEST_RENEWAL','APPROVE_RENEWAL','REJECT_RENEWAL','REQUEST_RETURN','CONFIRM_EMPTY')),
-    CONSTRAINT ck_locker_event_scope CHECK ((action_code IN ('CREATE_RESOURCE','UPDATE_RESOURCE') AND locker_allocation_id IS NULL AND claimant_club_profile_id IS NULL AND locker_resource_id IS NOT NULL AND source_event_id IS NULL) OR (action_code = 'REQUEST' AND locker_allocation_id IS NOT NULL AND claimant_club_profile_id IS NOT NULL AND locker_resource_id IS NULL AND source_event_id IS NULL) OR (action_code NOT IN ('CREATE_RESOURCE','UPDATE_RESOURCE','REQUEST') AND locker_allocation_id IS NOT NULL AND claimant_club_profile_id IS NOT NULL AND source_event_id IS NOT NULL)),
+
+    CONSTRAINT fk_locker_event_club FOREIGN KEY (club_id) REFERENCES club (club_id),
+    CONSTRAINT fk_locker_event_allocation FOREIGN KEY (locker_allocation_id, club_id) REFERENCES locker_allocation (locker_allocation_id, club_id),
+
+    CONSTRAINT fk_locker_event_resource FOREIGN KEY (locker_resource_id, club_id) REFERENCES locker_resource (locker_resource_id, club_id),
+    CONSTRAINT fk_locker_event_source FOREIGN KEY (source_event_id, locker_allocation_id, club_id) REFERENCES locker_event (locker_event_id, locker_allocation_id, club_id),
+
+    CONSTRAINT fk_locker_event_actor FOREIGN KEY (actor_club_profile_id) REFERENCES club_profile (club_profile_id),
+    CONSTRAINT fk_locker_event_claimant FOREIGN KEY (claimant_club_profile_id) REFERENCES club_profile (club_profile_id),
+
+    CONSTRAINT ck_locker_event_version CHECK (
+        row_version >= 0
+        AND (
+            resource_version IS NULL
+            OR resource_version >= 0
+        )
+    ),
+    CONSTRAINT ck_locker_event_action CHECK (
+        action_code IN (
+            'CREATE_RESOURCE',
+            'UPDATE_RESOURCE',
+            'REQUEST',
+            'OFFER',
+            'CANCEL_REQUEST',
+            'REJECT_REQUEST',
+            'ACCEPT',
+            'DECLINE',
+            'CANCEL_OFFER',
+            'EXPIRE_OFFER',
+            'REQUEST_RENEWAL',
+            'APPROVE_RENEWAL',
+            'REJECT_RENEWAL',
+            'REQUEST_RETURN',
+            'CONFIRM_EMPTY'
+        )
+    ),
+    CONSTRAINT ck_locker_event_scope CHECK (
+        (
+            action_code IN ('CREATE_RESOURCE', 'UPDATE_RESOURCE')
+            AND locker_allocation_id IS NULL
+            AND claimant_club_profile_id IS NULL
+            AND locker_resource_id IS NOT NULL
+            AND source_event_id IS NULL
+        )
+        OR (
+            action_code = 'REQUEST'
+            AND locker_allocation_id IS NOT NULL
+            AND claimant_club_profile_id IS NOT NULL
+            AND locker_resource_id IS NULL
+            AND source_event_id IS NULL
+        )
+        OR (
+            action_code NOT IN ('CREATE_RESOURCE', 'UPDATE_RESOURCE', 'REQUEST')
+            AND locker_allocation_id IS NOT NULL
+            AND claimant_club_profile_id IS NOT NULL
+            AND source_event_id IS NOT NULL
+        )
+    ),
     INDEX idx_locker_event_history (locker_allocation_id, locker_event_id),
     INDEX idx_locker_event_resource (locker_resource_id, locker_event_id),
     INDEX idx_locker_event_latest (locker_allocation_id, action_code, locker_event_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 CREATE TABLE IF NOT EXISTS locker_operation (
     locker_operation_id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -112,8 +219,10 @@ CREATE TABLE IF NOT EXISTS locker_operation (
     locker_event_id BIGINT NOT NULL,
     create_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     update_date DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+
     CONSTRAINT uk_locker_operation_key UNIQUE (club_id, operation_key),
-    CONSTRAINT fk_locker_operation_club FOREIGN KEY (club_id) REFERENCES club(club_id),
-    CONSTRAINT fk_locker_operation_actor FOREIGN KEY (actor_club_profile_id) REFERENCES club_profile(club_profile_id),
-    CONSTRAINT fk_locker_operation_event FOREIGN KEY (locker_event_id, club_id) REFERENCES locker_event(locker_event_id, club_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    CONSTRAINT fk_locker_operation_club FOREIGN KEY (club_id) REFERENCES club (club_id),
+
+    CONSTRAINT fk_locker_operation_actor FOREIGN KEY (actor_club_profile_id) REFERENCES club_profile (club_profile_id),
+    CONSTRAINT fk_locker_operation_event FOREIGN KEY (locker_event_id, club_id) REFERENCES locker_event (locker_event_id, club_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;

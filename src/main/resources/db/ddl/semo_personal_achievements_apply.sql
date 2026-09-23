@@ -17,7 +17,12 @@ CREATE TABLE IF NOT EXISTS personal_achievement (
     evidence_label VARCHAR(150) NOT NULL,
     criteria_version INT NOT NULL,
     earned_at DATETIME(6) NOT NULL,
+
     CONSTRAINT uk_personal_achievement_owner_challenge UNIQUE (profile_id, challenge_id),
-    CONSTRAINT fk_personal_achievement_profile FOREIGN KEY (profile_id) REFERENCES profile_user(profile_id),
-    CONSTRAINT ck_personal_achievement_threshold CHECK (target_value > 0 AND earned_value >= target_value)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    CONSTRAINT fk_personal_achievement_profile FOREIGN KEY (profile_id) REFERENCES profile_user (profile_id),
+
+    CONSTRAINT ck_personal_achievement_threshold CHECK (
+        target_value > 0
+        AND earned_value >= target_value
+    )
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;

@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.feature.schedule.biz.ClubScheduleAttendanceService;
 import semo.back.service.feature.schedule.biz.ClubScheduleService;
@@ -29,6 +30,7 @@ import semo.back.service.feature.schedule.vo.UpdateScheduleEventAttendanceReques
 import semo.back.service.feature.schedule.vo.UpdateScheduleEventParticipationRequest;
 import semo.back.service.feature.schedule.vo.UpsertScheduleEventRequest;
 import semo.back.service.feature.schedule.vo.UpsertScheduleVoteRequest;
+
 import web.common.core.response.base.dto.ResponseDataDTO;
 
 @RequirePrincipalRole
@@ -44,36 +46,31 @@ public class ClubScheduleController {
             @PathVariable Long clubId,
             @RequestParam(required = false) Integer year,
             @RequestParam(required = false) Integer month,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         return ResponseDataDTO.of(
-                clubScheduleService.getClubSchedule(clubId, requireUserKey(userContext), year, month),
-                "캘린더 조회 성공"
-        );
+                clubScheduleService.getClubSchedule(
+                        clubId, requireUserKey(userContext), year, month),
+                "캘린더 조회 성공");
     }
 
     @GetMapping("/events/{eventId}")
     public ResponseDataDTO<ScheduleEventDetailResponse> getScheduleEventDetail(
-            @PathVariable Long clubId,
-            @PathVariable Long eventId,
-            UserContext userContext
-    ) {
+            @PathVariable Long clubId, @PathVariable Long eventId, UserContext userContext) {
         return ResponseDataDTO.of(
-                clubScheduleService.getScheduleEventDetail(clubId, eventId, requireUserKey(userContext)),
-                "일정 상세 조회 성공"
-        );
+                clubScheduleService.getScheduleEventDetail(
+                        clubId, eventId, requireUserKey(userContext)),
+                "일정 상세 조회 성공");
     }
 
     @PostMapping("/events")
     public ResponseDataDTO<ScheduleEventUpsertResponse> createScheduleEvent(
             @PathVariable Long clubId,
             @Valid @RequestBody UpsertScheduleEventRequest request,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         return ResponseDataDTO.of(
-                clubScheduleService.createScheduleEvent(clubId, requireUserKey(userContext), request),
-                "일정 생성 성공"
-        );
+                clubScheduleService.createScheduleEvent(
+                        clubId, requireUserKey(userContext), request),
+                "일정 생성 성공");
     }
 
     @PutMapping("/events/{eventId}")
@@ -81,21 +78,18 @@ public class ClubScheduleController {
             @PathVariable Long clubId,
             @PathVariable Long eventId,
             @Valid @RequestBody UpsertScheduleEventRequest request,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         return ResponseDataDTO.of(
-                clubScheduleService.updateScheduleEvent(clubId, eventId, requireUserKey(userContext), request),
-                "일정 수정 성공"
-        );
+                clubScheduleService.updateScheduleEvent(
+                        clubId, eventId, requireUserKey(userContext), request),
+                "일정 수정 성공");
     }
 
     @DeleteMapping("/events/{eventId}")
     public ResponseDataDTO<Void> deleteScheduleEvent(
-            @PathVariable Long clubId,
-            @PathVariable Long eventId,
-            UserContext userContext
-    ) {
+            @PathVariable Long clubId, @PathVariable Long eventId, UserContext userContext) {
         clubScheduleService.deleteScheduleEvent(clubId, eventId, requireUserKey(userContext));
+
         return ResponseDataDTO.of(null, "일정 삭제 성공");
     }
 
@@ -104,39 +98,29 @@ public class ClubScheduleController {
             @PathVariable Long clubId,
             @PathVariable Long eventId,
             @Valid @RequestBody UpdateScheduleEventParticipationRequest request,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         return ResponseDataDTO.of(
-                clubScheduleService.updateScheduleEventParticipation(clubId, eventId, requireUserKey(userContext), request),
-                "일정 참석 상태 저장 성공"
-        );
+                clubScheduleService.updateScheduleEventParticipation(
+                        clubId, eventId, requireUserKey(userContext), request),
+                "일정 참석 상태 저장 성공");
     }
 
     @GetMapping("/attendance/summary")
     public ResponseDataDTO<ClubScheduleAttendanceSummaryResponse> getScheduleAttendanceSummary(
-            @PathVariable Long clubId,
-            UserContext userContext
-    ) {
+            @PathVariable Long clubId, UserContext userContext) {
         return ResponseDataDTO.of(
-                clubScheduleAttendanceService.getAttendanceSummary(clubId, requireUserKey(userContext)),
-                "일정 출석 요약 조회 성공"
-        );
+                clubScheduleAttendanceService.getAttendanceSummary(
+                        clubId, requireUserKey(userContext)),
+                "일정 출석 요약 조회 성공");
     }
 
     @GetMapping("/events/{eventId}/attendance")
     public ResponseDataDTO<ScheduleEventAttendanceResponse> getScheduleEventAttendance(
-            @PathVariable Long clubId,
-            @PathVariable Long eventId,
-            UserContext userContext
-    ) {
+            @PathVariable Long clubId, @PathVariable Long eventId, UserContext userContext) {
         return ResponseDataDTO.of(
                 clubScheduleAttendanceService.getEventAttendance(
-                        clubId,
-                        eventId,
-                        requireUserKey(userContext)
-                ),
-                "일정 출석 현황 조회 성공"
-        );
+                        clubId, eventId, requireUserKey(userContext)),
+                "일정 출석 현황 조회 성공");
     }
 
     @PutMapping("/events/{eventId}/attendance/{clubProfileId}")
@@ -145,42 +129,31 @@ public class ClubScheduleController {
             @PathVariable Long eventId,
             @PathVariable Long clubProfileId,
             @Valid @RequestBody UpdateScheduleEventAttendanceRequest request,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         return ResponseDataDTO.of(
                 clubScheduleAttendanceService.updateEventAttendance(
-                        clubId,
-                        eventId,
-                        clubProfileId,
-                        requireUserKey(userContext),
-                        request
-                ),
-                "일정 출석 상태 저장 성공"
-        );
+                        clubId, eventId, clubProfileId, requireUserKey(userContext), request),
+                "일정 출석 상태 저장 성공");
     }
 
     @GetMapping("/votes/{voteId}")
     public ResponseDataDTO<ScheduleVoteDetailResponse> getScheduleVoteDetail(
-            @PathVariable Long clubId,
-            @PathVariable Long voteId,
-            UserContext userContext
-    ) {
+            @PathVariable Long clubId, @PathVariable Long voteId, UserContext userContext) {
         return ResponseDataDTO.of(
-                clubScheduleService.getScheduleVoteDetail(clubId, voteId, requireUserKey(userContext)),
-                "투표 상세 조회 성공"
-        );
+                clubScheduleService.getScheduleVoteDetail(
+                        clubId, voteId, requireUserKey(userContext)),
+                "투표 상세 조회 성공");
     }
 
     @PostMapping("/votes")
     public ResponseDataDTO<ScheduleVoteUpsertResponse> createScheduleVote(
             @PathVariable Long clubId,
             @Valid @RequestBody UpsertScheduleVoteRequest request,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         return ResponseDataDTO.of(
-                clubScheduleService.createScheduleVote(clubId, requireUserKey(userContext), request),
-                "투표 생성 성공"
-        );
+                clubScheduleService.createScheduleVote(
+                        clubId, requireUserKey(userContext), request),
+                "투표 생성 성공");
     }
 
     @PutMapping("/votes/{voteId}")
@@ -188,21 +161,18 @@ public class ClubScheduleController {
             @PathVariable Long clubId,
             @PathVariable Long voteId,
             @Valid @RequestBody UpsertScheduleVoteRequest request,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         return ResponseDataDTO.of(
-                clubScheduleService.updateScheduleVote(clubId, voteId, requireUserKey(userContext), request),
-                "투표 수정 성공"
-        );
+                clubScheduleService.updateScheduleVote(
+                        clubId, voteId, requireUserKey(userContext), request),
+                "투표 수정 성공");
     }
 
     @DeleteMapping("/votes/{voteId}")
     public ResponseDataDTO<Void> deleteScheduleVote(
-            @PathVariable Long clubId,
-            @PathVariable Long voteId,
-            UserContext userContext
-    ) {
+            @PathVariable Long clubId, @PathVariable Long voteId, UserContext userContext) {
         clubScheduleService.deleteScheduleVote(clubId, voteId, requireUserKey(userContext));
+
         return ResponseDataDTO.of(null, "투표 삭제 성공");
     }
 
@@ -211,31 +181,26 @@ public class ClubScheduleController {
             @PathVariable Long clubId,
             @PathVariable Long voteId,
             @Valid @RequestBody SubmitScheduleVoteSelectionRequest request,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         return ResponseDataDTO.of(
-                clubScheduleService.submitScheduleVoteSelection(clubId, voteId, requireUserKey(userContext), request),
-                "투표 저장 성공"
-        );
+                clubScheduleService.submitScheduleVoteSelection(
+                        clubId, voteId, requireUserKey(userContext), request),
+                "투표 저장 성공");
     }
 
     @PutMapping("/votes/{voteId}/close")
     public ResponseDataDTO<ScheduleVoteDetailResponse> closeScheduleVote(
-            @PathVariable Long clubId,
-            @PathVariable Long voteId,
-            UserContext userContext
-    ) {
+            @PathVariable Long clubId, @PathVariable Long voteId, UserContext userContext) {
         return ResponseDataDTO.of(
                 clubScheduleService.closeScheduleVote(clubId, voteId, requireUserKey(userContext)),
-                "투표 종료 성공"
-        );
+                "투표 종료 성공");
     }
 
     private String requireUserKey(UserContext userContext) {
         if (userContext == null || !StringUtils.hasText(userContext.getUserKey())) {
             throw new SemoException.UnauthorizedException("Login required");
         }
+
         return userContext.getUserKey();
     }
-
 }

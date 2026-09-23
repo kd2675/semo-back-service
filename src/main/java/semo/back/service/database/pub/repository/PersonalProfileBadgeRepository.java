@@ -16,7 +16,8 @@ public interface PersonalProfileBadgeRepository extends Repository<PersonalProfi
     @Query("delete from PersonalProfileBadge b where b.profileId = :profileId")
     void deleteByProfileId(Long profileId);
 
-    @Query("""
+    @Query(
+            """
             select new semo.back.service.database.pub.repository.ProfileBadgeRow(
                 b.profileId, b.displayOrder, a.challengeId, a.title, a.category, a.tier)
             from PersonalProfileBadge b, PersonalAchievement a
@@ -25,14 +26,16 @@ public interface PersonalProfileBadgeRepository extends Repository<PersonalProfi
             """)
     List<ProfileBadgeRow> findPublicBadges(Collection<Long> profileIds);
 
-    @Query("""
+    @Query(
+            """
             select new semo.back.service.database.pub.repository.ProfileBadgeOwnerRow(p.clubProfileId, m.profileId)
             from ClubProfile p, ClubMember m
             where p.clubProfileId in :ids and p.clubMemberId = m.clubMemberId
             """)
     List<ProfileBadgeOwnerRow> findClubProfileOwners(Collection<Long> ids);
 
-    @Query("""
+    @Query(
+            """
             select new semo.back.service.database.pub.repository.ProfileBadgeOwnerRow(m.clubMemberId, m.profileId)
             from ClubMember m where m.clubMemberId in :ids
             """)

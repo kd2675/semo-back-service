@@ -48,29 +48,60 @@ public class PublicClubDiscoveryService {
 
     public PublicClubPageResponse search(String query, int page, ClubDiscoveryFilter criteria) {
         String normalized = query == null ? "" : query.trim().replaceAll("\\s+", " ");
+
         if (normalized.length() > 100 || page < 0 || page > 10000) {
             throw new SemoException.ValidationException("검색어는 100자 이내이며 올바른 페이지를 선택해야 합니다.");
         }
         if (!normalized.isEmpty() && normalized.split(" ").length > 10) {
             throw new SemoException.ValidationException("검색어는 최대 10개 단어로 입력해주세요.");
         }
+
         var filter = criteria.normalized(regions);
-        Sort sort = "NAME".equals(filter.sort()) ? Sort.by("name").ascending().and(Sort.by("clubId").descending())
-                : Sort.by("createDate", "clubId").descending();
-        var results = clubs.findAll(ClubDiscoverySearch.matching(normalized, filter), PageRequest.of(page, 12, sort));
+        Sort sort =
+                "NAME".equals(filter.sort())
+                        ? Sort.by("name").ascending().and(Sort.by("clubId").descending())
+                        : Sort.by("createDate", "clubId").descending();
+        var results =
+                clubs.findAll(
+                        ClubDiscoverySearch.matching(normalized, filter),
+                        PageRequest.of(page, 12, sort));
         var ids = results.stream().map(Club::getClubId).toList();
         var activityTags = ids.isEmpty() ? List.<ClubActivityTag>of() : tags.findByClubIdIn(ids);
         var memberCounts = activeMemberCounts(ids);
-        var tagsByClub = activityTags.stream().collect(Collectors.groupingBy(ClubActivityTag::getClubId,
-                Collectors.mapping(ClubActivityTag::getTagKey, Collectors.toList())));
+        var tagsByClub =
+                activityTags.stream()
+                        .collect(
+                                Collectors.groupingBy(
+                                        ClubActivityTag::getClubId,
+                                        Collectors.mapping(
+                                                ClubActivityTag::getTagKey, Collectors.toList())));
         Map<Long, String> themeKeys = new HashMap<>();
-        if (!ids.isEmpty()) appearances.findAllById(ids)
-                .forEach(appearance -> themeKeys.put(appearance.getClubId(), appearance.getThemeKey()));
-        var summaries = results.stream().map(club -> summary(club,
-                tagsByClub.getOrDefault(club.getClubId(), List.of()),
-                memberCounts.getOrDefault(club.getClubId(), 0),
-                themeKeys.getOrDefault(club.getClubId(), ClubThemeCatalog.DEFAULT_THEME))).toList();
-        return new PublicClubPageResponse(normalized, page, results.getTotalElements(), results.hasNext(), summaries);
+
+        if (!ids.isEmpty()) {
+            appearances
+                    .findAllById(ids)
+                    .forEach(
+                            appearance ->
+                                    themeKeys.put(
+                                            appearance.getClubId(), appearance.getThemeKey()));
+        }
+
+        var summaries =
+                results.stream()
+                        .map(
+                                club ->
+                                        summary(
+                                                club,
+                                                tagsByClub.getOrDefault(
+                                                        club.getClubId(), List.of()),
+                                                memberCounts.getOrDefault(club.getClubId(), 0),
+                                                themeKeys.getOrDefault(
+                                                        club.getClubId(),
+                                                        ClubThemeCatalog.DEFAULT_THEME)))
+                        .toList();
+
+        return new PublicClubPageResponse(
+                normalized, page, results.getTotalElements(), results.hasNext(), summaries);
     }
 
     /**
@@ -80,33 +111,73 @@ public class PublicClubDiscoveryService {
      */
     public PublicClubSummaryResponse getByNumber(String value) {
         String number = ClubNumberService.normalize(value);
-        if (number == null) throw new SemoException.ValidationException("모임 고유 번호 16자리를 입력해주세요.");
-        Long clubId = numbers.findByPublicNumber(number).map(ClubPublicNumber::getClubId)
-                .orElseThrow(() -> new SemoException.ResourceNotFoundException("공개 모임", "clubNumber", number));
+
+        if (number == null) {
+            throw new SemoException.ValidationException("모임 고유 번호 16자리를 입력해주세요.");
+        }
+
+        Long clubId =
+                numbers.findByPublicNumber(number)
+                        .map(ClubPublicNumber::getClubId)
+                        .orElseThrow(
+                                () ->
+                                        new SemoException.ResourceNotFoundException(
+                                                "공개 모임", "clubNumber", number));
+
         return get(clubId);
     }
 
     public PublicClubSummaryResponse get(Long clubId) {
-        var club = clubs.findById(clubId).filter(Club::isActive)
-                .filter(item -> "PUBLIC".equals(item.getVisibilityStatus()))
-                .orElseThrow(() -> new SemoException.ResourceNotFoundException("공개 모임", "clubId", clubId));
-        return summary(club, tags.findByClubIdIn(List.of(clubId)).stream().map(ClubActivityTag::getTagKey).toList(),
+        var club =
+                clubs.findById(clubId)
+                        .filter(Club::isActive)
+                        .filter(item -> "PUBLIC".equals(item.getVisibilityStatus()))
+                        .orElseThrow(
+                                () ->
+                                        new SemoException.ResourceNotFoundException(
+                                                "공개 모임", "clubId", clubId));
+
+        return summary(
+                club,
+                tags.findByClubIdIn(List.of(clubId)).stream()
+                        .map(ClubActivityTag::getTagKey)
+                        .toList(),
                 activeMemberCounts(List.of(clubId)).getOrDefault(clubId, 0),
-                appearances.findById(clubId).map(ClubAppearance::getThemeKey).orElse(ClubThemeCatalog.DEFAULT_THEME));
+                appearances
+                        .findById(clubId)
+                        .map(ClubAppearance::getThemeKey)
+                        .orElse(ClubThemeCatalog.DEFAULT_THEME));
     }
 
     private Map<Long, Integer> activeMemberCounts(List<Long> ids) {
-        if (ids.isEmpty()) return Map.of();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+
         Map<Long, Integer> counts = new HashMap<>();
+
         members.countMembersByClubIdInAndMembershipStatus(ids, "ACTIVE")
                 .forEach(row -> counts.put(row.getClubId(), Math.toIntExact(row.getMemberCount())));
+
         return counts;
     }
 
-    private PublicClubSummaryResponse summary(Club club, List<String> activityTags, int memberCount, String themeKey) {
-        return new PublicClubSummaryResponse(club.getClubId(), club.getName(), club.getDescription(),
-                club.getActivityCategory(), activityTags, club.getRegionLabel(), club.getMembershipPolicy(), memberCount,
-                imageUrls.resolveImageUrl(club.getImageFileName()), imageUrls.resolveThumbnailUrl(club.getImageFileName()), themeKey,
-                club.getSummary(), club.getAffiliationType(), ClubParticipationInfo.from(club));
+    private PublicClubSummaryResponse summary(
+            Club club, List<String> activityTags, int memberCount, String themeKey) {
+        return new PublicClubSummaryResponse(
+                club.getClubId(),
+                club.getName(),
+                club.getDescription(),
+                club.getActivityCategory(),
+                activityTags,
+                club.getRegionLabel(),
+                club.getMembershipPolicy(),
+                memberCount,
+                imageUrls.resolveImageUrl(club.getImageFileName()),
+                imageUrls.resolveThumbnailUrl(club.getImageFileName()),
+                themeKey,
+                club.getSummary(),
+                club.getAffiliationType(),
+                ClubParticipationInfo.from(club));
     }
 }

@@ -19,6 +19,4 @@ public record ClubFinancePaymentResponse(
         boolean overdue,
         String paidAt,
         String paidAtLabel,
-        String note
-) {
-}
+        String note) {}

@@ -12,6 +12,4 @@ public record ClubScheduleVoteSummaryResponse(
         int waitingCount,
         int ongoingCount,
         int closedCount,
-        List<ClubPollSummaryResponse> polls
-) {
-}
+        List<ClubPollSummaryResponse> polls) {}

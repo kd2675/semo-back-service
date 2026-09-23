@@ -12,11 +12,13 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.feature.bracket.biz.ClubBracketService;
 import semo.back.service.feature.bracket.vo.BracketDetailResponse;
 import semo.back.service.feature.bracket.vo.ClubAdminBracketHomeResponse;
 import semo.back.service.feature.bracket.vo.ReviewBracketRequest;
+
 import web.common.core.response.base.dto.ResponseDataDTO;
 
 @RequirePrincipalRole
@@ -28,13 +30,10 @@ public class ClubBracketAdminController {
 
     @GetMapping("/admin/more/brackets")
     public ResponseDataDTO<ClubAdminBracketHomeResponse> getAdminBracketHome(
-            @PathVariable Long clubId,
-            UserContext userContext
-    ) {
+            @PathVariable Long clubId, UserContext userContext) {
         return ResponseDataDTO.of(
                 clubBracketService.getAdminBracketHome(clubId, requireUserKey(userContext)),
-                "대진표 관리자 홈 조회 성공"
-        );
+                "대진표 관리자 홈 조회 성공");
     }
 
     @PutMapping("/admin/more/brackets/{bracketRecordId}/review")
@@ -42,21 +41,20 @@ public class ClubBracketAdminController {
             @PathVariable Long clubId,
             @PathVariable Long bracketRecordId,
             @Valid @RequestBody ReviewBracketRequest request,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         return ResponseDataDTO.of(
-                clubBracketService.reviewBracket(clubId, bracketRecordId, requireUserKey(userContext), request),
-                "대진표 승인 검토 성공"
-        );
+                clubBracketService.reviewBracket(
+                        clubId, bracketRecordId, requireUserKey(userContext), request),
+                "대진표 승인 검토 성공");
     }
 
     @DeleteMapping("/admin/more/brackets/{bracketRecordId}")
     public ResponseDataDTO<Void> deleteBracket(
             @PathVariable Long clubId,
             @PathVariable Long bracketRecordId,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         clubBracketService.deleteBracket(clubId, bracketRecordId, requireUserKey(userContext));
+
         return ResponseDataDTO.of(null, "대진표 삭제 성공");
     }
 
@@ -64,7 +62,7 @@ public class ClubBracketAdminController {
         if (userContext == null || !StringUtils.hasText(userContext.getUserKey())) {
             throw new SemoException.UnauthorizedException("Login required");
         }
+
         return userContext.getUserKey();
     }
-
 }

@@ -11,13 +11,19 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "todo_item", uniqueConstraints = @jakarta.persistence.UniqueConstraint(name = "uk_todo_item_recurrence_source", columnNames = "recurrence_source_todo_item_id"))
+@Table(
+        name = "todo_item",
+        uniqueConstraints =
+                @jakarta.persistence.UniqueConstraint(
+                        name = "uk_todo_item_recurrence_source",
+                        columnNames = "recurrence_source_todo_item_id"))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor
@@ -110,9 +116,18 @@ public class TodoItem extends CommonDateEntity {
     @Column(name = "next_occurrence_at")
     private LocalDateTime nextOccurrenceAt;
 
-    public void anchorRecurrence(Integer day) { recurrenceAnchorDay = day; }
-    public void scheduleNextOccurrence(LocalDateTime value) { nextOccurrenceAt = value; }
-    public void stopRecurrence() { recurrenceFrequency = "NONE"; nextOccurrenceAt = null; }
+    public void anchorRecurrence(Integer day) {
+        recurrenceAnchorDay = day;
+    }
+
+    public void scheduleNextOccurrence(LocalDateTime value) {
+        nextOccurrenceAt = value;
+    }
+
+    public void stopRecurrence() {
+        recurrenceFrequency = "NONE";
+        nextOccurrenceAt = null;
+    }
 
     @Column(name = "recurrence_end_date")
     private LocalDate recurrenceEndDate;

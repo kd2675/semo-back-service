@@ -20,6 +20,4 @@ public record ClubFinanceUserObligationResponse(
         Long linkedScheduleEventId,
         String linkedScheduleEventTitle,
         String recurrenceLabel,
-        ClubFinancePaymentResponse payment
-) {
-}
+        ClubFinancePaymentResponse payment) {}

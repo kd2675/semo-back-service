@@ -97,8 +97,11 @@ public enum ClubCapability {
     QUALIFICATION_VIEW("ACTIVITY_QUALIFICATION"),
     QUALIFICATION_MANAGE("ACTIVITY_QUALIFICATION");
 
-    private static final Map<String, ClubCapability> BY_KEY = Arrays.stream(values())
-            .collect(Collectors.toUnmodifiableMap(ClubCapability::permissionKey, Function.identity()));
+    private static final Map<String, ClubCapability> BY_KEY =
+            Arrays.stream(values())
+                    .collect(
+                            Collectors.toUnmodifiableMap(
+                                    ClubCapability::permissionKey, Function.identity()));
 
     private final String featureKey;
 

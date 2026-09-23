@@ -11,10 +11,12 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.feature.club.biz.ClubJoinRequestService;
 import semo.back.service.feature.club.vo.ClubJoinActionResponse;
 import semo.back.service.feature.club.vo.SubmitClubJoinRequestRequest;
+
 import web.common.core.response.base.dto.ResponseDataDTO;
 
 @RequirePrincipalRole
@@ -28,30 +30,26 @@ public class ClubJoinRequestController {
     public ResponseDataDTO<ClubJoinActionResponse> submitJoinRequest(
             @PathVariable Long clubId,
             @Valid @RequestBody(required = false) SubmitClubJoinRequestRequest request,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         return ResponseDataDTO.of(
-                clubJoinRequestService.submitJoinRequest(clubId, requireUserKey(userContext), request),
-                "가입 신청 처리 성공"
-        );
+                clubJoinRequestService.submitJoinRequest(
+                        clubId, requireUserKey(userContext), request),
+                "가입 신청 처리 성공");
     }
 
     @DeleteMapping("/me")
     public ResponseDataDTO<ClubJoinActionResponse> cancelMyJoinRequest(
-            @PathVariable Long clubId,
-            UserContext userContext
-    ) {
+            @PathVariable Long clubId, UserContext userContext) {
         return ResponseDataDTO.of(
                 clubJoinRequestService.cancelMyJoinRequest(clubId, requireUserKey(userContext)),
-                "가입 신청 취소 성공"
-        );
+                "가입 신청 취소 성공");
     }
 
     private String requireUserKey(UserContext userContext) {
         if (userContext == null || !StringUtils.hasText(userContext.getUserKey())) {
             throw new SemoException.UnauthorizedException("Login required");
         }
+
         return userContext.getUserKey();
     }
-
 }

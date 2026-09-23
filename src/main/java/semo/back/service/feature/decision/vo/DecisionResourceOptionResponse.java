@@ -5,6 +5,4 @@ public record DecisionResourceOptionResponse(
         Long resourceId,
         String title,
         String statusLabel,
-        String targetPath
-) {
-}
+        String targetPath) {}

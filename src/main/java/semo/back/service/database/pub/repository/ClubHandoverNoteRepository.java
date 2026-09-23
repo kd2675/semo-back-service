@@ -7,10 +7,12 @@ import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+
 import semo.back.service.database.pub.entity.ClubHandoverNote;
 
 public interface ClubHandoverNoteRepository extends JpaRepository<ClubHandoverNote, Long> {
-    @Query("""
+    @Query(
+            """
             select note from ClubHandoverNote note
             where note.clubId = :clubId and note.deleted = false and note.statusCode <> 'DRAFT'
             and (note.clubPositionId in :positionIds or (:includeAssigned = true and note.assignedClubProfileId = :profileId))
@@ -19,10 +21,17 @@ public interface ClubHandoverNoteRepository extends JpaRepository<ClubHandoverNo
                 or lower(note.content) like lower(concat('%', :query, '%')))
             order by note.clubHandoverNoteId desc
             """)
-    org.springframework.data.domain.Slice<ClubHandoverNote> findPositionTimeline(Long clubId, List<Long> positionIds,
-            Long termId, String query, boolean includeAssigned, Long profileId, org.springframework.data.domain.Pageable pageable);
+    org.springframework.data.domain.Slice<ClubHandoverNote> findPositionTimeline(
+            Long clubId,
+            List<Long> positionIds,
+            Long termId,
+            String query,
+            boolean includeAssigned,
+            Long profileId,
+            org.springframework.data.domain.Pageable pageable);
 
-    @Query("""
+    @Query(
+            """
             select note
             from ClubHandoverNote note
             where note.clubId = :clubId
@@ -41,12 +50,11 @@ public interface ClubHandoverNoteRepository extends JpaRepository<ClubHandoverNo
     List<ClubHandoverNote> findFeed(Long clubId, Long termId);
 
     Optional<ClubHandoverNote> findByClubHandoverNoteIdAndClubIdAndDeletedFalse(
-            Long clubHandoverNoteId,
-            Long clubId
-    );
+            Long clubHandoverNoteId, Long clubId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
+    @Query(
+            """
             select note
             from ClubHandoverNote note
             where note.clubHandoverNoteId = :clubHandoverNoteId

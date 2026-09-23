@@ -5,6 +5,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
 import semo.back.service.database.pub.entity.Club;
 import semo.back.service.database.pub.entity.ClubMember;
 import semo.back.service.database.pub.entity.ClubProfile;
@@ -27,20 +28,15 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class ClubAccessResolverTest {
 
-    @Mock
-    private ClubRepository clubRepository;
+    @Mock private ClubRepository clubRepository;
 
-    @Mock
-    private ClubMemberRepository clubMemberRepository;
+    @Mock private ClubMemberRepository clubMemberRepository;
 
-    @Mock
-    private ClubProfileRepository clubProfileRepository;
+    @Mock private ClubProfileRepository clubProfileRepository;
 
-    @Mock
-    private ProfileUserRepository profileUserRepository;
+    @Mock private ProfileUserRepository profileUserRepository;
 
-    @InjectMocks
-    private ClubAccessResolver clubAccessResolver;
+    @InjectMocks private ClubAccessResolver clubAccessResolver;
 
     @Test
     void requireActiveMember_existingClubProfile_returnsAccessWithoutWrite() {
@@ -48,12 +44,15 @@ class ClubAccessResolverTest {
         Club club = club();
         ClubMember membership = membership();
         ClubProfile clubProfile = clubProfile();
-        when(profileUserRepository.findByUserKey("member-key")).thenReturn(Optional.of(profileUser));
+        when(profileUserRepository.findByUserKey("member-key"))
+                .thenReturn(Optional.of(profileUser));
         when(clubRepository.findById(10L)).thenReturn(Optional.of(club));
-        when(clubMemberRepository.findByClubIdAndProfileId(10L, 20L)).thenReturn(Optional.of(membership));
+        when(clubMemberRepository.findByClubIdAndProfileId(10L, 20L))
+                .thenReturn(Optional.of(membership));
         when(clubProfileRepository.findByClubMemberId(30L)).thenReturn(Optional.of(clubProfile));
 
-        ClubAccessResolver.ClubAccess access = clubAccessResolver.requireActiveMember(10L, "member-key");
+        ClubAccessResolver.ClubAccess access =
+                clubAccessResolver.requireActiveMember(10L, "member-key");
 
         assertThat(access.clubProfile()).isSameAs(clubProfile);
         verify(clubProfileRepository, never()).save(any());
@@ -61,9 +60,11 @@ class ClubAccessResolverTest {
 
     @Test
     void requireActiveMember_missingClubProfile_throwsInvariantViolationWithoutWrite() {
-        when(profileUserRepository.findByUserKey("member-key")).thenReturn(Optional.of(profileUser()));
+        when(profileUserRepository.findByUserKey("member-key"))
+                .thenReturn(Optional.of(profileUser()));
         when(clubRepository.findById(10L)).thenReturn(Optional.of(club()));
-        when(clubMemberRepository.findByClubIdAndProfileId(10L, 20L)).thenReturn(Optional.of(membership()));
+        when(clubMemberRepository.findByClubIdAndProfileId(10L, 20L))
+                .thenReturn(Optional.of(membership()));
         when(clubProfileRepository.findByClubMemberId(30L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> clubAccessResolver.requireActiveMember(10L, "member-key"))
@@ -75,9 +76,8 @@ class ClubAccessResolverTest {
     @Test
     void getActiveMemberSnapshots_missingClubProfile_throwsInvariantViolationWithoutWrite() {
         when(clubMemberRepository.findByClubIdAndMembershipStatusOrderByJoinedAtAscClubMemberIdAsc(
-                10L,
-                ClubAccessResolver.STATUS_ACTIVE
-        )).thenReturn(List.of(membership()));
+                        10L, ClubAccessResolver.STATUS_ACTIVE))
+                .thenReturn(List.of(membership()));
         when(clubProfileRepository.findByClubMemberIdIn(List.of(30L))).thenReturn(List.of());
         when(profileUserRepository.findAllById(List.of(20L))).thenReturn(List.of(profileUser()));
 
@@ -88,19 +88,11 @@ class ClubAccessResolverTest {
     }
 
     private ProfileUser profileUser() {
-        return ProfileUser.builder()
-                .profileId(20L)
-                .userKey("member-key")
-                .displayName("멤버")
-                .build();
+        return ProfileUser.builder().profileId(20L).userKey("member-key").displayName("멤버").build();
     }
 
     private Club club() {
-        return Club.builder()
-                .clubId(10L)
-                .name("SEMO Club")
-                .active(true)
-                .build();
+        return Club.builder().clubId(10L).name("SEMO Club").active(true).build();
     }
 
     private ClubMember membership() {
@@ -114,10 +106,6 @@ class ClubAccessResolverTest {
     }
 
     private ClubProfile clubProfile() {
-        return ClubProfile.builder()
-                .clubProfileId(40L)
-                .clubMemberId(30L)
-                .displayName("멤버")
-                .build();
+        return ClubProfile.builder().clubProfileId(40L).clubMemberId(30L).displayName("멤버").build();
     }
 }

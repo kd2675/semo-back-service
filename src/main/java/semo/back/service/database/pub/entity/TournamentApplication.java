@@ -11,6 +11,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 import java.time.LocalDateTime;
@@ -66,7 +67,11 @@ public class TournamentApplication extends CommonDateEntity {
     @Column(name = "reviewed_at")
     private LocalDateTime reviewedAt;
 
-    public void markApplied(String applicationStatus, String applicationNote, String teamName, Integer waitlistPosition) {
+    public void markApplied(
+            String applicationStatus,
+            String applicationNote,
+            String teamName,
+            Integer waitlistPosition) {
         this.applicationStatus = applicationStatus;
         this.applicationNote = applicationNote;
         this.teamName = teamName;
@@ -79,11 +84,14 @@ public class TournamentApplication extends CommonDateEntity {
         this.reviewedAt = null;
     }
 
-    public void review(String applicationStatus, Long reviewedByClubProfileId, LocalDateTime reviewedAt) {
+    public void review(
+            String applicationStatus, Long reviewedByClubProfileId, LocalDateTime reviewedAt) {
         this.applicationStatus = applicationStatus;
+
         if (!"WAITLISTED".equals(applicationStatus)) {
             this.waitlistPosition = null;
         }
+
         this.reviewedByClubProfileId = reviewedByClubProfileId;
         this.reviewedAt = reviewedAt;
     }
@@ -100,8 +108,7 @@ public class TournamentApplication extends CommonDateEntity {
             LocalDateTime checkedInAt,
             Long checkedInByClubProfileId,
             Integer placement,
-            String resultNote
-    ) {
+            String resultNote) {
         this.checkedInAt = checkedInAt;
         this.checkedInByClubProfileId = checkedInByClubProfileId;
         this.placement = placement;

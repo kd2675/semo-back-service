@@ -1,5 +1,4 @@
 -- Independent member marketplace; no payment or finance records.
-
 CREATE TABLE IF NOT EXISTS market_item (
     item_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     club_id BIGINT NOT NULL,
@@ -20,12 +19,15 @@ CREATE TABLE IF NOT EXISTS market_item (
     revision BIGINT NOT NULL,
     create_date DATETIME(6) NOT NULL,
     update_date DATETIME(6) NOT NULL,
+
     CONSTRAINT uk_market_item UNIQUE (club_id, request_key),
     CONSTRAINT fk_market_item_club_id FOREIGN KEY (club_id) REFERENCES club (club_id),
+
     CONSTRAINT fk_market_item_seller_profile_id FOREIGN KEY (seller_profile_id) REFERENCES club_profile (club_profile_id),
+
     INDEX idx_market_item_list (club_id, hidden, status_code, item_id),
     INDEX idx_market_item_seller (club_id, seller_profile_id, item_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 CREATE TABLE IF NOT EXISTS market_item_version (
     version_id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -41,9 +43,10 @@ CREATE TABLE IF NOT EXISTS market_item_version (
     reason VARCHAR(1000) NOT NULL,
     create_date DATETIME(6) NOT NULL,
     update_date DATETIME(6) NOT NULL,
+
     CONSTRAINT uk_market_item_version UNIQUE (item_id, content_version),
     CONSTRAINT fk_market_item_version_item_id FOREIGN KEY (item_id) REFERENCES market_item (item_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 CREATE TABLE IF NOT EXISTS market_application (
     application_id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -59,13 +62,16 @@ CREATE TABLE IF NOT EXISTS market_application (
     revision BIGINT NOT NULL,
     create_date DATETIME(6) NOT NULL,
     update_date DATETIME(6) NOT NULL,
+
     CONSTRAINT uk_market_application UNIQUE (item_id, applicant_profile_id),
     CONSTRAINT fk_market_application_club_id FOREIGN KEY (club_id) REFERENCES club (club_id),
+
     CONSTRAINT fk_market_application_item_id FOREIGN KEY (item_id) REFERENCES market_item (item_id),
     CONSTRAINT fk_market_application_applicant_profile_id FOREIGN KEY (applicant_profile_id) REFERENCES club_profile (club_profile_id),
+
     INDEX idx_market_application_mine (club_id, applicant_profile_id, status_code, application_id),
     INDEX idx_market_application_queue (item_id, status_code, application_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 CREATE TABLE IF NOT EXISTS market_audit (
     audit_id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -78,10 +84,12 @@ CREATE TABLE IF NOT EXISTS market_audit (
     content_version BIGINT NOT NULL,
     create_date DATETIME(6) NOT NULL,
     update_date DATETIME(6) NOT NULL,
+
     CONSTRAINT fk_market_audit_item_id FOREIGN KEY (item_id) REFERENCES market_item (item_id),
     CONSTRAINT fk_market_audit_application_id FOREIGN KEY (application_id) REFERENCES market_application (application_id),
+
     INDEX idx_market_audit_history (item_id, application_id, audit_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 CREATE TABLE IF NOT EXISTS market_report (
     report_id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -97,12 +105,15 @@ CREATE TABLE IF NOT EXISTS market_report (
     revision BIGINT NOT NULL,
     create_date DATETIME(6) NOT NULL,
     update_date DATETIME(6) NOT NULL,
+
     CONSTRAINT uk_market_report UNIQUE (club_id, reporter_profile_id, request_key),
     CONSTRAINT fk_market_report_item_id FOREIGN KEY (item_id) REFERENCES market_item (item_id),
+
     CONSTRAINT fk_market_report_club_id FOREIGN KEY (club_id) REFERENCES club (club_id),
     CONSTRAINT fk_market_report_reporter_profile_id FOREIGN KEY (reporter_profile_id) REFERENCES club_profile (club_profile_id),
+
     INDEX idx_market_report_queue (club_id, status_code, report_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 CREATE TABLE IF NOT EXISTS market_policy (
     club_id BIGINT PRIMARY KEY,
@@ -111,5 +122,6 @@ CREATE TABLE IF NOT EXISTS market_policy (
     revision BIGINT NOT NULL,
     create_date DATETIME(6) NOT NULL,
     update_date DATETIME(6) NOT NULL,
+
     CONSTRAINT fk_market_policy_club_id FOREIGN KEY (club_id) REFERENCES club (club_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;

@@ -13,6 +13,4 @@ public record FinanceBudgetResponse(
         BigDecimal remainingAmount,
         String remainingAmountLabel,
         int executionRate,
-        String note
-) {
-}
+        String note) {}

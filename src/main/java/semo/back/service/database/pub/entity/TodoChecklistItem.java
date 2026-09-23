@@ -11,6 +11,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 import java.time.LocalDateTime;
@@ -45,11 +46,14 @@ public class TodoChecklistItem extends CommonDateEntity {
     @Column(name = "completed_at")
     private LocalDateTime completedAt;
 
-    public void update(String content, boolean completed, Long actorClubProfileId, LocalDateTime changedAt) {
+    public void update(
+            String content, boolean completed, Long actorClubProfileId, LocalDateTime changedAt) {
         this.content = content;
+
         if (this.completed == completed) {
             return;
         }
+
         this.completed = completed;
         this.completedByClubProfileId = completed ? actorClubProfileId : null;
         this.completedAt = completed ? changedAt : null;

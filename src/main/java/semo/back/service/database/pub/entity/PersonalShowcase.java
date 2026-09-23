@@ -22,8 +22,10 @@ public class PersonalShowcase extends CommonDateEntity {
     @Id
     @Column(name = "profile_id")
     private Long profileId;
+
     @Column(name = "featured_challenge_ids", nullable = false, length = 200)
     private String featuredChallengeIds;
+
     @Column(name = "goal_challenge_id", length = 60)
     private String goalChallengeId;
 

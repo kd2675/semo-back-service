@@ -13,6 +13,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.Club;
 import semo.back.service.database.pub.entity.ClubFeedback;
@@ -33,39 +34,31 @@ import semo.back.service.feature.todo.biz.policy.ClubTodoPermissionService;
 
 @ExtendWith(MockitoExtension.class)
 class ResourceAttachmentPolicyTest {
-    @Mock
-    private TodoItemRepository todoItemRepository;
-    @Mock
-    private FinanceRequestRepository financeRequestRepository;
-    @Mock
-    private FinanceExpenseRepository financeExpenseRepository;
-    @Mock
-    private ClubFeedbackRepository clubFeedbackRepository;
-    @Mock
-    private ClubHandoverNoteRepository clubHandoverNoteRepository;
-    @Mock
-    private ClubTodoPermissionService clubTodoPermissionService;
-    @Mock
-    private ClubFinancePermissionService clubFinancePermissionService;
-    @Mock
-    private ClubPositionPermissionEvaluator clubPositionPermissionEvaluator;
+    @Mock private TodoItemRepository todoItemRepository;
+    @Mock private FinanceRequestRepository financeRequestRepository;
+    @Mock private FinanceExpenseRepository financeExpenseRepository;
+    @Mock private ClubFeedbackRepository clubFeedbackRepository;
+    @Mock private ClubHandoverNoteRepository clubHandoverNoteRepository;
+    @Mock private ClubTodoPermissionService clubTodoPermissionService;
+    @Mock private ClubFinancePermissionService clubFinancePermissionService;
+    @Mock private ClubPositionPermissionEvaluator clubPositionPermissionEvaluator;
 
-    @Mock
-    private semo.back.service.feature.clubfeature.biz.ClubFeatureService clubFeatureService;
+    @Mock private semo.back.service.feature.clubfeature.biz.ClubFeatureService clubFeatureService;
 
-    @InjectMocks
-    private ResourceAttachmentPolicy resourceAttachmentPolicy;
+    @InjectMocks private ResourceAttachmentPolicy resourceAttachmentPolicy;
 
     @Test
     void requireCanAttach_ownFeedback_returnsPrivateVisibility() {
         ClubAccessResolver.ClubAccess access = access(1L, 11L);
         when(clubFeedbackRepository.findByFeedbackIdAndClubIdAndDeletedFalse(31L, 1L))
-                .thenReturn(Optional.of(ClubFeedback.builder()
-                        .feedbackId(31L)
-                        .clubId(1L)
-                        .submitterClubProfileId(11L)
-                        .deleted(false)
-                        .build()));
+                .thenReturn(
+                        Optional.of(
+                                ClubFeedback.builder()
+                                        .feedbackId(31L)
+                                        .clubId(1L)
+                                        .submitterClubProfileId(11L)
+                                        .deleted(false)
+                                        .build()));
 
         String visibility = resourceAttachmentPolicy.requireCanAttach(access, "FEEDBACK", 31L);
 
@@ -76,14 +69,19 @@ class ResourceAttachmentPolicyTest {
     void requireCanView_otherMembersFinanceRequestWithoutCapability_throwsForbidden() {
         ClubAccessResolver.ClubAccess access = access(1L, 11L);
         when(financeRequestRepository.findByFinanceRequestIdAndClubId(41L, 1L))
-                .thenReturn(Optional.of(FinanceRequest.builder()
-                        .financeRequestId(41L)
-                        .clubId(1L)
-                        .requesterClubProfileId(22L)
-                        .build()));
+                .thenReturn(
+                        Optional.of(
+                                FinanceRequest.builder()
+                                        .financeRequestId(41L)
+                                        .clubId(1L)
+                                        .requesterClubProfileId(22L)
+                                        .build()));
         when(clubFinancePermissionService.canViewAdminFinance(access)).thenReturn(false);
 
-        assertThatThrownBy(() -> resourceAttachmentPolicy.requireCanView(access, "FINANCE_REQUEST", 41L))
+        assertThatThrownBy(
+                        () ->
+                                resourceAttachmentPolicy.requireCanView(
+                                        access, "FINANCE_REQUEST", 41L))
                 .isInstanceOf(SemoException.ForbiddenException.class);
     }
 
@@ -94,16 +92,17 @@ class ResourceAttachmentPolicyTest {
         when(access.club()).thenReturn(club);
         when(club.getClubId()).thenReturn(1L);
         when(clubHandoverNoteRepository.findByClubHandoverNoteIdAndClubIdAndDeletedFalse(51L, 1L))
-                .thenReturn(Optional.of(ClubHandoverNote.builder()
-                        .statusCode("DRAFT")
-                        .clubHandoverNoteId(51L)
-                        .clubId(1L)
-                        .deleted(false)
-                        .build()));
+                .thenReturn(
+                        Optional.of(
+                                ClubHandoverNote.builder()
+                                        .statusCode("DRAFT")
+                                        .clubHandoverNoteId(51L)
+                                        .clubId(1L)
+                                        .deleted(false)
+                                        .build()));
         when(clubPositionPermissionEvaluator.hasPermission(
-                access,
-                ClubPositionPermissionEvaluator.PERMISSION_HANDOVER_MANAGE
-        )).thenReturn(true);
+                        access, ClubPositionPermissionEvaluator.PERMISSION_HANDOVER_MANAGE))
+                .thenReturn(true);
 
         String visibility = resourceAttachmentPolicy.requireCanAttach(access, "HANDOVER_NOTE", 51L);
 
@@ -117,14 +116,17 @@ class ResourceAttachmentPolicyTest {
         when(access.club()).thenReturn(club);
         when(club.getClubId()).thenReturn(1L);
         when(financeExpenseRepository.findByFinanceExpenseIdAndClubId(61L, 1L))
-                .thenReturn(Optional.of(FinanceExpense.builder()
-                        .financeExpenseId(61L)
-                        .clubId(1L)
-                        .statusCode("POSTED")
-                        .build()));
+                .thenReturn(
+                        Optional.of(
+                                FinanceExpense.builder()
+                                        .financeExpenseId(61L)
+                                        .clubId(1L)
+                                        .statusCode("POSTED")
+                                        .build()));
         when(clubFinancePermissionService.canCreateExpenses(access)).thenReturn(true);
 
-        String visibility = resourceAttachmentPolicy.requireCanAttach(access, "FINANCE_EXPENSE", 61L);
+        String visibility =
+                resourceAttachmentPolicy.requireCanAttach(access, "FINANCE_EXPENSE", 61L);
 
         assertThat(visibility).isEqualTo("FINANCE_OPERATORS");
     }
@@ -136,27 +138,46 @@ class ResourceAttachmentPolicyTest {
         when(access.club()).thenReturn(club);
         when(club.getClubId()).thenReturn(1L);
         when(financeExpenseRepository.findByFinanceExpenseIdAndClubId(62L, 1L))
-                .thenReturn(Optional.of(FinanceExpense.builder()
-                        .financeExpenseId(62L)
-                        .clubId(1L)
-                        .statusCode("POSTED")
-                        .build()));
+                .thenReturn(
+                        Optional.of(
+                                FinanceExpense.builder()
+                                        .financeExpenseId(62L)
+                                        .clubId(1L)
+                                        .statusCode("POSTED")
+                                        .build()));
         when(clubFinancePermissionService.canViewAdminFinance(access)).thenReturn(false);
 
-        assertThatThrownBy(() -> resourceAttachmentPolicy.requireCanView(access, "FINANCE_EXPENSE", 62L))
+        assertThatThrownBy(
+                        () ->
+                                resourceAttachmentPolicy.requireCanView(
+                                        access, "FINANCE_EXPENSE", 62L))
                 .isInstanceOf(SemoException.ForbiddenException.class)
                 .hasMessageContaining("지출 증빙");
     }
 
     @Test
     void requireCanDelete_deliveredHandoverUploader_throwsConflict() {
-        var access = new ClubAccessResolver.ClubAccess(Club.builder().clubId(1L).build(), null,
-                ClubProfile.builder().clubProfileId(11L).build(), null);
+        var access =
+                new ClubAccessResolver.ClubAccess(
+                        Club.builder().clubId(1L).build(),
+                        null,
+                        ClubProfile.builder().clubProfileId(11L).build(),
+                        null);
         when(clubHandoverNoteRepository.findByClubHandoverNoteIdAndClubIdAndDeletedFalse(51L, 1L))
-                .thenReturn(Optional.of(ClubHandoverNote.builder()
-                        .clubHandoverNoteId(51L).clubId(1L).statusCode("READY").build()));
-        var attachment = ResourceAttachment.builder().clubId(1L).resourceType("HANDOVER_NOTE")
-                .resourceId(51L).uploaderClubProfileId(11L).build();
+                .thenReturn(
+                        Optional.of(
+                                ClubHandoverNote.builder()
+                                        .clubHandoverNoteId(51L)
+                                        .clubId(1L)
+                                        .statusCode("READY")
+                                        .build()));
+        var attachment =
+                ResourceAttachment.builder()
+                        .clubId(1L)
+                        .resourceType("HANDOVER_NOTE")
+                        .resourceId(51L)
+                        .uploaderClubProfileId(11L)
+                        .build();
 
         assertThatThrownBy(() -> resourceAttachmentPolicy.requireCanDelete(access, attachment))
                 .isInstanceOf(SemoException.ConflictException.class);
@@ -164,13 +185,27 @@ class ResourceAttachmentPolicyTest {
 
     @Test
     void requireCanDelete_draftHandoverUploader_allowsDeletion() {
-        var access = new ClubAccessResolver.ClubAccess(Club.builder().clubId(1L).build(), null,
-                ClubProfile.builder().clubProfileId(11L).build(), null);
+        var access =
+                new ClubAccessResolver.ClubAccess(
+                        Club.builder().clubId(1L).build(),
+                        null,
+                        ClubProfile.builder().clubProfileId(11L).build(),
+                        null);
         when(clubHandoverNoteRepository.findByClubHandoverNoteIdAndClubIdAndDeletedFalse(51L, 1L))
-                .thenReturn(Optional.of(ClubHandoverNote.builder()
-                        .clubHandoverNoteId(51L).clubId(1L).statusCode("DRAFT").build()));
-        var attachment = ResourceAttachment.builder().clubId(1L).resourceType("HANDOVER_NOTE")
-                .resourceId(51L).uploaderClubProfileId(11L).build();
+                .thenReturn(
+                        Optional.of(
+                                ClubHandoverNote.builder()
+                                        .clubHandoverNoteId(51L)
+                                        .clubId(1L)
+                                        .statusCode("DRAFT")
+                                        .build()));
+        var attachment =
+                ResourceAttachment.builder()
+                        .clubId(1L)
+                        .resourceType("HANDOVER_NOTE")
+                        .resourceId(51L)
+                        .uploaderClubProfileId(11L)
+                        .build();
 
         assertThatCode(() -> resourceAttachmentPolicy.requireCanDelete(access, attachment))
                 .doesNotThrowAnyException();
@@ -184,6 +219,7 @@ class ResourceAttachmentPolicyTest {
         when(access.clubProfile()).thenReturn(clubProfile);
         when(club.getClubId()).thenReturn(clubId);
         when(clubProfile.getClubProfileId()).thenReturn(clubProfileId);
+
         return access;
     }
 }

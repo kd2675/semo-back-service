@@ -1,8 +1,10 @@
 package semo.back.service.database.pub.entity;
 
 import semo.back.service.common.jpa.CommonDateEntity;
+
 import java.time.LocalDateTime;
 import java.math.BigDecimal;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -18,7 +20,12 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "group_buy_order", uniqueConstraints = @UniqueConstraint(name = "uk_group_buy_order_member", columnNames = {"group_buy_campaign_id", "club_profile_id"}))
+@Table(
+        name = "group_buy_order",
+        uniqueConstraints =
+                @UniqueConstraint(
+                        name = "uk_group_buy_order_member",
+                        columnNames = {"group_buy_campaign_id", "club_profile_id"}))
 @Getter
 @Setter
 @Builder
@@ -63,5 +70,4 @@ public class GroupBuyOrder extends CommonDateEntity {
 
     @Column(name = "distributed_at", nullable = true)
     private LocalDateTime distributedAt;
-
 }

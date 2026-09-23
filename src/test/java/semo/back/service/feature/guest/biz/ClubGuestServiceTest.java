@@ -62,7 +62,9 @@ class ClubGuestServiceTest {
     @BeforeEach
     void setup() {
         seedFeatureCatalogs(catalog);
+
         String suffix = uuid();
+
         owner = "owner-" + suffix;
         member = "member-" + suffix;
         alice = "alice-" + suffix;
@@ -78,8 +80,11 @@ class ClubGuestServiceTest {
                                         .active(true)
                                         .build())
                         .getClubId();
-        for (String key : List.of(owner, member, alice, bob))
+
+        for (String key : List.of(owner, member, alice, bob)) {
             users.saveAndFlush(ProfileUser.builder().userKey(key).displayName(key).build());
+        }
+
         join(owner, "OWNER");
         join(member, "MEMBER");
         activations.saveAndFlush(
@@ -108,6 +113,7 @@ class ClubGuestServiceTest {
                                 .membershipStatus("ACTIVE")
                                 .joinedAt(now())
                                 .build());
+
         profiles.saveAndFlush(
                 ClubProfile.builder().clubMemberId(m.getClubMemberId()).displayName(key).build());
     }
@@ -153,6 +159,7 @@ class ClubGuestServiceTest {
     @Test
     void apply_directTime_createsPendingWithoutSession() {
         var a = apply();
+
         assertThat(a.status()).isEqualTo("PENDING");
         assertThat(sessions.count()).isZero();
     }
@@ -161,6 +168,7 @@ class ClubGuestServiceTest {
     void apply_retry_returnsSameRequest() {
         var in = input(null);
         var a = service.apply(club, alice, in, false);
+
         assertThat(service.apply(club, alice, in, false).applicationId())
                 .isEqualTo(a.applicationId());
     }
@@ -168,7 +176,9 @@ class ClubGuestServiceTest {
     @Test
     void apply_reusedKeyChangedBody_rejects() {
         var in = input(null);
+
         service.apply(club, alice, in, false);
+
         assertThatThrownBy(
                         () ->
                                 service.apply(
@@ -188,7 +198,9 @@ class ClubGuestServiceTest {
     @Test
     void apply_sameTime_rejectsDuplicate() {
         var in = input(null);
+
         service.apply(club, alice, in, false);
+
         assertThatThrownBy(
                         () ->
                                 service.apply(
@@ -203,6 +215,7 @@ class ClubGuestServiceTest {
     @Test
     void apply_memberOnBehalf_notifiesTarget() {
         var a = service.apply(club, member, input(alice), true);
+
         assertThat(a.memberSubmitted()).isTrue();
         assertThat(service.mine(alice, 0).items())
                 .extracting(Application::applicationId)
@@ -240,6 +253,7 @@ class ClubGuestServiceTest {
     @Test
     void policy_proxyDisabled_blocksMember() {
         service.policy(club, owner, new Policy(3, false, 0));
+
         assertThatThrownBy(() -> service.apply(club, member, input(alice), true))
                 .isInstanceOf(SemoException.ForbiddenException.class);
     }
@@ -247,6 +261,7 @@ class ClubGuestServiceTest {
     @Test
     void detail_otherGuest_denies() {
         var a = apply();
+
         assertThatThrownBy(() -> service.detail(club, a.applicationId(), bob, false, false))
                 .isInstanceOf(SemoException.ForbiddenException.class);
     }
@@ -254,6 +269,7 @@ class ClubGuestServiceTest {
     @Test
     void review_member_denies() {
         var a = apply();
+
         assertThatThrownBy(
                         () ->
                                 service.review(
@@ -264,7 +280,9 @@ class ClubGuestServiceTest {
     @Test
     void review_approved_showsGuideOnlyToTargetAndAdmin() {
         var a = service.apply(club, member, input(alice), true);
+
         service.review(club, a.applicationId(), owner, "approve", command(a));
+
         assertThat(service.detail(club, a.applicationId(), alice, false, false).meetingGuide())
                 .contains("집결");
         assertThat(service.detail(club, a.applicationId(), member, false, true).meetingGuide())
@@ -275,6 +293,7 @@ class ClubGuestServiceTest {
     void withdraw_afterApproval_rejects() {
         var a = service.apply(club, member, input(alice), true);
         var approved = service.review(club, a.applicationId(), owner, "approve", command(a));
+
         assertThatThrownBy(
                         () ->
                                 service.cancel(
@@ -285,6 +304,7 @@ class ClubGuestServiceTest {
     @Test
     void cancel_targetCanCancelMemberRequest() {
         var a = service.apply(club, member, input(alice), true);
+
         assertThat(service.cancel(club, a.applicationId(), alice, command(a), false).status())
                 .isEqualTo("CANCELLED");
     }
@@ -293,7 +313,9 @@ class ClubGuestServiceTest {
     void apply_memberCannotOverrideTargetCancellation() {
         var in = input(alice);
         var a = service.apply(club, member, in, true);
+
         service.cancel(club, a.applicationId(), alice, command(a), false);
+
         assertThatThrownBy(
                         () ->
                                 service.apply(
@@ -313,7 +335,9 @@ class ClubGuestServiceTest {
     @Test
     void review_staleRevision_conflicts() {
         var a = apply();
+
         service.review(club, a.applicationId(), owner, "approve", command(a));
+
         assertThatThrownBy(
                         () -> service.review(club, a.applicationId(), owner, "reject", command(a)))
                 .isInstanceOf(SemoException.ConflictException.class);
@@ -322,7 +346,9 @@ class ClubGuestServiceTest {
     @Test
     void review_joinedMeanwhile_rejectsApproval() {
         var a = apply();
+
         join(alice, "MEMBER");
+
         assertThatThrownBy(
                         () -> service.review(club, a.applicationId(), owner, "approve", command(a)))
                 .isInstanceOf(SemoException.ConflictException.class);
@@ -331,6 +357,7 @@ class ClubGuestServiceTest {
     @Test
     void review_quota_rechecksAtApproval() {
         service.policy(club, owner, new Policy(1, true, 0));
+
         var first = apply();
         var in = input(null);
         var second =
@@ -345,7 +372,9 @@ class ClubGuestServiceTest {
                                 "",
                                 null),
                         false);
+
         service.review(club, first.applicationId(), owner, "approve", command(first));
+
         assertThatThrownBy(
                         () ->
                                 service.review(
@@ -362,6 +391,7 @@ class ClubGuestServiceTest {
     void review_approvalIsFinal_rejectsAttendanceActions(String action) {
         var a = apply();
         var approved = service.review(club, a.applicationId(), owner, "approve", command(a));
+
         assertThatThrownBy(
                         () ->
                                 service.review(
@@ -373,6 +403,7 @@ class ClubGuestServiceTest {
     void review_approved_cannotRejectAgain() {
         var a = apply();
         var approved = service.review(club, a.applicationId(), owner, "approve", command(a));
+
         assertThatThrownBy(
                         () ->
                                 service.review(
@@ -387,19 +418,26 @@ class ClubGuestServiceTest {
     @Test
     void limit_pastApproval_stillCounts() {
         service.policy(club, owner, new Policy(1, true, 0));
+
         var a = apply();
+
         service.review(club, a.applicationId(), owner, "approve", command(a));
+
         var row = applications.findById(a.applicationId()).orElseThrow();
+
         row.setStartsAt(now().minusDays(2));
         row.setEndsAt(now().minusDays(1));
         applications.saveAndFlush(row);
+
         assertThatThrownBy(() -> apply()).isInstanceOf(SemoException.ConflictException.class);
     }
 
     @Test
     void schedules_listsOnlyOptedIn() {
         event(false);
+
         var e = event(true);
+
         assertThat(service.schedules(club, alice, 0).items())
                 .extracting(ScheduleOption::eventId)
                 .containsExactly(e.getEventId());
@@ -414,12 +452,14 @@ class ClubGuestServiceTest {
                         alice,
                         new Input(uuid(), null, now().minusDays(1), null, "", e.getEventId()),
                         false);
+
         assertThat(a.startsAt()).isEqualTo(e.getStartAt());
     }
 
     @Test
     void apply_scheduleNotAllowed_rejects() {
         var e = event(false);
+
         assertThatThrownBy(() -> service.apply(club, alice, selected(e), false))
                 .isInstanceOf(SemoException.ConflictException.class);
     }
@@ -437,6 +477,7 @@ class ClubGuestServiceTest {
                                 .membershipPolicy("OPEN")
                                 .active(true)
                                 .build());
+
         activations.saveAndFlush(
                 ClubFeature.builder()
                         .clubId(other.getClubId())
@@ -451,6 +492,7 @@ class ClubGuestServiceTest {
                         .enabled(true)
                         .sortOrder(1)
                         .build());
+
         assertThatThrownBy(() -> service.apply(other.getClubId(), alice, selected(e), false))
                 .isInstanceOf(SemoException.ConflictException.class);
     }
@@ -459,8 +501,10 @@ class ClubGuestServiceTest {
     void review_deletedSchedule_blocksApprovalAndPreservesSnapshot() {
         var e = event(true);
         var a = service.apply(club, alice, selected(e), false);
+
         events.delete(e);
         events.flush();
+
         assertThat(service.detail(club, a.applicationId(), alice, false, false).scheduleChanged())
                 .isTrue();
         assertThatThrownBy(
@@ -472,7 +516,9 @@ class ClubGuestServiceTest {
     void notifier_deletedSchedule_advancesRevision() {
         var e = event(true);
         var a = service.apply(club, alice, selected(e), false);
+
         notifier.changed(e, null);
+
         assertThat(applications.findById(a.applicationId()).orElseThrow().getRevision())
                 .isEqualTo(a.revision() + 1);
     }
@@ -480,6 +526,7 @@ class ClubGuestServiceTest {
     @Test
     void featureDisabled_preservesOwnHistoryAndCancellation() {
         var a = apply();
+
         activations
                 .findByClubIdAndFeatureKey(club, "GUEST_VISIT")
                 .ifPresent(
@@ -487,6 +534,7 @@ class ClubGuestServiceTest {
                             activations.delete(x);
                             activations.flush();
                         });
+
         assertThat(service.mine(alice, 0).items()).hasSize(1);
         assertThat(service.cancel(club, a.applicationId(), alice, command(a), false).status())
                 .isEqualTo("CANCELLED");
@@ -509,6 +557,7 @@ class ClubGuestServiceTest {
                                 .visibilityStatus("MEMBERS")
                                 .eventStatus("ACTIVE")
                                 .build());
+
         assertThat(service.apply(club, alice, selected(e), false).endsAt()).isEqualTo(e.getEndAt());
     }
 
@@ -527,6 +576,7 @@ class ClubGuestServiceTest {
     @Test
     void apply_external_hasNoAccount() {
         var a = service.apply(club, member, external("지인", ""), true);
+
         assertThat(applications.findById(a.applicationId()).orElseThrow().getProfileId()).isNull();
     }
 
@@ -551,6 +601,7 @@ class ClubGuestServiceTest {
     @Test
     void apply_external_mixedAccountAndName_rejects() {
         var in = external("지인", "");
+
         assertThatThrownBy(
                         () ->
                                 service.apply(
@@ -573,6 +624,7 @@ class ClubGuestServiceTest {
     void apply_external_retry_isIdempotent() {
         var in = external("지인", "연락처");
         var a = service.apply(club, member, in, true);
+
         assertThat(service.apply(club, member, in, true).applicationId())
                 .isEqualTo(a.applicationId());
     }
@@ -580,7 +632,9 @@ class ClubGuestServiceTest {
     @Test
     void apply_external_samePersonAndTime_blocksDuplicate() {
         var in = external("지인", "연락처");
+
         service.apply(club, member, in, true);
+
         assertThatThrownBy(
                         () ->
                                 service.apply(
@@ -602,7 +656,9 @@ class ClubGuestServiceTest {
     @Test
     void apply_external_differentPeopleSameTime_allowed() {
         var in = external("지인1", "");
+
         service.apply(club, member, in, true);
+
         assertThat(
                         service.apply(
                                         club,
@@ -624,6 +680,7 @@ class ClubGuestServiceTest {
     @Test
     void mine_external_visibleToSubmitter() {
         var a = service.apply(club, member, external("지인", ""), true);
+
         assertThat(service.mine(member, 0).items())
                 .extracting(Application::applicationId)
                 .contains(a.applicationId());
@@ -632,6 +689,7 @@ class ClubGuestServiceTest {
     @Test
     void detail_external_otherMemberDenied() {
         var a = service.apply(club, member, external("지인", "개인 연락처"), true);
+
         assertThatThrownBy(() -> service.detail(club, a.applicationId(), owner, false, true))
                 .isInstanceOf(SemoException.ForbiddenException.class);
     }
@@ -639,7 +697,9 @@ class ClubGuestServiceTest {
     @Test
     void approval_external_deliversGuideToSubmitter() {
         var a = service.apply(club, member, external("지인", "개인 연락처"), true);
+
         service.review(club, a.applicationId(), owner, "approve", command(a));
+
         assertThat(service.detail(club, a.applicationId(), member, false, true).meetingGuide())
                 .contains("집결");
     }
@@ -648,6 +708,7 @@ class ClubGuestServiceTest {
     void cancel_external_approvedSubmitterAllowed() {
         var a = service.apply(club, member, external("지인", ""), true);
         var approved = service.review(club, a.applicationId(), owner, "approve", command(a));
+
         assertThat(
                         service.cancel(club, a.applicationId(), member, command(approved), true)
                                 .status())
@@ -657,6 +718,7 @@ class ClubGuestServiceTest {
     @Test
     void cancel_external_otherAccountDenied() {
         var a = service.apply(club, member, external("지인", ""), true);
+
         assertThatThrownBy(() -> service.cancel(club, a.applicationId(), bob, command(a), false))
                 .isInstanceOf(SemoException.ForbiddenException.class);
     }
@@ -670,7 +732,9 @@ class ClubGuestServiceTest {
                         member,
                         new Input(uuid(), null, null, null, "", e.getEventId(), "지인", ""),
                         true);
+
         notifier.changed(e, null);
+
         assertThat(
                         notifications.findAll().stream()
                                 .filter(
@@ -687,8 +751,10 @@ class ClubGuestServiceTest {
     void external_closedFeature_retainsHistory() {
         var a = service.apply(club, member, external("지인", ""), true);
         var approved = service.review(club, a.applicationId(), owner, "approve", command(a));
+
         activations.findByClubIdAndFeatureKey(club, "GUEST_VISIT").ifPresent(activations::delete);
         activations.flush();
+
         assertThat(service.detail(club, a.applicationId(), member, false, false).meetingGuide())
                 .isNull();
         assertThat(

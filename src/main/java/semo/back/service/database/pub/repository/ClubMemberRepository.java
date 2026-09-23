@@ -2,6 +2,7 @@ package semo.back.service.database.pub.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+
 import semo.back.service.database.pub.entity.ClubMember;
 
 import java.util.Collection;
@@ -13,7 +14,8 @@ public interface ClubMemberRepository extends JpaRepository<ClubMember, Long> {
 
     Optional<ClubMember> findByClubMemberIdAndClubId(Long clubMemberId, Long clubId);
 
-    @Query("""
+    @Query(
+            """
             select cm
             from ClubMember cm
             where cm.profileId = :profileId
@@ -25,20 +27,24 @@ public interface ClubMemberRepository extends JpaRepository<ClubMember, Long> {
             """)
     List<ClubMember> findActiveMemberships(Long profileId, String membershipStatus);
 
-    List<ClubMember> findByClubIdAndMembershipStatusOrderByJoinedAtAscClubMemberIdAsc(Long clubId, String membershipStatus);
+    List<ClubMember> findByClubIdAndMembershipStatusOrderByJoinedAtAscClubMemberIdAsc(
+            Long clubId, String membershipStatus);
 
-    List<ClubMember> findByClubIdAndClubMemberIdInAndMembershipStatus(Long clubId, Collection<Long> clubMemberIds, String membershipStatus);
+    List<ClubMember> findByClubIdAndClubMemberIdInAndMembershipStatus(
+            Long clubId, Collection<Long> clubMemberIds, String membershipStatus);
 
     List<ClubMember> findByClubIdOrderByClubMemberIdAsc(Long clubId);
 
     List<ClubMember> findByProfileId(Long profileId);
 
-    @Query("""
+    @Query(
+            """
             select cm.clubId as clubId, count(cm) as memberCount
             from ClubMember cm
             where cm.clubId in :clubIds
               and cm.membershipStatus = :membershipStatus
             group by cm.clubId
             """)
-    List<ClubMemberCountRow> countMembersByClubIdInAndMembershipStatus(Collection<Long> clubIds, String membershipStatus);
+    List<ClubMemberCountRow> countMembersByClubIdInAndMembershipStatus(
+            Collection<Long> clubIds, String membershipStatus);
 }

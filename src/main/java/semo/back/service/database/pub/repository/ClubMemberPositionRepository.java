@@ -1,12 +1,14 @@
 package semo.back.service.database.pub.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+
 import semo.back.service.database.pub.entity.ClubMemberPosition;
 
 import java.util.List;
 
 public interface ClubMemberPositionRepository extends JpaRepository<ClubMemberPosition, Long> {
-    @org.springframework.data.jpa.repository.Query("""
+    @org.springframework.data.jpa.repository.Query(
+            """
         select count(a) > 0 from ClubMemberPosition a
         join ClubPosition p on p.clubPositionId = a.clubPositionId and p.active = true
         join ClubMember m on m.clubMemberId = a.clubMemberId and m.clubId = p.clubId and m.membershipStatus = 'ACTIVE'
@@ -15,7 +17,8 @@ public interface ClubMemberPositionRepository extends JpaRepository<ClubMemberPo
         """)
     boolean holdsPosition(Long clubId, Long positionId, Long profileId);
 
-    @org.springframework.data.jpa.repository.Query("""
+    @org.springframework.data.jpa.repository.Query(
+            """
         select distinct cp.clubProfileId from ClubMemberPosition a
         join ClubPosition p on p.clubPositionId = a.clubPositionId and p.active = true
         join ClubMember m on m.clubMemberId = a.clubMemberId and m.clubId = p.clubId and m.membershipStatus = 'ACTIVE'
@@ -23,7 +26,6 @@ public interface ClubMemberPositionRepository extends JpaRepository<ClubMemberPo
         where a.clubPositionId = :positionId and p.clubId = :clubId
         """)
     List<Long> findActiveProfileIds(Long clubId, Long positionId);
-
 
     List<ClubMemberPosition> findByClubMemberId(Long clubMemberId);
 

@@ -7,6 +7,4 @@ public record ClubNotificationFeedResponse(
         boolean unreadOnly,
         boolean hasNext,
         Long nextCursor,
-        List<ClubNotificationItemResponse> items
-) {
-}
+        List<ClubNotificationItemResponse> items) {}

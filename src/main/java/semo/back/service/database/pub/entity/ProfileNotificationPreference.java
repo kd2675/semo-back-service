@@ -12,10 +12,13 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 @Entity
-@Table(name = "profile_notification_preference", uniqueConstraints = @UniqueConstraint(columnNames = {"profile_id", "scope_club_id"}))
+@Table(
+        name = "profile_notification_preference",
+        uniqueConstraints = @UniqueConstraint(columnNames = {"profile_id", "scope_club_id"}))
 @Getter
 @Builder
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -24,13 +27,18 @@ public class ProfileNotificationPreference extends CommonDateEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long profileNotificationPreferenceId;
+
     @Column(nullable = false)
     private Long profileId;
+
     /** Zero is the account-wide setting; positive values are club IDs. */
     @Column(nullable = false)
     private Long scopeClubId;
+
     @Column(nullable = false)
     private boolean enabled;
 
-    public void changeEnabled(boolean enabled) { this.enabled = enabled; }
+    public void changeEnabled(boolean enabled) {
+        this.enabled = enabled;
+    }
 }

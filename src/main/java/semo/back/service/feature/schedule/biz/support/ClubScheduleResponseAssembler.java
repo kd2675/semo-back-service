@@ -2,6 +2,7 @@ package semo.back.service.feature.schedule.biz.support;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+
 import semo.back.service.database.pub.entity.ClubEventParticipant;
 import semo.back.service.database.pub.entity.ClubProfile;
 import semo.back.service.database.pub.entity.ClubScheduleEvent;
@@ -51,111 +52,132 @@ public class ClubScheduleResponseAssembler {
     private final ClubScheduleViewSupport clubScheduleViewSupport;
 
     public List<ScheduleEventSummaryResponse> toEventSummaries(
-            ClubAccessResolver.ClubAccess access,
-            List<ClubScheduleEvent> events
-    ) {
+            ClubAccessResolver.ClubAccess access, List<ClubScheduleEvent> events) {
         if (events.isEmpty()) {
             return List.of();
         }
 
-        Map<Long, List<ClubEventParticipant>> participantsByEventId = clubEventParticipantRepository.findByEventIdIn(
-                        events.stream().map(ClubScheduleEvent::getEventId).toList()
-                ).stream()
-                .collect(Collectors.groupingBy(ClubEventParticipant::getEventId));
-        Map<Long, ClubProfile> authorProfileById = clubScheduleViewSupport.loadAuthorProfiles(
-                events.stream().map(ClubScheduleEvent::getAuthorClubProfileId).distinct().toList()
-        );
+        Map<Long, List<ClubEventParticipant>> participantsByEventId =
+                clubEventParticipantRepository
+                        .findByEventIdIn(
+                                events.stream().map(ClubScheduleEvent::getEventId).toList())
+                        .stream()
+                        .collect(Collectors.groupingBy(ClubEventParticipant::getEventId));
+        Map<Long, ClubProfile> authorProfileById =
+                clubScheduleViewSupport.loadAuthorProfiles(
+                        events.stream()
+                                .map(ClubScheduleEvent::getAuthorClubProfileId)
+                                .distinct()
+                                .toList());
 
         return events.stream()
-                .map(event -> toEventSummary(
-                        access,
-                        event,
-                        participantsByEventId.getOrDefault(event.getEventId(), List.of()),
-                        access.clubProfile().getClubProfileId(),
-                        authorProfileById.get(event.getAuthorClubProfileId())
-                ))
+                .map(
+                        event ->
+                                toEventSummary(
+                                        access,
+                                        event,
+                                        participantsByEventId.getOrDefault(
+                                                event.getEventId(), List.of()),
+                                        access.clubProfile().getClubProfileId(),
+                                        authorProfileById.get(event.getAuthorClubProfileId())))
                 .toList();
     }
 
     public List<ScheduleVoteSummaryResponse> toVoteSummaries(
-            ClubAccessResolver.ClubAccess access,
-            List<ClubScheduleVote> votes
-    ) {
+            ClubAccessResolver.ClubAccess access, List<ClubScheduleVote> votes) {
         if (votes.isEmpty()) {
             return List.of();
         }
 
-        Map<Long, List<ClubScheduleVoteOption>> optionsByVoteId = clubScheduleVoteOptionRepository.findByVoteIdIn(
-                        votes.stream().map(ClubScheduleVote::getVoteId).toList()
-                ).stream()
-                .sorted(Comparator.comparing(ClubScheduleVoteOption::getSortOrder)
-                        .thenComparing(ClubScheduleVoteOption::getVoteOptionId))
-                .collect(Collectors.groupingBy(ClubScheduleVoteOption::getVoteId, LinkedHashMap::new, Collectors.toList()));
+        Map<Long, List<ClubScheduleVoteOption>> optionsByVoteId =
+                clubScheduleVoteOptionRepository
+                        .findByVoteIdIn(votes.stream().map(ClubScheduleVote::getVoteId).toList())
+                        .stream()
+                        .sorted(
+                                Comparator.comparing(ClubScheduleVoteOption::getSortOrder)
+                                        .thenComparing(ClubScheduleVoteOption::getVoteOptionId))
+                        .collect(
+                                Collectors.groupingBy(
+                                        ClubScheduleVoteOption::getVoteId,
+                                        LinkedHashMap::new,
+                                        Collectors.toList()));
 
-        Map<Long, List<ClubScheduleVoteSelection>> selectionsByVoteId = clubScheduleVoteSelectionRepository.findByVoteIdIn(
-                        votes.stream().map(ClubScheduleVote::getVoteId).toList()
-                ).stream()
-                .collect(Collectors.groupingBy(ClubScheduleVoteSelection::getVoteId));
-        Map<Long, ClubProfile> authorProfileById = clubScheduleViewSupport.loadAuthorProfiles(
-                votes.stream().map(ClubScheduleVote::getAuthorClubProfileId).distinct().toList()
-        );
+        Map<Long, List<ClubScheduleVoteSelection>> selectionsByVoteId =
+                clubScheduleVoteSelectionRepository
+                        .findByVoteIdIn(votes.stream().map(ClubScheduleVote::getVoteId).toList())
+                        .stream()
+                        .collect(Collectors.groupingBy(ClubScheduleVoteSelection::getVoteId));
+        Map<Long, ClubProfile> authorProfileById =
+                clubScheduleViewSupport.loadAuthorProfiles(
+                        votes.stream()
+                                .map(ClubScheduleVote::getAuthorClubProfileId)
+                                .distinct()
+                                .toList());
 
         return votes.stream()
-                .map(vote -> {
-                    VoteSelectionSnapshot selection = toVoteSelectionSnapshot(
-                            optionsByVoteId.getOrDefault(vote.getVoteId(), List.of()),
-                            selectionsByVoteId.getOrDefault(vote.getVoteId(), List.of()),
-                            access.clubProfile().getClubProfileId()
-                    );
-                    ClubPollPermissionService.PollActionPermission actionPermission =
-                            clubPollPermissionService.getActionPermission(access, vote.getAuthorClubProfileId());
-                    return new ScheduleVoteSummaryResponse(
-                            vote.getVoteId(),
-                            vote.getTitle(),
-                vote.getCreatorMode(),
-                            vote.getAuthorClubProfileId(),
-                            clubScheduleViewSupport.resolveAuthorDisplayName(authorProfileById.get(vote.getAuthorClubProfileId())),
-                            clubScheduleViewSupport.resolveAuthorAvatarImageUrl(authorProfileById.get(vote.getAuthorClubProfileId())),
-                            clubScheduleViewSupport.resolveAuthorAvatarThumbnailUrl(authorProfileById.get(vote.getAuthorClubProfileId())),
-                            resolveVoteStatus(vote),
-                            clubScheduleViewSupport.formatDateValue(vote.getVoteStartDate()),
-                            clubScheduleViewSupport.formatDateValue(vote.getVoteEndDate()),
-                            clubScheduleViewSupport.formatDateRangeLabel(vote.getVoteStartDate(), vote.getVoteEndDate()),
-                            clubScheduleViewSupport.formatVoteTimeLabel(vote.getVoteStartTime(), vote.getVoteEndTime()),
-                            selection.options().size(),
-                            selection.totalResponses(),
-                            vote.isSharedToBoard(),
-                            vote.isSharedToCalendar(),
-                            vote.isSharedToCalendar(),
-                            vote.isPinned(),
-                            null,
-                            selection.mySelectedOptionId(),
-                            selection.options(),
-                            isVoteOpen(vote),
-                            actionPermission.canEdit(),
-                            actionPermission.canDelete()
-                    );
-                })
+                .map(
+                        vote -> {
+                            VoteSelectionSnapshot selection =
+                                    toVoteSelectionSnapshot(
+                                            optionsByVoteId.getOrDefault(
+                                                    vote.getVoteId(), List.of()),
+                                            selectionsByVoteId.getOrDefault(
+                                                    vote.getVoteId(), List.of()),
+                                            access.clubProfile().getClubProfileId());
+                            ClubPollPermissionService.PollActionPermission actionPermission =
+                                    clubPollPermissionService.getActionPermission(
+                                            access, vote.getAuthorClubProfileId());
+
+                            return new ScheduleVoteSummaryResponse(
+                                    vote.getVoteId(),
+                                    vote.getTitle(),
+                                    vote.getCreatorMode(),
+                                    vote.getAuthorClubProfileId(),
+                                    clubScheduleViewSupport.resolveAuthorDisplayName(
+                                            authorProfileById.get(vote.getAuthorClubProfileId())),
+                                    clubScheduleViewSupport.resolveAuthorAvatarImageUrl(
+                                            authorProfileById.get(vote.getAuthorClubProfileId())),
+                                    clubScheduleViewSupport.resolveAuthorAvatarThumbnailUrl(
+                                            authorProfileById.get(vote.getAuthorClubProfileId())),
+                                    resolveVoteStatus(vote),
+                                    clubScheduleViewSupport.formatDateValue(
+                                            vote.getVoteStartDate()),
+                                    clubScheduleViewSupport.formatDateValue(vote.getVoteEndDate()),
+                                    clubScheduleViewSupport.formatDateRangeLabel(
+                                            vote.getVoteStartDate(), vote.getVoteEndDate()),
+                                    clubScheduleViewSupport.formatVoteTimeLabel(
+                                            vote.getVoteStartTime(), vote.getVoteEndTime()),
+                                    selection.options().size(),
+                                    selection.totalResponses(),
+                                    vote.isSharedToBoard(),
+                                    vote.isSharedToCalendar(),
+                                    vote.isSharedToCalendar(),
+                                    vote.isPinned(),
+                                    null,
+                                    selection.mySelectedOptionId(),
+                                    selection.options(),
+                                    isVoteOpen(vote),
+                                    actionPermission.canEdit(),
+                                    actionPermission.canDelete());
+                        })
                 .toList();
     }
 
     public ScheduleEventDetailResponse toEventDetail(
-            ClubAccessResolver.ClubAccess access,
-            ClubScheduleEvent event
-    ) {
+            ClubAccessResolver.ClubAccess access, ClubScheduleEvent event) {
         ClubSchedulePermissionService.ScheduleEventActionPermission actionPermission =
-                clubSchedulePermissionService.getActionPermission(access, event.getAuthorClubProfileId());
-        List<ClubEventParticipant> participants = clubEventParticipantRepository.findByEventIdIn(List.of(event.getEventId()));
-        EventParticipationSnapshot participation = toParticipationSnapshot(
-                participants,
-                access.clubProfile().getClubProfileId()
-        );
-        List<ScheduleEventParticipantSummaryResponse> goingParticipants = toGoingParticipantSummaries(participants);
-        boolean attendanceEnabled = clubFeatureService.isFeatureEnabled(access.club().getClubId(), "ATTENDANCE");
-        EventAttendanceSnapshot attendance = toAttendanceSnapshot(
-                participants,
-                access.clubProfile().getClubProfileId()
-        );
+                clubSchedulePermissionService.getActionPermission(
+                        access, event.getAuthorClubProfileId());
+        List<ClubEventParticipant> participants =
+                clubEventParticipantRepository.findByEventIdIn(List.of(event.getEventId()));
+        EventParticipationSnapshot participation =
+                toParticipationSnapshot(participants, access.clubProfile().getClubProfileId());
+        List<ScheduleEventParticipantSummaryResponse> goingParticipants =
+                toGoingParticipantSummaries(participants);
+        boolean attendanceEnabled =
+                clubFeatureService.isFeatureEnabled(access.club().getClubId(), "ATTENDANCE");
+        EventAttendanceSnapshot attendance =
+                toAttendanceSnapshot(participants, access.clubProfile().getClubProfileId());
 
         return new ScheduleEventDetailResponse(
                 access.club().getClubId(),
@@ -165,11 +187,12 @@ public class ClubScheduleResponseAssembler {
                 event.getTitle(),
                 event.getCreatorMode(),
                 clubScheduleViewSupport.formatDateValue(event.getStartAt().toLocalDate()),
-                event.getEndAt() == null ? null : clubScheduleViewSupport.formatDateValue(event.getEndAt().toLocalDate()),
+                event.getEndAt() == null
+                        ? null
+                        : clubScheduleViewSupport.formatDateValue(event.getEndAt().toLocalDate()),
                 clubScheduleViewSupport.formatDateRangeLabel(
                         event.getStartAt().toLocalDate(),
-                        event.getEndAt() == null ? null : event.getEndAt().toLocalDate()
-                ),
+                        event.getEndAt() == null ? null : event.getEndAt().toLocalDate()),
                 clubScheduleViewSupport.formatTimeValue(event.getStartAt(), event.getEndAt()),
                 clubScheduleViewSupport.formatEndTimeValue(event.getStartAt(), event.getEndAt()),
                 clubScheduleViewSupport.formatTimeLabel(event.getStartAt(), event.getEndAt()),
@@ -200,26 +223,30 @@ public class ClubScheduleResponseAssembler {
                 attendance.unmarkedCount(),
                 actionPermission.canEdit(),
                 actionPermission.canDelete(),
-                semo.back.service.feature.schedule.biz.support.ScheduleWaitlistState.of(participants, access.clubProfile().getClubProfileId()).waitingCount(),
-                semo.back.service.feature.schedule.biz.support.ScheduleWaitlistState.of(participants, access.clubProfile().getClubProfileId()).myWaitlistPosition(),
+                semo.back.service.feature.schedule.biz.support.ScheduleWaitlistState.of(
+                                participants, access.clubProfile().getClubProfileId())
+                        .waitingCount(),
+                semo.back.service.feature.schedule.biz.support.ScheduleWaitlistState.of(
+                                participants, access.clubProfile().getClubProfileId())
+                        .myWaitlistPosition(),
                 semo.back.service.feature.schedule.biz.support.ScheduleWaitlistState.open(event),
-                event.isGuestApplicationsEnabled()
-        );
+                event.isGuestApplicationsEnabled());
     }
 
     public ScheduleVoteDetailResponse toVoteDetail(
-            ClubAccessResolver.ClubAccess access,
-            ClubScheduleVote vote
-    ) {
-        List<ClubScheduleVoteOption> options = clubScheduleVoteOptionRepository
-                .findByVoteIdOrderBySortOrderAscVoteOptionIdAsc(vote.getVoteId());
+            ClubAccessResolver.ClubAccess access, ClubScheduleVote vote) {
+        List<ClubScheduleVoteOption> options =
+                clubScheduleVoteOptionRepository.findByVoteIdOrderBySortOrderAscVoteOptionIdAsc(
+                        vote.getVoteId());
         ClubPollPermissionService.PollActionPermission actionPermission =
-                clubPollPermissionService.getActionPermission(access, vote.getAuthorClubProfileId());
-        VoteSelectionSnapshot selection = toVoteSelectionSnapshot(
-                options,
-                clubScheduleVoteSelectionRepository.findByVoteIdIn(List.of(vote.getVoteId())),
-                access.clubProfile().getClubProfileId()
-        );
+                clubPollPermissionService.getActionPermission(
+                        access, vote.getAuthorClubProfileId());
+        VoteSelectionSnapshot selection =
+                toVoteSelectionSnapshot(
+                        options,
+                        clubScheduleVoteSelectionRepository.findByVoteIdIn(
+                                List.of(vote.getVoteId())),
+                        access.clubProfile().getClubProfileId());
 
         return new ScheduleVoteDetailResponse(
                 access.club().getClubId(),
@@ -231,10 +258,12 @@ public class ClubScheduleResponseAssembler {
                 resolveVoteStatus(vote),
                 clubScheduleViewSupport.formatDateValue(vote.getVoteStartDate()),
                 clubScheduleViewSupport.formatDateValue(vote.getVoteEndDate()),
-                clubScheduleViewSupport.formatDateRangeLabel(vote.getVoteStartDate(), vote.getVoteEndDate()),
+                clubScheduleViewSupport.formatDateRangeLabel(
+                        vote.getVoteStartDate(), vote.getVoteEndDate()),
                 clubScheduleViewSupport.formatOptionalTimeValue(vote.getVoteStartTime()),
                 clubScheduleViewSupport.formatOptionalTimeValue(vote.getVoteEndTime()),
-                clubScheduleViewSupport.formatVoteTimeLabel(vote.getVoteStartTime(), vote.getVoteEndTime()),
+                clubScheduleViewSupport.formatVoteTimeLabel(
+                        vote.getVoteStartTime(), vote.getVoteEndTime()),
                 vote.isSharedToBoard(),
                 vote.isSharedToCalendar(),
                 vote.isSharedToCalendar(),
@@ -245,8 +274,7 @@ public class ClubScheduleResponseAssembler {
                 selection.options(),
                 actionPermission.canEdit(),
                 actionPermission.canDelete(),
-                isVoteOpen(vote)
-        );
+                isVoteOpen(vote));
     }
 
     public ScheduleEventUpsertResponse toEventUpsert(ClubScheduleEvent event) {
@@ -255,16 +283,16 @@ public class ClubScheduleResponseAssembler {
                 null,
                 event.getTitle(),
                 clubScheduleViewSupport.formatDateValue(event.getStartAt().toLocalDate()),
-                event.getEndAt() == null ? null : clubScheduleViewSupport.formatDateValue(event.getEndAt().toLocalDate()),
+                event.getEndAt() == null
+                        ? null
+                        : clubScheduleViewSupport.formatDateValue(event.getEndAt().toLocalDate()),
                 clubScheduleViewSupport.formatDateRangeLabel(
                         event.getStartAt().toLocalDate(),
-                        event.getEndAt() == null ? null : event.getEndAt().toLocalDate()
-                ),
+                        event.getEndAt() == null ? null : event.getEndAt().toLocalDate()),
                 clubScheduleViewSupport.formatTimeLabel(event.getStartAt(), event.getEndAt()),
                 event.isSharedToBoard(),
                 event.isSharedToCalendar(),
-                event.isPinned()
-        );
+                event.isPinned());
     }
 
     public ScheduleVoteUpsertResponse toVoteUpsert(ClubScheduleVote vote, int optionCount) {
@@ -274,16 +302,17 @@ public class ClubScheduleResponseAssembler {
                 vote.getTitle(),
                 clubScheduleViewSupport.formatDateValue(vote.getVoteStartDate()),
                 clubScheduleViewSupport.formatDateValue(vote.getVoteEndDate()),
-                clubScheduleViewSupport.formatDateRangeLabel(vote.getVoteStartDate(), vote.getVoteEndDate()),
+                clubScheduleViewSupport.formatDateRangeLabel(
+                        vote.getVoteStartDate(), vote.getVoteEndDate()),
                 clubScheduleViewSupport.formatOptionalTimeValue(vote.getVoteStartTime()),
                 clubScheduleViewSupport.formatOptionalTimeValue(vote.getVoteEndTime()),
-                clubScheduleViewSupport.formatVoteTimeLabel(vote.getVoteStartTime(), vote.getVoteEndTime()),
+                clubScheduleViewSupport.formatVoteTimeLabel(
+                        vote.getVoteStartTime(), vote.getVoteEndTime()),
                 optionCount,
                 vote.isSharedToBoard(),
                 vote.isSharedToCalendar(),
                 vote.isSharedToCalendar(),
-                vote.isPinned()
-        );
+                vote.isPinned());
     }
 
     public boolean isVoteOpen(ClubScheduleVote vote) {
@@ -295,11 +324,13 @@ public class ClubScheduleResponseAssembler {
             ClubScheduleEvent event,
             List<ClubEventParticipant> participants,
             Long viewerClubProfileId,
-            ClubProfile authorProfile
-    ) {
+            ClubProfile authorProfile) {
         ClubSchedulePermissionService.ScheduleEventActionPermission actionPermission =
-                clubSchedulePermissionService.getActionPermission(access, event.getAuthorClubProfileId());
-        EventParticipationSnapshot participation = toParticipationSnapshot(participants, viewerClubProfileId);
+                clubSchedulePermissionService.getActionPermission(
+                        access, event.getAuthorClubProfileId());
+        EventParticipationSnapshot participation =
+                toParticipationSnapshot(participants, viewerClubProfileId);
+
         return new ScheduleEventSummaryResponse(
                 event.getEventId(),
                 event.getTitle(),
@@ -309,11 +340,12 @@ public class ClubScheduleResponseAssembler {
                 clubScheduleViewSupport.resolveAuthorAvatarImageUrl(authorProfile),
                 clubScheduleViewSupport.resolveAuthorAvatarThumbnailUrl(authorProfile),
                 clubScheduleViewSupport.formatDateValue(event.getStartAt().toLocalDate()),
-                event.getEndAt() == null ? null : clubScheduleViewSupport.formatDateValue(event.getEndAt().toLocalDate()),
+                event.getEndAt() == null
+                        ? null
+                        : clubScheduleViewSupport.formatDateValue(event.getEndAt().toLocalDate()),
                 clubScheduleViewSupport.formatDateRangeLabel(
                         event.getStartAt().toLocalDate(),
-                        event.getEndAt() == null ? null : event.getEndAt().toLocalDate()
-                ),
+                        event.getEndAt() == null ? null : event.getEndAt().toLocalDate()),
                 clubScheduleViewSupport.formatTimeLabel(event.getStartAt(), event.getEndAt()),
                 event.getAttendeeLimit(),
                 event.getLocationLabel(),
@@ -332,16 +364,17 @@ public class ClubScheduleResponseAssembler {
                 participation.notGoingCount(),
                 actionPermission.canEdit(),
                 actionPermission.canDelete(),
-                semo.back.service.feature.schedule.biz.support.ScheduleWaitlistState.of(participants, access.clubProfile().getClubProfileId()).waitingCount(),
-                semo.back.service.feature.schedule.biz.support.ScheduleWaitlistState.of(participants, access.clubProfile().getClubProfileId()).myWaitlistPosition(),
-                semo.back.service.feature.schedule.biz.support.ScheduleWaitlistState.open(event)
-        );
+                semo.back.service.feature.schedule.biz.support.ScheduleWaitlistState.of(
+                                participants, access.clubProfile().getClubProfileId())
+                        .waitingCount(),
+                semo.back.service.feature.schedule.biz.support.ScheduleWaitlistState.of(
+                                participants, access.clubProfile().getClubProfileId())
+                        .myWaitlistPosition(),
+                semo.back.service.feature.schedule.biz.support.ScheduleWaitlistState.open(event));
     }
 
     private EventParticipationSnapshot toParticipationSnapshot(
-            List<ClubEventParticipant> participants,
-            Long viewerClubProfileId
-    ) {
+            List<ClubEventParticipant> participants, Long viewerClubProfileId) {
         int goingCount = 0;
         int notGoingCount = 0;
         String myParticipationStatus = null;
@@ -350,9 +383,9 @@ public class ClubScheduleResponseAssembler {
             switch (participant.getParticipationStatus()) {
                 case PARTICIPATION_GOING -> goingCount++;
                 case PARTICIPATION_NOT_GOING -> notGoingCount++;
-                default -> {
-                }
+                default -> {}
             }
+
             if (participant.getClubProfileId().equals(viewerClubProfileId)) {
                 myParticipationStatus = participant.getParticipationStatus();
             }
@@ -362,40 +395,46 @@ public class ClubScheduleResponseAssembler {
     }
 
     private List<ScheduleEventParticipantSummaryResponse> toGoingParticipantSummaries(
-            List<ClubEventParticipant> participants
-    ) {
-        List<ClubEventParticipant> goingParticipants = participants.stream()
-                .filter(participant -> PARTICIPATION_GOING.equals(participant.getParticipationStatus()))
-                .sorted(Comparator.comparing(ClubEventParticipant::getClubEventParticipantId))
-                .toList();
+            List<ClubEventParticipant> participants) {
+        List<ClubEventParticipant> goingParticipants =
+                participants.stream()
+                        .filter(
+                                participant ->
+                                        PARTICIPATION_GOING.equals(
+                                                participant.getParticipationStatus()))
+                        .sorted(
+                                Comparator.comparing(
+                                        ClubEventParticipant::getClubEventParticipantId))
+                        .toList();
+
         if (goingParticipants.isEmpty()) {
             return List.of();
         }
 
-        Map<Long, ClubProfile> profileById = clubScheduleViewSupport.loadAuthorProfiles(
-                goingParticipants.stream()
-                        .map(ClubEventParticipant::getClubProfileId)
-                        .distinct()
-                        .toList()
-        );
+        Map<Long, ClubProfile> profileById =
+                clubScheduleViewSupport.loadAuthorProfiles(
+                        goingParticipants.stream()
+                                .map(ClubEventParticipant::getClubProfileId)
+                                .distinct()
+                                .toList());
 
         return goingParticipants.stream()
-                .map(participant -> {
-                    ClubProfile profile = profileById.get(participant.getClubProfileId());
-                    return new ScheduleEventParticipantSummaryResponse(
-                            participant.getClubProfileId(),
-                            clubScheduleViewSupport.resolveAuthorDisplayName(profile),
-                            clubScheduleViewSupport.resolveAuthorAvatarImageUrl(profile),
-                            clubScheduleViewSupport.resolveAuthorAvatarThumbnailUrl(profile)
-                    );
-                })
+                .map(
+                        participant -> {
+                            ClubProfile profile = profileById.get(participant.getClubProfileId());
+
+                            return new ScheduleEventParticipantSummaryResponse(
+                                    participant.getClubProfileId(),
+                                    clubScheduleViewSupport.resolveAuthorDisplayName(profile),
+                                    clubScheduleViewSupport.resolveAuthorAvatarImageUrl(profile),
+                                    clubScheduleViewSupport.resolveAuthorAvatarThumbnailUrl(
+                                            profile));
+                        })
                 .toList();
     }
 
     private EventAttendanceSnapshot toAttendanceSnapshot(
-            List<ClubEventParticipant> participants,
-            Long viewerClubProfileId
-    ) {
+            List<ClubEventParticipant> participants, Long viewerClubProfileId) {
         String myAttendanceStatus = null;
         String myCheckedInAtLabel = null;
         int presentCount = 0;
@@ -409,23 +448,26 @@ public class ClubScheduleResponseAssembler {
                     && participant.getAttendanceStatus() == null) {
                 unmarkedCount++;
             }
+
             if (participant.getAttendanceStatus() != null) {
                 switch (participant.getAttendanceStatus()) {
                     case "PRESENT" -> presentCount++;
                     case "LATE" -> lateCount++;
                     case "ABSENT" -> absentCount++;
                     case "EXCUSED" -> excusedCount++;
-                    default -> {
-                    }
+                    default -> {}
                 }
             }
+
             if (participant.getClubProfileId().equals(viewerClubProfileId)) {
                 myAttendanceStatus = participant.getAttendanceStatus();
-                myCheckedInAtLabel = participant.getCheckedInAt() == null
-                        ? null
-                        : participant.getCheckedInAt().format(CHECKED_IN_AT_FORMATTER);
+                myCheckedInAtLabel =
+                        participant.getCheckedInAt() == null
+                                ? null
+                                : participant.getCheckedInAt().format(CHECKED_IN_AT_FORMATTER);
             }
         }
+
         return new EventAttendanceSnapshot(
                 myAttendanceStatus,
                 myCheckedInAtLabel,
@@ -433,36 +475,41 @@ public class ClubScheduleResponseAssembler {
                 lateCount,
                 absentCount,
                 excusedCount,
-                unmarkedCount
-        );
+                unmarkedCount);
     }
 
     private VoteSelectionSnapshot toVoteSelectionSnapshot(
             List<ClubScheduleVoteOption> options,
             List<ClubScheduleVoteSelection> selections,
-            Long viewerClubProfileId
-    ) {
+            Long viewerClubProfileId) {
         Map<Long, Integer> voteCountByOptionId = new LinkedHashMap<>();
+
         for (ClubScheduleVoteOption option : options) {
             voteCountByOptionId.put(option.getVoteOptionId(), 0);
         }
 
         Long mySelectedOptionId = null;
+
         for (ClubScheduleVoteSelection selection : selections) {
-            voteCountByOptionId.computeIfPresent(selection.getVoteOptionId(), (ignored, count) -> count + 1);
+            voteCountByOptionId.computeIfPresent(
+                    selection.getVoteOptionId(), (ignored, count) -> count + 1);
+
             if (selection.getClubProfileId().equals(viewerClubProfileId)) {
                 mySelectedOptionId = selection.getVoteOptionId();
             }
         }
 
-        List<ScheduleVoteOptionSummaryResponse> optionResponses = options.stream()
-                .map(option -> new ScheduleVoteOptionSummaryResponse(
-                        option.getVoteOptionId(),
-                        option.getOptionLabel(),
-                        option.getSortOrder(),
-                        voteCountByOptionId.getOrDefault(option.getVoteOptionId(), 0)
-                ))
-                .toList();
+        List<ScheduleVoteOptionSummaryResponse> optionResponses =
+                options.stream()
+                        .map(
+                                option ->
+                                        new ScheduleVoteOptionSummaryResponse(
+                                                option.getVoteOptionId(),
+                                                option.getOptionLabel(),
+                                                option.getSortOrder(),
+                                                voteCountByOptionId.getOrDefault(
+                                                        option.getVoteOptionId(), 0)))
+                        .toList();
 
         return new VoteSelectionSnapshot(mySelectedOptionId, selections.size(), optionResponses);
     }
@@ -471,29 +518,27 @@ public class ClubScheduleResponseAssembler {
         if (vote.getClosedAt() != null) {
             return "CLOSED";
         }
+
         LocalDateTime now = LocalDateTime.now();
-        LocalDateTime startAt = clubScheduleCommandSupport.toVoteStartAt(
-                vote.getVoteStartDate(),
-                vote.getVoteStartTime()
-        );
+        LocalDateTime startAt =
+                clubScheduleCommandSupport.toVoteStartAt(
+                        vote.getVoteStartDate(), vote.getVoteStartTime());
+
         if (now.isBefore(startAt)) {
             return "WAITING";
         }
-        if (now.isAfter(clubScheduleCommandSupport.toVoteEffectiveEndAt(
-                vote.getVoteEndDate(),
-                vote.getVoteEndTime()
-        ))) {
+
+        if (now.isAfter(
+                clubScheduleCommandSupport.toVoteEffectiveEndAt(
+                        vote.getVoteEndDate(), vote.getVoteEndTime()))) {
             return "CLOSED";
         }
+
         return "ONGOING";
     }
 
     private record EventParticipationSnapshot(
-            String myParticipationStatus,
-            int goingCount,
-            int notGoingCount
-    ) {
-    }
+            String myParticipationStatus, int goingCount, int notGoingCount) {}
 
     private record EventAttendanceSnapshot(
             String myAttendanceStatus,
@@ -502,14 +547,10 @@ public class ClubScheduleResponseAssembler {
             int lateCount,
             int absentCount,
             int excusedCount,
-            int unmarkedCount
-    ) {
-    }
+            int unmarkedCount) {}
 
     private record VoteSelectionSnapshot(
             Long mySelectedOptionId,
             int totalResponses,
-            List<ScheduleVoteOptionSummaryResponse> options
-    ) {
-    }
+            List<ScheduleVoteOptionSummaryResponse> options) {}
 }

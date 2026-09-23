@@ -3,6 +3,6 @@
 -- Check information_schema.COLUMNS before running. Apply only the missing columns.
 -- No default region is inferred from existing account or club information.
 ALTER TABLE profile_user
-    ADD COLUMN activity_region_scope VARCHAR(20) NULL,
-    ADD COLUMN activity_region_depth1_code VARCHAR(10) NULL,
-    ADD COLUMN activity_region_depth2_code VARCHAR(10) NULL;
+ADD COLUMN activity_region_scope VARCHAR(20) NULL,
+ADD COLUMN activity_region_depth1_code VARCHAR(10) NULL,
+ADD COLUMN activity_region_depth2_code VARCHAR(10) NULL;

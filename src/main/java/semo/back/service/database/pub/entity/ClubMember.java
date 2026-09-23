@@ -11,6 +11,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 import java.time.LocalDateTime;
@@ -61,9 +62,11 @@ public class ClubMember extends CommonDateEntity {
 
     public void markApproved(LocalDateTime approvedAt) {
         this.membershipStatus = "ACTIVE";
+
         if (this.joinedAt == null) {
             this.joinedAt = approvedAt;
         }
+
         this.lastActivityAt = approvedAt;
     }
 }

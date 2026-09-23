@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+
 import semo.back.service.database.pub.entity.ClubBoardItem;
 import semo.back.service.database.pub.entity.ClubCalendarItem;
 import semo.back.service.database.pub.repository.ClubBoardItemReadRepository;
@@ -32,74 +33,54 @@ import semo.back.service.feature.notice.vo.UpsertClubNoticeRequest;
 import semo.back.service.feature.schedule.biz.ClubScheduleService;
 
 import static org.assertj.core.api.Assertions.assertThat;
+
 import static semo.back.service.support.TestCatalogSeeder.seedFeatureCatalogs;
 
 @SpringBootTest
 @ActiveProfiles("test")
 class ClubContentReadServiceTest {
 
-    @Autowired
-    private ClubContentReadService clubContentReadService;
+    @Autowired private ClubContentReadService clubContentReadService;
 
-    @Autowired
-    private ClubBoardFeedService clubBoardFeedService;
+    @Autowired private ClubBoardFeedService clubBoardFeedService;
 
-    @Autowired
-    private ClubScheduleService clubScheduleService;
+    @Autowired private ClubScheduleService clubScheduleService;
 
-    @Autowired
-    private ClubNoticeService clubNoticeService;
+    @Autowired private ClubNoticeService clubNoticeService;
 
-    @Autowired
-    private ClubService clubService;
+    @Autowired private ClubService clubService;
 
-    @Autowired
-    private ClubFeatureService clubFeatureService;
+    @Autowired private ClubFeatureService clubFeatureService;
 
-    @Autowired
-    private ClubBoardItemReadRepository clubBoardItemReadRepository;
+    @Autowired private ClubBoardItemReadRepository clubBoardItemReadRepository;
 
-    @Autowired
-    private ClubBoardItemRepository clubBoardItemRepository;
+    @Autowired private ClubBoardItemRepository clubBoardItemRepository;
 
-    @Autowired
-    private ClubCalendarItemRepository clubCalendarItemRepository;
+    @Autowired private ClubCalendarItemRepository clubCalendarItemRepository;
 
-    @Autowired
-    private ClubEventParticipantRepository clubEventParticipantRepository;
+    @Autowired private ClubEventParticipantRepository clubEventParticipantRepository;
 
-    @Autowired
-    private ClubFeatureRepository clubFeatureRepository;
+    @Autowired private ClubFeatureRepository clubFeatureRepository;
 
-    @Autowired
-    private ClubNoticeRepository clubNoticeRepository;
+    @Autowired private ClubNoticeRepository clubNoticeRepository;
 
-    @Autowired
-    private ClubProfileRepository clubProfileRepository;
+    @Autowired private ClubProfileRepository clubProfileRepository;
 
-    @Autowired
-    private ClubMemberRepository clubMemberRepository;
+    @Autowired private ClubMemberRepository clubMemberRepository;
 
-    @Autowired
-    private ClubRepository clubRepository;
+    @Autowired private ClubRepository clubRepository;
 
-    @Autowired
-    private ClubScheduleEventRepository clubScheduleEventRepository;
+    @Autowired private ClubScheduleEventRepository clubScheduleEventRepository;
 
-    @Autowired
-    private ClubScheduleVoteOptionRepository clubScheduleVoteOptionRepository;
+    @Autowired private ClubScheduleVoteOptionRepository clubScheduleVoteOptionRepository;
 
-    @Autowired
-    private ClubScheduleVoteRepository clubScheduleVoteRepository;
+    @Autowired private ClubScheduleVoteRepository clubScheduleVoteRepository;
 
-    @Autowired
-    private ClubScheduleVoteSelectionRepository clubScheduleVoteSelectionRepository;
+    @Autowired private ClubScheduleVoteSelectionRepository clubScheduleVoteSelectionRepository;
 
-    @Autowired
-    private ProfileUserRepository profileUserRepository;
+    @Autowired private ProfileUserRepository profileUserRepository;
 
-    @Autowired
-    private FeatureCatalogRepository featureCatalogRepository;
+    @Autowired private FeatureCatalogRepository featureCatalogRepository;
 
     @BeforeEach
     void setUp() {
@@ -123,51 +104,61 @@ class ClubContentReadServiceTest {
     @Test
     void boardAndCalendarReadsStayIdempotentAndExposeReaderStatus() {
         String userKey = "read-owner-001";
-        Long clubId = clubService.createClub(
-                userKey,
-                "읽음 회장",
-                new CreateClubRequest(
-                        "Read Club",
-                        "읽음 기능 테스트",
-                        "OTHER",
-                        "PUBLIC",
-                        "APPROVAL",
-                        null
-                )
-        ).clubId();
+        Long clubId =
+                clubService
+                        .createClub(
+                                userKey,
+                                "읽음 회장",
+                                new CreateClubRequest(
+                                        "Read Club",
+                                        "읽음 기능 테스트",
+                                        "OTHER",
+                                        "PUBLIC",
+                                        "APPROVAL",
+                                        null))
+                        .clubId();
+
         enableNoticeFeature(clubId, userKey);
 
-        var notice = clubNoticeService.createNotice(
-                clubId,
-                userKey,
-                new UpsertClubNoticeRequest(
-                        "읽음 추적 공지",
-                        "게시판과 캘린더에서 모두 확인합니다.",
-                        null,
-                        "서울숲",
-                        "2030-07-10T19:00",
-                        "2030-07-10T21:00",
-                        true,
-                        true,
-                        true,
-                        true,
-                        false
-                )
-        );
+        var notice =
+                clubNoticeService.createNotice(
+                        clubId,
+                        userKey,
+                        new UpsertClubNoticeRequest(
+                                "읽음 추적 공지",
+                                "게시판과 캘린더에서 모두 확인합니다.",
+                                null,
+                                "서울숲",
+                                "2030-07-10T19:00",
+                                "2030-07-10T21:00",
+                                true,
+                                true,
+                                true,
+                                true,
+                                false));
 
-        ClubBoardItem boardItem = clubBoardItemRepository
-                .findByClubIdAndContentTypeAndContentId(clubId, "NOTICE", notice.noticeId())
-                .orElseThrow();
-        ClubCalendarItem calendarItem = clubCalendarItemRepository
-                .findByClubIdAndContentTypeAndContentId(clubId, "NOTICE", notice.noticeId())
-                .orElseThrow();
+        ClubBoardItem boardItem =
+                clubBoardItemRepository
+                        .findByClubIdAndContentTypeAndContentId(clubId, "NOTICE", notice.noticeId())
+                        .orElseThrow();
+        ClubCalendarItem calendarItem =
+                clubCalendarItemRepository
+                        .findByClubIdAndContentTypeAndContentId(clubId, "NOTICE", notice.noticeId())
+                        .orElseThrow();
 
-        var firstBoardRead = clubContentReadService.recordBoardItemRead(clubId, boardItem.getBoardItemId(), userKey);
-        var secondBoardRead = clubContentReadService.recordBoardItemRead(clubId, boardItem.getBoardItemId(), userKey);
+        var firstBoardRead =
+                clubContentReadService.recordBoardItemRead(
+                        clubId, boardItem.getBoardItemId(), userKey);
+        var secondBoardRead =
+                clubContentReadService.recordBoardItemRead(
+                        clubId, boardItem.getBoardItemId(), userKey);
+
         assertThat(firstBoardRead.readCount()).isEqualTo(1);
         assertThat(secondBoardRead.readCount()).isEqualTo(1);
 
-        var boardStatus = clubContentReadService.getBoardItemReadStatus(clubId, boardItem.getBoardItemId(), userKey);
+        var boardStatus =
+                clubContentReadService.getBoardItemReadStatus(
+                        clubId, boardItem.getBoardItemId(), userKey);
         var boardFeed = clubBoardFeedService.getBoardFeed(clubId, userKey, null, false, null, 10);
         var schedule = clubScheduleService.getClubSchedule(clubId, userKey, 2030, 7);
 
@@ -177,9 +168,7 @@ class ClubContentReadServiceTest {
         assertThat(boardStatus.readers()).hasSize(1);
         assertThat(boardStatus.readers().getFirst().displayName()).isEqualTo("읽음 회장");
 
-        assertThat(boardFeed.items())
-                .extracting(item -> item.readCount())
-                .contains(1);
+        assertThat(boardFeed.items()).extracting(item -> item.readCount()).contains(1);
         assertThat(schedule.items())
                 .extracting(item -> item.calendarItemId())
                 .contains(calendarItem.getCalendarItemId());
@@ -188,58 +177,65 @@ class ClubContentReadServiceTest {
     @Test
     void deletingSharedNoticeAlsoRemovesBoardReadHistoryAndCalendarShare() {
         String userKey = "read-owner-delete-001";
-        Long clubId = clubService.createClub(
-                userKey,
-                "삭제 회장",
-                new CreateClubRequest(
-                        "Delete Read Club",
-                        "공유 삭제 테스트",
-                        "OTHER",
-                        "PUBLIC",
-                        "APPROVAL",
-                        null
-                )
-        ).clubId();
+        Long clubId =
+                clubService
+                        .createClub(
+                                userKey,
+                                "삭제 회장",
+                                new CreateClubRequest(
+                                        "Delete Read Club",
+                                        "공유 삭제 테스트",
+                                        "OTHER",
+                                        "PUBLIC",
+                                        "APPROVAL",
+                                        null))
+                        .clubId();
+
         enableNoticeFeature(clubId, userKey);
 
-        var notice = clubNoticeService.createNotice(
-                clubId,
-                userKey,
-                new UpsertClubNoticeRequest(
-                        "삭제 테스트 공지",
-                        "읽음 기록이 있어도 안전하게 삭제되어야 합니다.",
-                        null,
-                        "잠실",
-                        "2030-08-15T18:00",
-                        "2030-08-15T20:00",
-                        true,
-                        true,
-                        true,
-                        false,
-                        false
-                )
-        );
+        var notice =
+                clubNoticeService.createNotice(
+                        clubId,
+                        userKey,
+                        new UpsertClubNoticeRequest(
+                                "삭제 테스트 공지",
+                                "읽음 기록이 있어도 안전하게 삭제되어야 합니다.",
+                                null,
+                                "잠실",
+                                "2030-08-15T18:00",
+                                "2030-08-15T20:00",
+                                true,
+                                true,
+                                true,
+                                false,
+                                false));
 
-        ClubBoardItem boardItem = clubBoardItemRepository
-                .findByClubIdAndContentTypeAndContentId(clubId, "NOTICE", notice.noticeId())
-                .orElseThrow();
-        ClubCalendarItem calendarItem = clubCalendarItemRepository
-                .findByClubIdAndContentTypeAndContentId(clubId, "NOTICE", notice.noticeId())
-                .orElseThrow();
+        ClubBoardItem boardItem =
+                clubBoardItemRepository
+                        .findByClubIdAndContentTypeAndContentId(clubId, "NOTICE", notice.noticeId())
+                        .orElseThrow();
+        ClubCalendarItem calendarItem =
+                clubCalendarItemRepository
+                        .findByClubIdAndContentTypeAndContentId(clubId, "NOTICE", notice.noticeId())
+                        .orElseThrow();
 
         clubContentReadService.recordBoardItemRead(clubId, boardItem.getBoardItemId(), userKey);
         clubNoticeService.deleteNotice(clubId, notice.noticeId(), userKey);
 
-        assertThat(clubBoardItemRepository.findByClubIdAndContentTypeAndContentId(clubId, "NOTICE", notice.noticeId())).isEmpty();
-        assertThat(clubCalendarItemRepository.findByClubIdAndContentTypeAndContentId(clubId, "NOTICE", notice.noticeId())).isEmpty();
-        assertThat(clubBoardItemReadRepository.countByBoardItemId(boardItem.getBoardItemId())).isZero();
+        assertThat(
+                        clubBoardItemRepository.findByClubIdAndContentTypeAndContentId(
+                                clubId, "NOTICE", notice.noticeId()))
+                .isEmpty();
+        assertThat(
+                        clubCalendarItemRepository.findByClubIdAndContentTypeAndContentId(
+                                clubId, "NOTICE", notice.noticeId()))
+                .isEmpty();
+        assertThat(clubBoardItemReadRepository.countByBoardItemId(boardItem.getBoardItemId()))
+                .isZero();
     }
 
     private void enableNoticeFeature(Long clubId, String userKey) {
         clubFeatureService.updateClubFeatures(
-                clubId,
-                userKey,
-                new UpdateClubFeaturesRequest(java.util.List.of("NOTICE"))
-        );
+                clubId, userKey, new UpdateClubFeaturesRequest(java.util.List.of("NOTICE")));
     }
 }

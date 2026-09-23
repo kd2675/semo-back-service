@@ -4,9 +4,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 import auth.common.core.context.*;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.feature.exchange.biz.ClubExchangeService;
 import semo.back.service.feature.exchange.vo.ExchangeDtos.*;
+
 import web.common.core.response.base.dto.ResponseDataDTO;
 
 @RequirePrincipalRole
@@ -146,8 +148,10 @@ public class ClubExchangeController {
     }
 
     private String key(UserContext u) {
-        if (u == null || u.getUserKey() == null || u.getUserKey().isBlank())
+        if (u == null || u.getUserKey() == null || u.getUserKey().isBlank()) {
             throw new SemoException.UnauthorizedException("로그인이 필요합니다.");
+        }
+
         return u.getUserKey();
     }
 }

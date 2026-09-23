@@ -11,6 +11,4 @@ public record ClubAdminFinanceSummaryAggregate(
         BigDecimal totalBilledAmount,
         BigDecimal totalCollectedAmount,
         BigDecimal totalOutstandingAmount,
-        BigDecimal totalWaivedAmount
-) {
-}
+        BigDecimal totalWaivedAmount) {}

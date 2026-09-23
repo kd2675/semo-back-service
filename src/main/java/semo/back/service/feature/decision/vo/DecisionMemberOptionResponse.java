@@ -1,8 +1,4 @@
 package semo.back.service.feature.decision.vo;
 
 public record DecisionMemberOptionResponse(
-        Long clubProfileId,
-        String displayName,
-        String avatarFileName
-) {
-}
+        Long clubProfileId, String displayName, String avatarFileName) {}

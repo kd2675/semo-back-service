@@ -3,6 +3,7 @@ package semo.back.service.database.pub.repository;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+
 import semo.back.service.database.pub.entity.ClubPosition;
 
 import java.util.List;
@@ -17,10 +18,12 @@ public interface ClubPositionRepository extends JpaRepository<ClubPosition, Long
 
     boolean existsByClubIdAndPositionCode(Long clubId, String positionCode);
 
-    boolean existsByClubIdAndPositionCodeAndClubPositionIdNot(Long clubId, String positionCode, Long clubPositionId);
+    boolean existsByClubIdAndPositionCodeAndClubPositionIdNot(
+            Long clubId, String positionCode, Long clubPositionId);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("""
+    @Query(
+            """
             update ClubPosition position
             set position.version = position.version + 1,
                 position.updateDate = CURRENT_TIMESTAMP

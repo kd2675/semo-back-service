@@ -11,6 +11,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 import java.time.LocalDateTime;
@@ -43,6 +44,7 @@ public class ClubBoardItemRead extends CommonDateEntity {
         if (this.firstReadAt == null) {
             this.firstReadAt = readAt;
         }
+
         this.lastReadAt = readAt;
     }
 }

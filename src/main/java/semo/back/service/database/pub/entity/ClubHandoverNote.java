@@ -13,6 +13,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 @Entity
@@ -24,6 +25,7 @@ import semo.back.service.common.jpa.CommonDateEntity;
 public class ClubHandoverNote extends CommonDateEntity {
     @Column(name = "references_json", columnDefinition = "TEXT")
     private String referencesJson;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "club_handover_note_id")
@@ -77,7 +79,9 @@ public class ClubHandoverNote extends CommonDateEntity {
     @Column(name = "revision", nullable = false)
     private long revision;
 
-    public void replaceReferences(String json) { referencesJson = json; }
+    public void replaceReferences(String json) {
+        referencesJson = json;
+    }
 
     public void requestChanges() {
         this.statusCode = "CHANGES_REQUESTED";
@@ -92,8 +96,7 @@ public class ClubHandoverNote extends CommonDateEntity {
             String title,
             String content,
             String statusCode,
-            LocalDateTime dueAt
-    ) {
+            LocalDateTime dueAt) {
         this.revision++;
         this.fromTermId = fromTermId;
         this.toTermId = toTermId;
@@ -103,6 +106,7 @@ public class ClubHandoverNote extends CommonDateEntity {
         this.content = content;
         this.statusCode = statusCode;
         this.dueAt = dueAt;
+
         if (!"ACKNOWLEDGED".equals(statusCode)) {
             this.acknowledgedByClubProfileId = null;
             this.acknowledgedAt = null;

@@ -10,6 +10,4 @@ public record TodoCollaborationResponse(
         int completedChecklistCount,
         int totalChecklistCount,
         List<TodoChecklistItemResponse> checklistItems,
-        List<TodoCommentResponse> comments
-) {
-}
+        List<TodoCommentResponse> comments) {}

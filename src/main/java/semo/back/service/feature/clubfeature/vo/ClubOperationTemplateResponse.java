@@ -11,6 +11,4 @@ public record ClubOperationTemplateResponse(
         List<String> checklistItems,
         int defaultDueDays,
         String recurrenceFrequency,
-        String targetPath
-) {
-}
+        String targetPath) {}

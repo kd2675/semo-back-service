@@ -11,6 +11,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 import java.time.LocalDateTime;
@@ -56,7 +57,11 @@ public class TodoItemApplication extends CommonDateEntity {
         this.reviewedAt = null;
     }
 
-    public void review(String applicationStatus, String reviewNote, Long reviewedByClubProfileId, LocalDateTime reviewedAt) {
+    public void review(
+            String applicationStatus,
+            String reviewNote,
+            Long reviewedByClubProfileId,
+            LocalDateTime reviewedAt) {
         this.applicationStatus = applicationStatus;
         this.reviewNote = reviewNote;
         this.reviewedByClubProfileId = reviewedByClubProfileId;

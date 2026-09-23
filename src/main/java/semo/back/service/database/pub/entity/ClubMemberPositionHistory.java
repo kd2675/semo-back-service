@@ -11,6 +11,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 import java.time.LocalDateTime;
@@ -76,11 +77,13 @@ public class ClubMemberPositionHistory extends CommonDateEntity {
         if (this.endedAt != null) {
             return;
         }
+
         this.endedByClubProfileId = endedByClubProfileId;
         this.endedAt = endedAt;
     }
 
-    public void markDeleted(Long deletedByClubProfileId, LocalDateTime deletedAt, String deleteReason) {
+    public void markDeleted(
+            Long deletedByClubProfileId, LocalDateTime deletedAt, String deleteReason) {
         this.deleted = true;
         this.deletedByClubProfileId = deletedByClubProfileId;
         this.deletedAt = deletedAt;

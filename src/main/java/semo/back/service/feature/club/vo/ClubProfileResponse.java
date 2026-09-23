@@ -10,6 +10,4 @@ public record ClubProfileResponse(
         boolean admin,
         ProfileSummaryResponse appProfile,
         ClubProfileDetailResponse clubProfile,
-        List<ClubProfileRecordResponse> clubRecords
-) {
-}
+        List<ClubProfileRecordResponse> clubRecords) {}

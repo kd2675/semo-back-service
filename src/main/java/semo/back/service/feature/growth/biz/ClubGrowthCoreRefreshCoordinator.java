@@ -21,6 +21,7 @@ public class ClubGrowthCoreRefreshCoordinator {
         if (clubId == null) {
             return;
         }
+
         try {
             clubGrowthCoreProjectionService.refresh(clubId);
         } catch (RuntimeException exception) {

@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 
 import jakarta.persistence.*;
 import lombok.*;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 @Entity
@@ -53,8 +54,13 @@ public class MaintenanceTicket extends CommonDateEntity {
     private int version;
 
     public void transition(String status, Long assigneeId, String assigneeName) {
-        if (version == Integer.MAX_VALUE) throw new IllegalStateException("Ticket version exhausted");
-        this.statusCode = status; this.assigneeClubProfileId = assigneeId; this.assigneeName = assigneeName;
+        if (version == Integer.MAX_VALUE) {
+            throw new IllegalStateException("Ticket version exhausted");
+        }
+
+        this.statusCode = status;
+        this.assigneeClubProfileId = assigneeId;
+        this.assigneeName = assigneeName;
         this.version++;
     }
 }

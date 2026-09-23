@@ -12,15 +12,14 @@ public record CreateFinanceRequestRequest(
         @DecimalMin(value = "0.01", message = "요청 금액은 0보다 커야 합니다.") BigDecimal amount,
         @Size(max = 120) String relatedEventName,
         @Size(max = 1000) String note,
-        Long linkedScheduleEventId
-) {
+        Long linkedScheduleEventId) {
+
     public CreateFinanceRequestRequest(
             String requestTypeCode,
             String title,
             BigDecimal amount,
             String relatedEventName,
-            String note
-    ) {
+            String note) {
         this(requestTypeCode, title, amount, relatedEventName, note, null);
     }
 }

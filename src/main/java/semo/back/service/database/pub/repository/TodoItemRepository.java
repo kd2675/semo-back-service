@@ -5,6 +5,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+
 import semo.back.service.database.pub.entity.TodoItem;
 
 import java.time.LocalDateTime;
@@ -13,7 +14,8 @@ import java.util.List;
 import java.util.Optional;
 
 public interface TodoItemRepository extends JpaRepository<TodoItem, Long> {
-    @Query("""
+    @Query(
+            """
         select t from TodoItem t where t.recurrenceMode = 'CALENDAR' and t.recurrenceFrequency <> 'NONE'
         and t.nextOccurrenceAt <= :now and t.statusCode <> 'CANCELED'
         and exists (select f.clubFeatureId from ClubFeature f where f.clubId = t.clubId and f.featureKey = 'TODO' and f.enabled = true)
@@ -21,23 +23,30 @@ public interface TodoItemRepository extends JpaRepository<TodoItem, Long> {
         """)
     List<TodoItem> findCalendarDue(LocalDateTime now, Pageable pageable);
 
-    @Query("select t from TodoItem t where t.clubId = :clubId and t.responsiblePositionId = :positionId order by case when t.statusCode in ('COMPLETED', 'CANCELED') then 1 else 0 end, case when t.dueAt is null then 1 else 0 end, t.dueAt, t.todoItemId desc")
+    @Query(
+            "select t from TodoItem t where t.clubId = :clubId and t.responsiblePositionId = :positionId order by case when t.statusCode in ('COMPLETED', 'CANCELED') then 1 else 0 end, case when t.dueAt is null then 1 else 0 end, t.dueAt, t.todoItemId desc")
     List<TodoItem> findPositionWork(Long clubId, Long positionId, Pageable pageable);
 
-    @Query("select t from TodoItem t where t.clubId = :clubId and t.responsiblePositionId = :positionId and t.statusCode not in ('COMPLETED', 'CANCELED') order by case when t.dueAt is null then 1 else 0 end, t.dueAt, t.todoItemId desc")
+    @Query(
+            "select t from TodoItem t where t.clubId = :clubId and t.responsiblePositionId = :positionId and t.statusCode not in ('COMPLETED', 'CANCELED') order by case when t.dueAt is null then 1 else 0 end, t.dueAt, t.todoItemId desc")
     List<TodoItem> findPositionPending(Long clubId, Long positionId, Pageable pageable);
 
-    @Query("select t from TodoItem t where t.clubId = :clubId and t.responsiblePositionId = :positionId and t.statusCode = 'COMPLETED' and (:beforeId is null or t.todoItemId < :beforeId) order by t.todoItemId desc")
-    List<TodoItem> findPositionExamples(Long clubId, Long positionId, Long beforeId, Pageable pageable);
+    @Query(
+            "select t from TodoItem t where t.clubId = :clubId and t.responsiblePositionId = :positionId and t.statusCode = 'COMPLETED' and (:beforeId is null or t.todoItemId < :beforeId) order by t.todoItemId desc")
+    List<TodoItem> findPositionExamples(
+            Long clubId, Long positionId, Long beforeId, Pageable pageable);
 
     boolean existsByClubIdAndStatusCodeNot(Long clubId, String statusCode);
+
     List<TodoItem> findByClubIdOrderByTodoItemIdDesc(Long clubId);
 
     List<TodoItem> findByClubIdOrderByTodoItemIdDesc(Long clubId, Pageable pageable);
 
-    List<TodoItem> findByClubIdAndAssignedClubProfileIdOrderByTodoItemIdDesc(Long clubId, Long assignedClubProfileId);
+    List<TodoItem> findByClubIdAndAssignedClubProfileIdOrderByTodoItemIdDesc(
+            Long clubId, Long assignedClubProfileId);
 
-    @Query("""
+    @Query(
+            """
             select t
             from TodoItem t
             where t.clubId = :clubId
@@ -57,14 +66,16 @@ public interface TodoItemRepository extends JpaRepository<TodoItem, Long> {
             """)
     List<TodoItem> findAssignedTodos(Long clubId, Long clubProfileId);
 
-    List<TodoItem> findTop5ByClubIdAndCompletedByClubProfileIdOrderByTodoItemIdDesc(Long clubId, Long completedByClubProfileId);
+    List<TodoItem> findTop5ByClubIdAndCompletedByClubProfileIdOrderByTodoItemIdDesc(
+            Long clubId, Long completedByClubProfileId);
 
     Optional<TodoItem> findByTodoItemIdAndClubId(Long todoItemId, Long clubId);
 
     Optional<TodoItem> findByRecurrenceSourceTodoItemId(Long recurrenceSourceTodoItemId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
+    @Query(
+            """
             select todo
             from TodoItem todo
             where todo.todoItemId = :todoItemId
@@ -72,7 +83,8 @@ public interface TodoItemRepository extends JpaRepository<TodoItem, Long> {
             """)
     Optional<TodoItem> findForUpdate(Long todoItemId, Long clubId);
 
-    @Query("""
+    @Query(
+            """
             select t
             from TodoItem t
             where t.clubId = :clubId
@@ -90,7 +102,8 @@ public interface TodoItemRepository extends JpaRepository<TodoItem, Long> {
             """)
     List<TodoItem> findClaimableTodos(Long clubId, Pageable pageable);
 
-    @Query("""
+    @Query(
+            """
             select count(t)
             from TodoItem t
             where t.clubId = :clubId
@@ -104,7 +117,8 @@ public interface TodoItemRepository extends JpaRepository<TodoItem, Long> {
             """)
     long countClaimableTodos(Long clubId);
 
-    @Query("""
+    @Query(
+            """
             select count(t)
             from TodoItem t
             where t.clubId = :clubId
@@ -121,7 +135,8 @@ public interface TodoItemRepository extends JpaRepository<TodoItem, Long> {
             """)
     long countActiveAssigned(Long clubId, Long clubProfileId);
 
-    @Query("""
+    @Query(
+            """
             select count(t)
             from TodoItem t
             where t.clubId = :clubId
@@ -140,7 +155,8 @@ public interface TodoItemRepository extends JpaRepository<TodoItem, Long> {
             """)
     long countOverdueAssigned(Long clubId, Long clubProfileId, LocalDateTime now);
 
-    @Query("""
+    @Query(
+            """
             select count(t)
             from TodoItem t
             where t.clubId = :clubId
@@ -152,7 +168,8 @@ public interface TodoItemRepository extends JpaRepository<TodoItem, Long> {
 
     long countByClubIdAndStatusCodeIn(Long clubId, Collection<String> statusCodes);
 
-    @Query("""
+    @Query(
+            """
             select t
             from TodoItem t
             where t.clubId = :clubId
@@ -163,12 +180,10 @@ public interface TodoItemRepository extends JpaRepository<TodoItem, Long> {
               t.todoItemId asc
             """)
     List<TodoItem> findByStatusCodes(
-            Long clubId,
-            Collection<String> statusCodes,
-            Pageable pageable
-    );
+            Long clubId, Collection<String> statusCodes, Pageable pageable);
 
-    @Query("""
+    @Query(
+            """
             select t
             from TodoItem t
             where t.clubId = :clubId
@@ -177,7 +192,8 @@ public interface TodoItemRepository extends JpaRepository<TodoItem, Long> {
             """)
     List<TodoItem> findAllByStatusCodes(Long clubId, Collection<String> statusCodes);
 
-    @Query("""
+    @Query(
+            """
             select count(t)
             from TodoItem t
             where t.clubId = :clubId
@@ -188,7 +204,8 @@ public interface TodoItemRepository extends JpaRepository<TodoItem, Long> {
             """)
     long countWithinTerm(Long clubId, LocalDateTime from, LocalDateTime toExclusive);
 
-    @Query("""
+    @Query(
+            """
             select count(t)
             from TodoItem t
             where t.clubId = :clubId
@@ -198,7 +215,8 @@ public interface TodoItemRepository extends JpaRepository<TodoItem, Long> {
             """)
     long countOverdueForAdmin(Long clubId, LocalDateTime now);
 
-    @Query("""
+    @Query(
+            """
             select t
             from TodoItem t
             where t.clubId = :clubId
@@ -285,6 +303,5 @@ public interface TodoItemRepository extends JpaRepository<TodoItem, Long> {
             LocalDateTime dayStart,
             LocalDateTime nextDayStart,
             LocalDateTime weekEnd,
-            Pageable pageable
-    );
+            Pageable pageable);
 }

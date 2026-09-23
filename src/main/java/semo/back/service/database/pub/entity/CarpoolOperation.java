@@ -4,10 +4,16 @@ import java.time.LocalDateTime;
 
 import jakarta.persistence.*;
 import lombok.*;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 @Entity
-@Table(name = "carpool_operation", uniqueConstraints = @UniqueConstraint(name = "uk_carpool_operation_key", columnNames = {"club_id", "operation_key"}))
+@Table(
+        name = "carpool_operation",
+        uniqueConstraints =
+                @UniqueConstraint(
+                        name = "uk_carpool_operation_key",
+                        columnNames = {"club_id", "operation_key"}))
 @org.hibernate.annotations.Immutable
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -33,5 +39,4 @@ public class CarpoolOperation extends CommonDateEntity {
 
     @Column(name = "carpool_event_id", nullable = false)
     private Long carpoolEventId;
-
 }

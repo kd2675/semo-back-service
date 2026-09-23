@@ -13,6 +13,4 @@ public record ClubAdminActivityItemResponse(
         String status,
         String errorMessage,
         String createdAt,
-        String createdAtLabel
-) {
-}
+        String createdAtLabel) {}

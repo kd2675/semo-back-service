@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+
 import semo.back.service.database.pub.entity.FinanceObligation;
 
 import java.util.List;
@@ -20,7 +21,8 @@ public interface FinanceObligationRepository extends JpaRepository<FinanceObliga
 
     long countByFinancePeriodIdAndStatusCode(Long financePeriodId, String statusCode);
 
-    @Query("""
+    @Query(
+            """
             select o
             from FinanceObligation o
             where o.clubId = :clubId
@@ -55,14 +57,16 @@ public interface FinanceObligationRepository extends JpaRepository<FinanceObliga
             Long cursorObligationId,
             String searchText,
             String obligationFilter,
-            Pageable pageable
-    );
+            Pageable pageable);
 
-    Optional<FinanceObligation> findByFinanceObligationIdAndClubId(Long financeObligationId, Long clubId);
+    Optional<FinanceObligation> findByFinanceObligationIdAndClubId(
+            Long financeObligationId, Long clubId);
 
-    Optional<FinanceObligation> findByRecurrenceSourceFinanceObligationId(Long recurrenceSourceFinanceObligationId);
+    Optional<FinanceObligation> findByRecurrenceSourceFinanceObligationId(
+            Long recurrenceSourceFinanceObligationId);
 
-    @Query("""
+    @Query(
+            """
             select count(o)
             from FinanceObligation o
             where o.clubId = :clubId
@@ -73,17 +77,17 @@ public interface FinanceObligationRepository extends JpaRepository<FinanceObliga
             """)
     long countWithinTerm(Long clubId, LocalDateTime from, LocalDateTime toExclusive);
 
-    Optional<FinanceObligation> findBySourceTournamentApplicationId(Long sourceTournamentApplicationId);
+    Optional<FinanceObligation> findBySourceTournamentApplicationId(
+            Long sourceTournamentApplicationId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
+    @Query(
+            """
             select obligation
             from FinanceObligation obligation
             where obligation.financeObligationId = :financeObligationId
               and obligation.clubId = :clubId
             """)
     Optional<FinanceObligation> findForUpdate(
-            @Param("financeObligationId") Long financeObligationId,
-            @Param("clubId") Long clubId
-    );
+            @Param("financeObligationId") Long financeObligationId, @Param("clubId") Long clubId);
 }

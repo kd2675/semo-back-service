@@ -2,6 +2,7 @@ package semo.back.service.feature.schedule.biz.support;
 
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.ClubScheduleVote;
 
@@ -14,11 +15,14 @@ import java.util.Locale;
 
 @Component
 public class ClubScheduleFormatter {
-    private static final DateTimeFormatter DATE_REQUEST_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE;
+    private static final DateTimeFormatter DATE_REQUEST_FORMATTER =
+            DateTimeFormatter.ISO_LOCAL_DATE;
     private static final DateTimeFormatter DATE_LABEL_FORMATTER =
             DateTimeFormatter.ofPattern("yyyy.MM.dd (E)", Locale.KOREAN);
-    private static final DateTimeFormatter TIME_REQUEST_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
-    private static final DateTimeFormatter TIME_LABEL_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter TIME_REQUEST_FORMATTER =
+            DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter TIME_LABEL_FORMATTER =
+            DateTimeFormatter.ofPattern("HH:mm");
 
     public LocalDate parseDate(String value) {
         try {
@@ -32,6 +36,7 @@ public class ClubScheduleFormatter {
         if (!StringUtils.hasText(value)) {
             return null;
         }
+
         return parseDate(value);
     }
 
@@ -39,6 +44,7 @@ public class ClubScheduleFormatter {
         if (!StringUtils.hasText(value)) {
             return null;
         }
+
         try {
             return LocalTime.parse(value, TIME_REQUEST_FORMATTER);
         } catch (DateTimeParseException exception) {
@@ -54,6 +60,7 @@ public class ClubScheduleFormatter {
         if (endDate == null || endDate.equals(startDate)) {
             return formatDateLabel(startDate);
         }
+
         return formatDateLabel(startDate) + " - " + formatDateLabel(endDate);
     }
 
@@ -61,6 +68,7 @@ public class ClubScheduleFormatter {
         if (value == null) {
             return null;
         }
+
         return value.format(TIME_REQUEST_FORMATTER);
     }
 
@@ -68,9 +76,11 @@ public class ClubScheduleFormatter {
         if (startTime == null) {
             return null;
         }
+
         if (endTime == null) {
             return startTime.format(TIME_LABEL_FORMATTER);
         }
+
         return startTime.format(TIME_LABEL_FORMATTER)
                 + " - "
                 + endTime.format(TIME_LABEL_FORMATTER);
@@ -80,6 +90,7 @@ public class ClubScheduleFormatter {
         if (!hasExplicitTime(startAt, endAt)) {
             return null;
         }
+
         return startAt.toLocalTime().format(TIME_REQUEST_FORMATTER);
     }
 
@@ -87,6 +98,7 @@ public class ClubScheduleFormatter {
         if (endAt == null || !hasExplicitTime(startAt, endAt)) {
             return null;
         }
+
         return endAt.toLocalTime().format(TIME_REQUEST_FORMATTER);
     }
 
@@ -94,9 +106,11 @@ public class ClubScheduleFormatter {
         if (!hasExplicitTime(startAt, endAt)) {
             return null;
         }
+
         if (endAt == null) {
             return startAt.toLocalTime().format(TIME_LABEL_FORMATTER);
         }
+
         return startAt.toLocalTime().format(TIME_LABEL_FORMATTER)
                 + " - "
                 + endAt.toLocalTime().format(TIME_LABEL_FORMATTER);
@@ -118,9 +132,11 @@ public class ClubScheduleFormatter {
         if (postToCalendar != null) {
             return postToCalendar;
         }
+
         if (postToSchedule != null) {
             return postToSchedule;
         }
+
         return true;
     }
 
@@ -128,9 +144,11 @@ public class ClubScheduleFormatter {
         LocalDate today = LocalDate.now();
         int resolvedYear = year == null ? today.getYear() : year;
         int resolvedMonth = month == null ? today.getMonthValue() : month;
+
         if (resolvedMonth < 1 || resolvedMonth > 12) {
             throw new SemoException.ValidationException("조회 월은 1월부터 12월 사이여야 합니다.");
         }
+
         return LocalDate.of(resolvedYear, resolvedMonth, 1);
     }
 
@@ -150,22 +168,28 @@ public class ClubScheduleFormatter {
         if (vote.getClosedAt() != null) {
             return "CLOSED";
         }
+
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime startAt = toVoteStartAt(vote.getVoteStartDate(), vote.getVoteStartTime());
+
         if (now.isBefore(startAt)) {
             return "WAITING";
         }
+
         if (now.isAfter(toVoteEffectiveEndAt(vote.getVoteEndDate(), vote.getVoteEndTime()))) {
             return "CLOSED";
         }
+
         return "ONGOING";
     }
 
     public String trimRequired(String value, String message) {
         String normalized = trimToNull(value);
+
         if (normalized == null) {
             throw new SemoException.ValidationException(message);
         }
+
         return normalized;
     }
 
@@ -173,6 +197,7 @@ public class ClubScheduleFormatter {
         if (!StringUtils.hasText(value)) {
             return null;
         }
+
         return value.trim();
     }
 

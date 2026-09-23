@@ -22,8 +22,8 @@ public class SemoException extends GeneralException {
         public ResourceNotFoundException(String resourceName, String fieldName, Object fieldValue) {
             super(
                     Code.NOT_FOUND,
-                    String.format("%s not found with %s: '%s'", resourceName, fieldName, fieldValue)
-            );
+                    String.format(
+                            "%s not found with %s: '%s'", resourceName, fieldName, fieldValue));
         }
     }
 

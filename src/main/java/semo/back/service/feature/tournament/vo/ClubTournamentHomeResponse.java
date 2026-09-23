@@ -14,6 +14,4 @@ public record ClubTournamentHomeResponse(
         TournamentSummaryResponse featuredTournament,
         List<TournamentSummaryResponse> tournaments,
         List<TournamentSummaryResponse> myTournaments,
-        List<TournamentSummaryResponse> archivedTournaments
-) {
-}
+        List<TournamentSummaryResponse> archivedTournaments) {}

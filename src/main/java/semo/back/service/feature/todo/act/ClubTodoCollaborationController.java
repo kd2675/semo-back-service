@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.feature.todo.biz.ClubTodoCollaborationService;
 import semo.back.service.feature.todo.vo.CreateTodoChecklistItemRequest;
@@ -21,6 +22,7 @@ import semo.back.service.feature.todo.vo.TodoChecklistItemResponse;
 import semo.back.service.feature.todo.vo.TodoCollaborationResponse;
 import semo.back.service.feature.todo.vo.TodoCommentResponse;
 import semo.back.service.feature.todo.vo.UpdateTodoChecklistItemRequest;
+
 import web.common.core.response.base.dto.ResponseDataDTO;
 
 @RequirePrincipalRole
@@ -32,18 +34,11 @@ public class ClubTodoCollaborationController {
 
     @GetMapping("/collaboration")
     public ResponseDataDTO<TodoCollaborationResponse> getCollaboration(
-            @PathVariable Long clubId,
-            @PathVariable Long todoItemId,
-            UserContext userContext
-    ) {
+            @PathVariable Long clubId, @PathVariable Long todoItemId, UserContext userContext) {
         return ResponseDataDTO.of(
                 clubTodoCollaborationService.getCollaboration(
-                        clubId,
-                        todoItemId,
-                        requireUserKey(userContext)
-                ),
-                "업무 협업 정보 조회 성공"
-        );
+                        clubId, todoItemId, requireUserKey(userContext)),
+                "업무 협업 정보 조회 성공");
     }
 
     @PostMapping("/checklist")
@@ -51,17 +46,11 @@ public class ClubTodoCollaborationController {
             @PathVariable Long clubId,
             @PathVariable Long todoItemId,
             @Valid @RequestBody CreateTodoChecklistItemRequest request,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         return ResponseDataDTO.of(
                 clubTodoCollaborationService.addChecklistItem(
-                        clubId,
-                        todoItemId,
-                        requireUserKey(userContext),
-                        request
-                ),
-                "업무 체크리스트 추가 성공"
-        );
+                        clubId, todoItemId, requireUserKey(userContext), request),
+                "업무 체크리스트 추가 성공");
     }
 
     @PutMapping("/checklist/{todoChecklistItemId}")
@@ -70,18 +59,15 @@ public class ClubTodoCollaborationController {
             @PathVariable Long todoItemId,
             @PathVariable Long todoChecklistItemId,
             @Valid @RequestBody UpdateTodoChecklistItemRequest request,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         return ResponseDataDTO.of(
                 clubTodoCollaborationService.updateChecklistItem(
                         clubId,
                         todoItemId,
                         todoChecklistItemId,
                         requireUserKey(userContext),
-                        request
-                ),
-                "업무 체크리스트 수정 성공"
-        );
+                        request),
+                "업무 체크리스트 수정 성공");
     }
 
     @DeleteMapping("/checklist/{todoChecklistItemId}")
@@ -89,14 +75,10 @@ public class ClubTodoCollaborationController {
             @PathVariable Long clubId,
             @PathVariable Long todoItemId,
             @PathVariable Long todoChecklistItemId,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         clubTodoCollaborationService.deleteChecklistItem(
-                clubId,
-                todoItemId,
-                todoChecklistItemId,
-                requireUserKey(userContext)
-        );
+                clubId, todoItemId, todoChecklistItemId, requireUserKey(userContext));
+
         return ResponseDataDTO.of(null, "업무 체크리스트 삭제 성공");
     }
 
@@ -105,17 +87,11 @@ public class ClubTodoCollaborationController {
             @PathVariable Long clubId,
             @PathVariable Long todoItemId,
             @Valid @RequestBody CreateTodoCommentRequest request,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         return ResponseDataDTO.of(
                 clubTodoCollaborationService.addComment(
-                        clubId,
-                        todoItemId,
-                        requireUserKey(userContext),
-                        request
-                ),
-                "업무 댓글 등록 성공"
-        );
+                        clubId, todoItemId, requireUserKey(userContext), request),
+                "업무 댓글 등록 성공");
     }
 
     @DeleteMapping("/comments/{todoCommentId}")
@@ -123,14 +99,10 @@ public class ClubTodoCollaborationController {
             @PathVariable Long clubId,
             @PathVariable Long todoItemId,
             @PathVariable Long todoCommentId,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         clubTodoCollaborationService.deleteComment(
-                clubId,
-                todoItemId,
-                todoCommentId,
-                requireUserKey(userContext)
-        );
+                clubId, todoItemId, todoCommentId, requireUserKey(userContext));
+
         return ResponseDataDTO.of(null, "업무 댓글 삭제 성공");
     }
 
@@ -138,6 +110,7 @@ public class ClubTodoCollaborationController {
         if (userContext == null || !StringUtils.hasText(userContext.getUserKey())) {
             throw new SemoException.UnauthorizedException("Login required");
         }
+
         return userContext.getUserKey();
     }
 }

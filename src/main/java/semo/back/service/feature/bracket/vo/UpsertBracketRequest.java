@@ -14,6 +14,4 @@ public record UpsertBracketRequest(
         @NotBlank @Size(max = 20) String participantType,
         @NotBlank @Size(max = 20) String sourceType,
         Long sourceTournamentRecordId,
-        @NotNull @Valid List<UpsertBracketParticipantRequest> participants
-) {
-}
+        @NotNull @Valid List<UpsertBracketParticipantRequest> participants) {}

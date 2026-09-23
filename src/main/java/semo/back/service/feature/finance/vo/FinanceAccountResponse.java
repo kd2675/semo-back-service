@@ -12,6 +12,4 @@ public record FinanceAccountResponse(
         String usageScopeLabel,
         boolean active,
         boolean defaultCollection,
-        boolean defaultExpense
-) {
-}
+        boolean defaultExpense) {}

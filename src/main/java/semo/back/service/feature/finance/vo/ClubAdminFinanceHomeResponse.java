@@ -27,6 +27,4 @@ public record ClubAdminFinanceHomeResponse(
         String totalCollectedAmountLabel,
         String totalOutstandingAmountLabel,
         String totalWaivedAmountLabel,
-        List<ClubFinanceMemberOptionResponse> availableMembers
-) {
-}
+        List<ClubFinanceMemberOptionResponse> availableMembers) {}

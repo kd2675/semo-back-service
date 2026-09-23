@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 
 import jakarta.persistence.*;
 import lombok.*;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 @Entity
@@ -63,5 +64,4 @@ public class MaintenanceInspection extends CommonDateEntity {
 
     @Column(name = "maintenance_ticket_id", nullable = true)
     private Long maintenanceTicketId;
-
 }

@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 
 import jakarta.persistence.*;
 import lombok.*;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 @Entity
@@ -46,13 +47,28 @@ public class MaintenanceFacility extends CommonDateEntity {
     @Column(name = "row_version", nullable = false)
     private int version;
 
-    public void update(String name, String location, String checklist, int intervalDays, LocalDate dueDate, boolean active) {
-        this.name = name; this.location = location; this.checklist = checklist;
-        this.inspectionIntervalDays = intervalDays; this.nextInspectionDueDate = dueDate; this.active = active;
-        if (maintenanceFacilityId != null) this.version++;
+    public void update(
+            String name,
+            String location,
+            String checklist,
+            int intervalDays,
+            LocalDate dueDate,
+            boolean active) {
+        this.name = name;
+        this.location = location;
+        this.checklist = checklist;
+        this.inspectionIntervalDays = intervalDays;
+        this.nextInspectionDueDate = dueDate;
+        this.active = active;
+
+        if (maintenanceFacilityId != null) {
+            this.version++;
+        }
     }
+
     public void inspect(LocalDateTime inspectedAt, LocalDate nextDueDate) {
-        this.lastInspectedAt = inspectedAt; this.nextInspectionDueDate = nextDueDate;
+        this.lastInspectedAt = inspectedAt;
+        this.nextInspectionDueDate = nextDueDate;
         this.version++;
     }
 }

@@ -10,6 +10,4 @@ public record ClubAdminActivityFeedResponse(
         List<ClubAdminActivityItemResponse> activities,
         String nextCursorCreatedAt,
         Long nextCursorActivityId,
-        boolean hasNext
-) {
-}
+        boolean hasNext) {}

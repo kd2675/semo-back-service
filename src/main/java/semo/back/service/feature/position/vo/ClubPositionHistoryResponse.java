@@ -6,6 +6,4 @@ public record ClubPositionHistoryResponse(
         Long clubId,
         String clubName,
         boolean admin,
-        List<ClubPositionHistoryItemResponse> histories
-) {
-}
+        List<ClubPositionHistoryItemResponse> histories) {}

@@ -11,11 +11,13 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.feature.club.biz.ClubJoinRequestService;
 import semo.back.service.feature.club.vo.ClubJoinActionResponse;
 import semo.back.service.feature.club.vo.ClubJoinRequestInboxResponse;
 import semo.back.service.feature.club.vo.ReviewClubJoinRequestRequest;
+
 import web.common.core.response.base.dto.ResponseDataDTO;
 
 @RequirePrincipalRole
@@ -27,13 +29,11 @@ public class ClubJoinRequestFeatureController {
 
     @GetMapping("/admin/more/join-requests")
     public ResponseDataDTO<ClubJoinRequestInboxResponse> getAdminJoinRequestInbox(
-            @PathVariable Long clubId,
-            UserContext userContext
-    ) {
+            @PathVariable Long clubId, UserContext userContext) {
         return ResponseDataDTO.of(
-                clubJoinRequestService.getAdminJoinRequestInbox(clubId, requireUserKey(userContext)),
-                "관리자 가입 신청 대기열 조회 성공"
-        );
+                clubJoinRequestService.getAdminJoinRequestInbox(
+                        clubId, requireUserKey(userContext)),
+                "관리자 가입 신청 대기열 조회 성공");
     }
 
     @PutMapping("/admin/more/join-requests/{clubJoinRequestId}/review")
@@ -41,24 +41,18 @@ public class ClubJoinRequestFeatureController {
             @PathVariable Long clubId,
             @PathVariable Long clubJoinRequestId,
             @Valid @RequestBody ReviewClubJoinRequestRequest request,
-            UserContext userContext
-    ) {
+            UserContext userContext) {
         return ResponseDataDTO.of(
                 clubJoinRequestService.reviewJoinRequest(
-                        clubId,
-                        clubJoinRequestId,
-                        requireUserKey(userContext),
-                        request
-                ),
-                "가입 신청 검토 성공"
-        );
+                        clubId, clubJoinRequestId, requireUserKey(userContext), request),
+                "가입 신청 검토 성공");
     }
 
     private String requireUserKey(UserContext userContext) {
         if (userContext == null || !StringUtils.hasText(userContext.getUserKey())) {
             throw new SemoException.UnauthorizedException("Login required");
         }
+
         return userContext.getUserKey();
     }
-
 }

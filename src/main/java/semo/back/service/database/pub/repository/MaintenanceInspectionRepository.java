@@ -13,6 +13,9 @@ import org.springframework.data.jpa.repository.Query;
 
 import semo.back.service.database.pub.entity.MaintenanceInspection;
 
-public interface MaintenanceInspectionRepository extends JpaRepository<MaintenanceInspection, Long> {
-    Page<MaintenanceInspection> findByClubIdAndMaintenanceFacilityIdOrderByMaintenanceInspectionIdDesc(Long clubId, Long facilityId, Pageable pageable);
+public interface MaintenanceInspectionRepository
+        extends JpaRepository<MaintenanceInspection, Long> {
+    Page<MaintenanceInspection>
+            findByClubIdAndMaintenanceFacilityIdOrderByMaintenanceInspectionIdDesc(
+                    Long clubId, Long facilityId, Pageable pageable);
 }

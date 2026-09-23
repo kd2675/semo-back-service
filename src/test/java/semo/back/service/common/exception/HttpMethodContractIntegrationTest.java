@@ -19,8 +19,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @ActiveProfiles("test")
 class HttpMethodContractIntegrationTest {
-    @Autowired
-    private WebApplicationContext context;
+    @Autowired private WebApplicationContext context;
+
     @Autowired
     private FilterRegistrationBean<RequirePrincipalRoleFilter> requirePrincipalRoleFilter;
 
@@ -28,16 +28,18 @@ class HttpMethodContractIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.webAppContextSetup(context)
-                .addFilters(requirePrincipalRoleFilter.getFilter())
-                .build();
+        mockMvc =
+                MockMvcBuilders.webAppContextSetup(context)
+                        .addFilters(requirePrincipalRoleFilter.getFilter())
+                        .build();
     }
 
     @Test
     void existingGetEndpoint_post_returnsWrappedMethodNotAllowed() throws Exception {
-        mockMvc.perform(post("/api/semo/v1/clubs/4/admin/more/join-requests")
-                        .header("X-User-Key", "forged-user")
-                        .header("X-User-Role", "ADMIN"))
+        mockMvc.perform(
+                        post("/api/semo/v1/clubs/4/admin/more/join-requests")
+                                .header("X-User-Key", "forged-user")
+                                .header("X-User-Role", "ADMIN"))
                 .andExpect(status().isMethodNotAllowed())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.code").value(4050000))
@@ -52,5 +54,4 @@ class HttpMethodContractIntegrationTest {
                 .andExpect(jsonPath("$.code").value(4040000))
                 .andExpect(jsonPath("$.message").value("Endpoint not found"));
     }
-
 }

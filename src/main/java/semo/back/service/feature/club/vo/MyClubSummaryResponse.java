@@ -28,6 +28,4 @@ public record MyClubSummaryResponse(
         String themeKey,
         String visibilityStatus,
         String membershipPolicy,
-        ClubParticipationInfo participationInfo
-) {
-}
+        ClubParticipationInfo participationInfo) {}

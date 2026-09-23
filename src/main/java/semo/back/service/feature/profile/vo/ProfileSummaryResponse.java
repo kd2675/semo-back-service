@@ -7,6 +7,4 @@ public record ProfileSummaryResponse(
         String tagline,
         String profileColor,
         ActivityRegion activityRegion,
-        String activityRegionLabel
-) {
-}
+        String activityRegionLabel) {}

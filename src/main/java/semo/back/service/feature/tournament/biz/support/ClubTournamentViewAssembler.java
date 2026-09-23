@@ -2,6 +2,7 @@ package semo.back.service.feature.tournament.biz.support;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+
 import semo.back.service.database.pub.entity.ClubProfile;
 import semo.back.service.database.pub.entity.FinancePayment;
 import semo.back.service.database.pub.entity.TournamentApplication;
@@ -50,63 +51,80 @@ public class ClubTournamentViewAssembler {
     private final TournamentFinanceLinkService tournamentFinanceLinkService;
 
     public TournamentDetailResponse toDetail(
-            ClubAccessResolver.ClubAccess access,
-            TournamentRecord tournament
-    ) {
-        List<TournamentApplication> applications = tournamentApplicationRepository
-                .findByTournamentRecordIdOrderByCreateDateAscTournamentApplicationIdAsc(
-                        tournament.getTournamentRecordId()
-                );
-        List<Long> applicationIds = applications.stream()
-                .map(TournamentApplication::getTournamentApplicationId)
-                .toList();
-        List<TournamentRosterMember> rosterMembers = applicationIds.isEmpty()
-                ? List.of()
-                : tournamentRosterMemberRepository
-                        .findByTournamentApplicationIdInOrderBySortOrderAscTournamentRosterMemberIdAsc(applicationIds);
-        Map<Long, List<TournamentRosterMember>> rosterByApplicationId = rosterMembers.stream()
-                .collect(Collectors.groupingBy(
-                        TournamentRosterMember::getTournamentApplicationId,
-                        LinkedHashMap::new,
-                        Collectors.toList()
-                ));
+            ClubAccessResolver.ClubAccess access, TournamentRecord tournament) {
+        List<TournamentApplication> applications =
+                tournamentApplicationRepository
+                        .findByTournamentRecordIdOrderByCreateDateAscTournamentApplicationIdAsc(
+                                tournament.getTournamentRecordId());
+        List<Long> applicationIds =
+                applications.stream()
+                        .map(TournamentApplication::getTournamentApplicationId)
+                        .toList();
+        List<TournamentRosterMember> rosterMembers =
+                applicationIds.isEmpty()
+                        ? List.of()
+                        : tournamentRosterMemberRepository
+                                .findByTournamentApplicationIdInOrderBySortOrderAscTournamentRosterMemberIdAsc(
+                                        applicationIds);
+        Map<Long, List<TournamentRosterMember>> rosterByApplicationId =
+                rosterMembers.stream()
+                        .collect(
+                                Collectors.groupingBy(
+                                        TournamentRosterMember::getTournamentApplicationId,
+                                        LinkedHashMap::new,
+                                        Collectors.toList()));
 
         Set<Long> clubProfileIds = new HashSet<>();
+
         clubProfileIds.add(tournament.getAuthorClubProfileId());
+
         if (tournament.getReviewedByClubProfileId() != null) {
             clubProfileIds.add(tournament.getReviewedByClubProfileId());
         }
-        applications.forEach(application -> {
-            clubProfileIds.add(application.getClubProfileId());
-            if (application.getReviewedByClubProfileId() != null) {
-                clubProfileIds.add(application.getReviewedByClubProfileId());
-            }
-        });
+
+        applications.forEach(
+                application -> {
+                    clubProfileIds.add(application.getClubProfileId());
+
+                    if (application.getReviewedByClubProfileId() != null) {
+                        clubProfileIds.add(application.getReviewedByClubProfileId());
+                    }
+                });
         rosterMembers.forEach(member -> clubProfileIds.add(member.getClubProfileId()));
+
         Map<Long, ClubProfile> profileById = loadClubProfiles(clubProfileIds);
 
         ClubTournamentPermissionService.TournamentActionPermission actionPermission =
-                clubTournamentPermissionService.getActionPermission(access, tournament.getAuthorClubProfileId());
+                clubTournamentPermissionService.getActionPermission(
+                        access, tournament.getAuthorClubProfileId());
         TournamentViewerState viewerState = resolveViewerState(access, tournament, applications);
         boolean canReviewTournament = clubTournamentPermissionService.canReviewTournament(access);
         boolean canManageApplications = canManageApplications(access, tournament);
-        List<TournamentApplication> approvedApplications = applications.stream()
-                .filter(application -> APPLICATION_APPROVED.equals(application.getApplicationStatus()))
-                .toList();
-        List<TournamentScheduleSlotResponse> scheduleSlots = tournamentScheduleSlotRepository
-                .findByTournamentRecordIdOrderByStartAtAscTournamentScheduleSlotIdAsc(
-                        tournament.getTournamentRecordId()
-                ).stream()
-                .map(this::toScheduleSlotResponse)
-                .toList();
-        List<TournamentRosterOptionResponse> availableRosterMembers = loadAvailableRosterMembers(
-                access.club().getClubId()
-        );
-        int activeApplicantCount = (int) applications.stream()
-                .filter(application -> clubTournamentStatusPolicy.isActiveApplicationStatus(
-                        application.getApplicationStatus()
-                ))
-                .count();
+        List<TournamentApplication> approvedApplications =
+                applications.stream()
+                        .filter(
+                                application ->
+                                        APPLICATION_APPROVED.equals(
+                                                application.getApplicationStatus()))
+                        .toList();
+        List<TournamentScheduleSlotResponse> scheduleSlots =
+                tournamentScheduleSlotRepository
+                        .findByTournamentRecordIdOrderByStartAtAscTournamentScheduleSlotIdAsc(
+                                tournament.getTournamentRecordId())
+                        .stream()
+                        .map(this::toScheduleSlotResponse)
+                        .toList();
+        List<TournamentRosterOptionResponse> availableRosterMembers =
+                loadAvailableRosterMembers(access.club().getClubId());
+        int activeApplicantCount =
+                (int)
+                        applications.stream()
+                                .filter(
+                                        application ->
+                                                clubTournamentStatusPolicy
+                                                        .isActiveApplicationStatus(
+                                                                application.getApplicationStatus()))
+                                .count();
 
         return new TournamentDetailResponse(
                 access.club().getClubId(),
@@ -121,10 +139,14 @@ public class ClubTournamentViewAssembler {
                 tournament.getApprovalStatus(),
                 clubTournamentStatusPolicy.resolveStatus(tournament),
                 tournament.getAuthorClubProfileId(),
-                clubTournamentSupport.resolveDisplayName(profileById.get(tournament.getAuthorClubProfileId())),
-                clubTournamentSupport.resolveAvatarImageUrl(profileById.get(tournament.getAuthorClubProfileId())),
-                clubTournamentSupport.resolveAvatarThumbnailUrl(profileById.get(tournament.getAuthorClubProfileId())),
-                clubTournamentSupport.resolveDisplayName(profileById.get(tournament.getReviewedByClubProfileId())),
+                clubTournamentSupport.resolveDisplayName(
+                        profileById.get(tournament.getAuthorClubProfileId())),
+                clubTournamentSupport.resolveAvatarImageUrl(
+                        profileById.get(tournament.getAuthorClubProfileId())),
+                clubTournamentSupport.resolveAvatarThumbnailUrl(
+                        profileById.get(tournament.getAuthorClubProfileId())),
+                clubTournamentSupport.resolveDisplayName(
+                        profileById.get(tournament.getReviewedByClubProfileId())),
                 clubTournamentSupport.formatDateTimeLabel(tournament.getReviewedAt()),
                 tournament.getRejectionReason(),
                 clubTournamentSupport.formatDateTime(tournament.getApplicationStartAt()),
@@ -159,122 +181,133 @@ public class ClubTournamentViewAssembler {
                 actionPermission.canCancel() && clubTournamentStatusPolicy.canModify(tournament),
                 clubTournamentPermissionService.canDeleteTournament(access),
                 canManageApplications,
-                (canManageApplications ? applications : List.<TournamentApplication>of()).stream()
-                        .map(application -> toApplicationSummary(
-                                access,
-                                application,
-                                profileById.get(application.getClubProfileId()),
-                                canManageApplications,
-                                toRosterResponses(
-                                        rosterByApplicationId.getOrDefault(
-                                                application.getTournamentApplicationId(),
-                                                List.of()
-                                        ),
-                                        profileById
-                                )
-                        ))
-                        .toList(),
+                (canManageApplications ? applications : List.<TournamentApplication>of())
+                        .stream()
+                                .map(
+                                        application ->
+                                                toApplicationSummary(
+                                                        access,
+                                                        application,
+                                                        profileById.get(
+                                                                application.getClubProfileId()),
+                                                        canManageApplications,
+                                                        toRosterResponses(
+                                                                rosterByApplicationId.getOrDefault(
+                                                                        application
+                                                                                .getTournamentApplicationId(),
+                                                                        List.of()),
+                                                                profileById)))
+                                .toList(),
                 approvedApplications.stream()
-                        .map(application -> toParticipantSummary(
-                                application,
-                                profileById.get(application.getClubProfileId()),
-                                toRosterResponses(
-                                        rosterByApplicationId.getOrDefault(
-                                                application.getTournamentApplicationId(),
-                                                List.of()
-                                        ),
-                                        profileById
-                                )
-                        ))
+                        .map(
+                                application ->
+                                        toParticipantSummary(
+                                                application,
+                                                profileById.get(application.getClubProfileId()),
+                                                toRosterResponses(
+                                                        rosterByApplicationId.getOrDefault(
+                                                                application
+                                                                        .getTournamentApplicationId(),
+                                                                List.of()),
+                                                        profileById)))
                         .toList(),
                 scheduleSlots,
-                availableRosterMembers
-        );
+                availableRosterMembers);
     }
 
     public List<TournamentSummaryResponse> toSummaries(
-            ClubAccessResolver.ClubAccess access,
-            List<TournamentRecord> tournaments
-    ) {
-        List<TournamentRecord> visibleTournaments = tournaments.stream()
-                .filter(tournament -> clubTournamentStatusPolicy.canView(access, tournament))
-                .toList();
-        List<TournamentApplication> applications = visibleTournaments.isEmpty()
-                ? List.of()
-                : tournamentApplicationRepository.findByTournamentRecordIdIn(
-                        visibleTournaments.stream().map(TournamentRecord::getTournamentRecordId).toList()
-                );
-        Map<Long, List<TournamentApplication>> applicationsByTournamentId = applications.stream()
-                .collect(Collectors.groupingBy(TournamentApplication::getTournamentRecordId));
+            ClubAccessResolver.ClubAccess access, List<TournamentRecord> tournaments) {
+        List<TournamentRecord> visibleTournaments =
+                tournaments.stream()
+                        .filter(
+                                tournament ->
+                                        clubTournamentStatusPolicy.canView(access, tournament))
+                        .toList();
+        List<TournamentApplication> applications =
+                visibleTournaments.isEmpty()
+                        ? List.of()
+                        : tournamentApplicationRepository.findByTournamentRecordIdIn(
+                                visibleTournaments.stream()
+                                        .map(TournamentRecord::getTournamentRecordId)
+                                        .toList());
+        Map<Long, List<TournamentApplication>> applicationsByTournamentId =
+                applications.stream()
+                        .collect(
+                                Collectors.groupingBy(
+                                        TournamentApplication::getTournamentRecordId));
         Set<Long> profileIds = new HashSet<>();
-        visibleTournaments.forEach(tournament -> {
-            profileIds.add(tournament.getAuthorClubProfileId());
-            if (tournament.getReviewedByClubProfileId() != null) {
-                profileIds.add(tournament.getReviewedByClubProfileId());
-            }
-        });
+
+        visibleTournaments.forEach(
+                tournament -> {
+                    profileIds.add(tournament.getAuthorClubProfileId());
+
+                    if (tournament.getReviewedByClubProfileId() != null) {
+                        profileIds.add(tournament.getReviewedByClubProfileId());
+                    }
+                });
         applications.forEach(application -> profileIds.add(application.getClubProfileId()));
+
         Map<Long, ClubProfile> profileById = loadClubProfiles(profileIds);
 
         return visibleTournaments.stream()
-                .map(tournament -> {
-                    List<TournamentApplication> tournamentApplications = applicationsByTournamentId.getOrDefault(
-                            tournament.getTournamentRecordId(),
-                            List.of()
-                    );
-                    ClubTournamentPermissionService.TournamentActionPermission permission =
-                            clubTournamentPermissionService.getActionPermission(
-                                    access,
-                                    tournament.getAuthorClubProfileId()
-                            );
-                    TournamentViewerState viewerState = resolveViewerState(
-                            access,
-                            tournament,
-                            tournamentApplications
-                    );
-                    int approvedApplicationCount = (int) tournamentApplications.stream()
-                            .filter(application -> APPLICATION_APPROVED.equals(application.getApplicationStatus()))
-                            .count();
-                    return new TournamentSummaryResponse(
-                            tournament.getTournamentRecordId(),
-                            tournament.getTitle(),
-                tournament.getCreatorMode(),
-                            tournament.getSummaryText(),
-                            tournament.getApprovalStatus(),
-                            clubTournamentStatusPolicy.resolveStatus(tournament),
-                            tournament.getAuthorClubProfileId(),
-                            clubTournamentSupport.resolveDisplayName(
-                                    profileById.get(tournament.getAuthorClubProfileId())
-                            ),
-                            clubTournamentSupport.resolveAvatarImageUrl(
-                                    profileById.get(tournament.getAuthorClubProfileId())
-                            ),
-                            clubTournamentSupport.resolveAvatarThumbnailUrl(
-                                    profileById.get(tournament.getAuthorClubProfileId())
-                            ),
-                            clubTournamentSupport.formatApplicationWindowLabel(tournament),
-                            clubTournamentSupport.formatTournamentPeriodLabel(tournament),
-                            clubTournamentSupport.formatDate(tournament.getStartDate()),
-                            clubTournamentSupport.formatDate(tournament.getEndDate()),
-                            tournament.getLocationLabel(),
-                            tournament.getMatchFormat(),
-                            tournament.getTeamMemberLimit(),
-                            tournament.getParticipantLimit(),
-                            approvedApplicationCount,
-                            approvedApplicationCount,
-                            tournament.isFeeRequired(),
-                            tournament.getFeeAmount(),
-                            tournament.getFeeCurrencyCode(),
-                            tournament.isSharedToBoard(),
-                            tournament.isSharedToCalendar(),
-                            tournament.isPinned(),
-                            viewerState.mine(),
-                            viewerState.participating(),
-                            permission.canEdit() && clubTournamentStatusPolicy.canModify(tournament),
-                            permission.canCancel() && clubTournamentStatusPolicy.canModify(tournament),
-                            clubTournamentPermissionService.canDeleteTournament(access)
-                    );
-                })
+                .map(
+                        tournament -> {
+                            List<TournamentApplication> tournamentApplications =
+                                    applicationsByTournamentId.getOrDefault(
+                                            tournament.getTournamentRecordId(), List.of());
+                            ClubTournamentPermissionService.TournamentActionPermission permission =
+                                    clubTournamentPermissionService.getActionPermission(
+                                            access, tournament.getAuthorClubProfileId());
+                            TournamentViewerState viewerState =
+                                    resolveViewerState(access, tournament, tournamentApplications);
+                            int approvedApplicationCount =
+                                    (int)
+                                            tournamentApplications.stream()
+                                                    .filter(
+                                                            application ->
+                                                                    APPLICATION_APPROVED.equals(
+                                                                            application
+                                                                                    .getApplicationStatus()))
+                                                    .count();
+
+                            return new TournamentSummaryResponse(
+                                    tournament.getTournamentRecordId(),
+                                    tournament.getTitle(),
+                                    tournament.getCreatorMode(),
+                                    tournament.getSummaryText(),
+                                    tournament.getApprovalStatus(),
+                                    clubTournamentStatusPolicy.resolveStatus(tournament),
+                                    tournament.getAuthorClubProfileId(),
+                                    clubTournamentSupport.resolveDisplayName(
+                                            profileById.get(tournament.getAuthorClubProfileId())),
+                                    clubTournamentSupport.resolveAvatarImageUrl(
+                                            profileById.get(tournament.getAuthorClubProfileId())),
+                                    clubTournamentSupport.resolveAvatarThumbnailUrl(
+                                            profileById.get(tournament.getAuthorClubProfileId())),
+                                    clubTournamentSupport.formatApplicationWindowLabel(tournament),
+                                    clubTournamentSupport.formatTournamentPeriodLabel(tournament),
+                                    clubTournamentSupport.formatDate(tournament.getStartDate()),
+                                    clubTournamentSupport.formatDate(tournament.getEndDate()),
+                                    tournament.getLocationLabel(),
+                                    tournament.getMatchFormat(),
+                                    tournament.getTeamMemberLimit(),
+                                    tournament.getParticipantLimit(),
+                                    approvedApplicationCount,
+                                    approvedApplicationCount,
+                                    tournament.isFeeRequired(),
+                                    tournament.getFeeAmount(),
+                                    tournament.getFeeCurrencyCode(),
+                                    tournament.isSharedToBoard(),
+                                    tournament.isSharedToCalendar(),
+                                    tournament.isPinned(),
+                                    viewerState.mine(),
+                                    viewerState.participating(),
+                                    permission.canEdit()
+                                            && clubTournamentStatusPolicy.canModify(tournament),
+                                    permission.canCancel()
+                                            && clubTournamentStatusPolicy.canModify(tournament),
+                                    clubTournamentPermissionService.canDeleteTournament(access));
+                        })
                 .toList();
     }
 
@@ -285,8 +318,7 @@ public class ClubTournamentViewAssembler {
                 clubTournamentSupport.formatDate(tournament.getStartDate()),
                 clubTournamentSupport.formatDate(tournament.getEndDate()),
                 tournament.getApprovalStatus(),
-                clubTournamentStatusPolicy.resolveStatus(tournament)
-        );
+                clubTournamentStatusPolicy.resolveStatus(tournament));
     }
 
     private TournamentApplicationSummaryResponse toApplicationSummary(
@@ -294,10 +326,12 @@ public class ClubTournamentViewAssembler {
             TournamentApplication application,
             ClubProfile profile,
             boolean canManageApplications,
-            List<TournamentRosterMemberResponse> rosterMembers
-    ) {
-        boolean mine = access.clubProfile().getClubProfileId().equals(application.getClubProfileId());
-        FinancePayment payment = tournamentFinanceLinkService.findPayment(application.getFinancePaymentId());
+            List<TournamentRosterMemberResponse> rosterMembers) {
+        boolean mine =
+                access.clubProfile().getClubProfileId().equals(application.getClubProfileId());
+        FinancePayment payment =
+                tournamentFinanceLinkService.findPayment(application.getFinancePaymentId());
+
         return new TournamentApplicationSummaryResponse(
                 application.getTournamentApplicationId(),
                 application.getClubProfileId(),
@@ -318,16 +352,18 @@ public class ClubTournamentViewAssembler {
                 clubTournamentSupport.formatDateTimeLabel(application.getCreateDate()),
                 mine,
                 canManageApplications,
-                mine && clubTournamentStatusPolicy.isActiveApplicationStatus(application.getApplicationStatus())
-        );
+                mine
+                        && clubTournamentStatusPolicy.isActiveApplicationStatus(
+                                application.getApplicationStatus()));
     }
 
     private TournamentParticipantSummaryResponse toParticipantSummary(
             TournamentApplication application,
             ClubProfile profile,
-            List<TournamentRosterMemberResponse> rosterMembers
-    ) {
-        FinancePayment payment = tournamentFinanceLinkService.findPayment(application.getFinancePaymentId());
+            List<TournamentRosterMemberResponse> rosterMembers) {
+        FinancePayment payment =
+                tournamentFinanceLinkService.findPayment(application.getFinancePaymentId());
+
         return new TournamentParticipantSummaryResponse(
                 application.getClubProfileId(),
                 clubTournamentSupport.resolveDisplayName(profile),
@@ -341,58 +377,64 @@ public class ClubTournamentViewAssembler {
                 clubTournamentSupport.formatDateTimeLabel(application.getCheckedInAt()),
                 application.getPlacement(),
                 application.getResultNote(),
-                rosterMembers
-        );
+                rosterMembers);
     }
 
     private TournamentViewerState resolveViewerState(
             ClubAccessResolver.ClubAccess access,
             TournamentRecord tournament,
-            List<TournamentApplication> applications
-    ) {
+            List<TournamentApplication> applications) {
         Long viewerClubProfileId = access.clubProfile().getClubProfileId();
-        TournamentApplication myApplication = applications.stream()
-                .filter(application -> application.getClubProfileId().equals(viewerClubProfileId))
-                .findFirst()
-                .orElse(null);
-        boolean participating = myApplication != null
-                && APPLICATION_APPROVED.equals(myApplication.getApplicationStatus());
-        boolean applied = myApplication != null
-                && clubTournamentStatusPolicy.isActiveApplicationStatus(myApplication.getApplicationStatus());
+        TournamentApplication myApplication =
+                applications.stream()
+                        .filter(
+                                application ->
+                                        application.getClubProfileId().equals(viewerClubProfileId))
+                        .findFirst()
+                        .orElse(null);
+        boolean participating =
+                myApplication != null
+                        && APPLICATION_APPROVED.equals(myApplication.getApplicationStatus());
+        boolean applied =
+                myApplication != null
+                        && clubTournamentStatusPolicy.isActiveApplicationStatus(
+                                myApplication.getApplicationStatus());
+
         return new TournamentViewerState(
                 access.clubProfile().getClubProfileId().equals(tournament.getAuthorClubProfileId()),
                 applied,
                 myApplication == null ? null : myApplication.getApplicationStatus(),
-                participating
-        );
+                participating);
     }
 
     private List<TournamentRosterMemberResponse> toRosterResponses(
-            List<TournamentRosterMember> rosterMembers,
-            Map<Long, ClubProfile> profileById
-    ) {
+            List<TournamentRosterMember> rosterMembers, Map<Long, ClubProfile> profileById) {
         return rosterMembers.stream()
-                .map(member -> {
-                    ClubProfile profile = profileById.get(member.getClubProfileId());
-                    return new TournamentRosterMemberResponse(
-                            member.getClubProfileId(),
-                            clubTournamentSupport.resolveDisplayName(profile),
-                            clubTournamentSupport.resolveAvatarImageUrl(profile),
-                            clubTournamentSupport.resolveAvatarThumbnailUrl(profile),
-                            member.getRosterRoleCode()
-                    );
-                })
+                .map(
+                        member -> {
+                            ClubProfile profile = profileById.get(member.getClubProfileId());
+
+                            return new TournamentRosterMemberResponse(
+                                    member.getClubProfileId(),
+                                    clubTournamentSupport.resolveDisplayName(profile),
+                                    clubTournamentSupport.resolveAvatarImageUrl(profile),
+                                    clubTournamentSupport.resolveAvatarThumbnailUrl(profile),
+                                    member.getRosterRoleCode());
+                        })
                 .toList();
     }
 
     private List<TournamentRosterOptionResponse> loadAvailableRosterMembers(Long clubId) {
         return clubAccessResolver.getActiveMemberSnapshots(clubId).stream()
-                .map(snapshot -> new TournamentRosterOptionResponse(
-                        snapshot.clubProfile().getClubProfileId(),
-                        snapshot.clubProfile().getDisplayName(),
-                        clubTournamentSupport.resolveAvatarImageUrl(snapshot.clubProfile()),
-                        clubTournamentSupport.resolveAvatarThumbnailUrl(snapshot.clubProfile())
-                ))
+                .map(
+                        snapshot ->
+                                new TournamentRosterOptionResponse(
+                                        snapshot.clubProfile().getClubProfileId(),
+                                        snapshot.clubProfile().getDisplayName(),
+                                        clubTournamentSupport.resolveAvatarImageUrl(
+                                                snapshot.clubProfile()),
+                                        clubTournamentSupport.resolveAvatarThumbnailUrl(
+                                                snapshot.clubProfile())))
                 .toList();
     }
 
@@ -405,14 +447,14 @@ public class ClubTournamentViewAssembler {
                 clubTournamentSupport.formatDateTimeLabel(slot.getStartAt()),
                 clubTournamentSupport.formatDateTime(slot.getEndAt()),
                 clubTournamentSupport.formatDateTimeLabel(slot.getEndAt()),
-                slot.getNote()
-        );
+                slot.getNote());
     }
 
     private String resolvePaymentStatusLabel(FinancePayment payment) {
         if (payment == null) {
             return null;
         }
+
         return switch (payment.getPaymentStatusCode()) {
             case "PENDING" -> "납부 대기";
             case "PAID" -> "납부 완료";
@@ -425,25 +467,24 @@ public class ClubTournamentViewAssembler {
         if (clubProfileIds == null || clubProfileIds.isEmpty()) {
             return Map.of();
         }
+
         Map<Long, ClubProfile> result = new HashMap<>();
-        clubProfileRepository.findAllById(clubProfileIds)
+
+        clubProfileRepository
+                .findAllById(clubProfileIds)
                 .forEach(profile -> result.put(profile.getClubProfileId(), profile));
+
         return result;
     }
 
     private boolean canManageApplications(
-            ClubAccessResolver.ClubAccess access,
-            TournamentRecord tournament
-    ) {
+            ClubAccessResolver.ClubAccess access, TournamentRecord tournament) {
         return access.isAdmin()
-                || access.clubProfile().getClubProfileId().equals(tournament.getAuthorClubProfileId());
+                || access.clubProfile()
+                        .getClubProfileId()
+                        .equals(tournament.getAuthorClubProfileId());
     }
 
     private record TournamentViewerState(
-            boolean mine,
-            boolean applied,
-            String applicationStatus,
-            boolean participating
-    ) {
-    }
+            boolean mine, boolean applied, String applicationStatus, boolean participating) {}
 }

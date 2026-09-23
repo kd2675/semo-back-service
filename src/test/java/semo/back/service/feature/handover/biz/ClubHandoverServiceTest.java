@@ -17,6 +17,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.Club;
 import semo.back.service.database.pub.entity.ClubMember;
@@ -61,8 +62,7 @@ class ClubHandoverServiceTest {
     @Mock private DecisionRecordRepository decisionRecordRepository;
     @Mock private ClubHandoverReadProjectionService clubHandoverReadProjectionService;
 
-    @InjectMocks
-    private ClubHandoverService clubHandoverService;
+    @InjectMocks private ClubHandoverService clubHandoverService;
 
     @Test
     void createTerm_endBeforeStart_rejectsWithoutSave() {
@@ -70,17 +70,18 @@ class ClubHandoverServiceTest {
         when(clubAccessResolver.requireActiveMember(1L, "owner-key")).thenReturn(access);
         when(clubRepository.findForUpdate(1L)).thenReturn(Optional.of(access.club()));
 
-        assertThatThrownBy(() -> clubHandoverService.createTerm(
-                1L,
-                "owner-key",
-                new CreateOperatingTermRequest(
-                        "2026년 2학기",
-                        "SEMESTER",
-                        LocalDate.of(2026, 12, 31),
-                        LocalDate.of(2026, 8, 1),
-                        null
-                )
-        )).isInstanceOf(SemoException.ValidationException.class)
+        assertThatThrownBy(
+                        () ->
+                                clubHandoverService.createTerm(
+                                        1L,
+                                        "owner-key",
+                                        new CreateOperatingTermRequest(
+                                                "2026년 2학기",
+                                                "SEMESTER",
+                                                LocalDate.of(2026, 12, 31),
+                                                LocalDate.of(2026, 8, 1),
+                                                null)))
+                .isInstanceOf(SemoException.ValidationException.class)
                 .hasMessageContaining("종료일");
         verify(clubOperatingTermRepository, never()).save(any());
     }
@@ -95,36 +96,45 @@ class ClubHandoverServiceTest {
         when(clubOperatingTermRepository.findByClubOperatingTermIdAndClubId(2L, 1L))
                 .thenReturn(Optional.of(next));
         when(clubOperatingTermRepository
-                .findFirstByClubIdAndStatusCodeOrderByStartDateDescClubOperatingTermIdDesc(1L, "ACTIVE"))
+                        .findFirstByClubIdAndStatusCodeOrderByStartDateDescClubOperatingTermIdDesc(
+                                1L, "ACTIVE"))
                 .thenReturn(Optional.of(current));
-        when(clubHandoverReadProjectionService.loadCarryoverCandidates(1L)).thenReturn(List.of(
-                queueItem("TODO_ITEM", 11L, "행사 장소 확정"),
-                queueItem("FINANCE_REQUEST", 21L, "대회 교통비 정산"),
-                queueItem("FEEDBACK", 31L, "정기 모임 시간 변경")
-        ));
-        when(clubTermCarryoverItemRepository.existsByToTermIdAndResourceTypeAndResourceId(any(), any(), any()))
+        when(clubHandoverReadProjectionService.loadCarryoverCandidates(1L))
+                .thenReturn(
+                        List.of(
+                                queueItem("TODO_ITEM", 11L, "행사 장소 확정"),
+                                queueItem("FINANCE_REQUEST", 21L, "대회 교통비 정산"),
+                                queueItem("FEEDBACK", 31L, "정기 모임 시간 변경")));
+        when(clubTermCarryoverItemRepository.existsByToTermIdAndResourceTypeAndResourceId(
+                        any(), any(), any()))
                 .thenReturn(false);
         when(clubTermCarryoverItemRepository.save(any(ClubTermCarryoverItem.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
         when(clubTermExecutiveAssignmentRepository.countByClubOperatingTermId(2L)).thenReturn(0L);
-        when(clubPositionRepository.findByClubIdAndActiveTrueOrderByDisplayNameAscClubPositionIdAsc(1L))
+        when(clubPositionRepository.findByClubIdAndActiveTrueOrderByDisplayNameAscClubPositionIdAsc(
+                        1L))
                 .thenReturn(List.of());
 
         var response = clubHandoverService.activateTerm(1L, 2L, "owner-key");
 
         assertThat(response.statusCode()).isEqualTo("ACTIVE");
         assertThat(current.getStatusCode()).isEqualTo("CLOSED");
-        ArgumentCaptor<ClubTermCarryoverItem> captor = ArgumentCaptor.forClass(ClubTermCarryoverItem.class);
-        verify(clubTermCarryoverItemRepository, org.mockito.Mockito.times(3)).save(captor.capture());
+
+        ArgumentCaptor<ClubTermCarryoverItem> captor =
+                ArgumentCaptor.forClass(ClubTermCarryoverItem.class);
+
+        verify(clubTermCarryoverItemRepository, org.mockito.Mockito.times(3))
+                .save(captor.capture());
         assertThat(captor.getAllValues())
                 .extracting(ClubTermCarryoverItem::getResourceType)
                 .containsExactlyInAnyOrder("TODO_ITEM", "FINANCE_REQUEST", "FEEDBACK");
         assertThat(captor.getAllValues())
-                .allSatisfy(item -> {
-                    assertThat(item.getFromTermId()).isEqualTo(1L);
-                    assertThat(item.getToTermId()).isEqualTo(2L);
-                    assertThat(item.getStatusCode()).isEqualTo("OPEN");
-                });
+                .allSatisfy(
+                        item -> {
+                            assertThat(item.getFromTermId()).isEqualTo(1L);
+                            assertThat(item.getToTermId()).isEqualTo(2L);
+                            assertThat(item.getStatusCode()).isEqualTo("OPEN");
+                        });
     }
 
     @Test
@@ -136,55 +146,54 @@ class ClubHandoverServiceTest {
         when(clubOperatingTermRepository.findByClubOperatingTermIdAndClubId(1L, 1L))
                 .thenReturn(Optional.of(current));
 
-        assertThatThrownBy(() -> clubHandoverService.createHandoverNote(
-                1L,
-                "owner-key",
-                new UpsertHandoverNoteRequest(
-                        1L,
-                        null,
-                        null,
-                        null,
-                        "운영 문서",
-                        "다음 임기 담당자가 확인해야 합니다.",
-                        "ACKNOWLEDGED",
-                        null
-                )
-        )).isInstanceOf(SemoException.ValidationException.class);
+        assertThatThrownBy(
+                        () ->
+                                clubHandoverService.createHandoverNote(
+                                        1L,
+                                        "owner-key",
+                                        new UpsertHandoverNoteRequest(
+                                                1L,
+                                                null,
+                                                null,
+                                                null,
+                                                "운영 문서",
+                                                "다음 임기 담당자가 확인해야 합니다.",
+                                                "ACKNOWLEDGED",
+                                                null)))
+                .isInstanceOf(SemoException.ValidationException.class);
         verify(clubHandoverNoteRepository, never()).save(any());
     }
 
     private ClubAccessResolver.ClubAccess ownerAccess() {
         Club club = Club.builder().clubId(1L).name("세모 클럽").active(true).build();
-        ClubMember member = ClubMember.builder()
-                .clubMemberId(10L)
-                .clubId(1L)
-                .profileId(100L)
-                .roleCode("OWNER")
-                .membershipStatus("ACTIVE")
-                .build();
-        ClubProfile profile = ClubProfile.builder()
-                .clubProfileId(20L)
-                .clubMemberId(10L)
-                .displayName("운영자")
-                .build();
-        ProfileUser user = ProfileUser.builder()
-                .profileId(100L)
-                .userKey("owner-key")
-                .displayName("운영자")
-                .build();
+        ClubMember member =
+                ClubMember.builder()
+                        .clubMemberId(10L)
+                        .clubId(1L)
+                        .profileId(100L)
+                        .roleCode("OWNER")
+                        .membershipStatus("ACTIVE")
+                        .build();
+        ClubProfile profile =
+                ClubProfile.builder()
+                        .clubProfileId(20L)
+                        .clubMemberId(10L)
+                        .displayName("운영자")
+                        .build();
+        ProfileUser user =
+                ProfileUser.builder()
+                        .profileId(100L)
+                        .userKey("owner-key")
+                        .displayName("운영자")
+                        .build();
+
         return new ClubAccessResolver.ClubAccess(club, member, profile, user);
     }
 
-    private HandoverQueueItemResponse queueItem(String resourceType, Long resourceId, String title) {
+    private HandoverQueueItemResponse queueItem(
+            String resourceType, Long resourceId, String title) {
         return new HandoverQueueItemResponse(
-                resourceType,
-                resourceId,
-                title,
-                "대기",
-                null,
-                "/test",
-                false
-        );
+                resourceType, resourceId, title, "대기", null, "/test", false);
     }
 
     private ClubOperatingTerm term(Long id, String name, String status, LocalDate startDate) {

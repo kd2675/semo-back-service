@@ -3,6 +3,7 @@ package semo.back.service.database.pub.repository;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+
 import semo.back.service.database.pub.entity.ClubNotice;
 
 import java.time.LocalDateTime;
@@ -10,21 +11,28 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ClubNoticeRepository extends JpaRepository<ClubNotice, Long> {
-    @Query("select n from ClubNotice n where n.clubId=:clubId and n.deleted=false and (n.sharedToBoard=true or n.sharedToCalendar=true) and (:includeWithoutPhoto=true or (n.imageFileName is not null and n.imageFileName<>'')) and (:search='' or lower(n.title) like :search escape '!') order by n.publishedAt desc,n.noticeId desc")
-    org.springframework.data.domain.Slice<ClubNotice> findAlbumSources(Long clubId,String search,boolean includeWithoutPhoto,Pageable page);
+    @Query(
+            "select n from ClubNotice n where n.clubId=:clubId and n.deleted=false and (n.sharedToBoard=true or n.sharedToCalendar=true) and (:includeWithoutPhoto=true or (n.imageFileName is not null and n.imageFileName<>'')) and (:search='' or lower(n.title) like :search escape '!') order by n.publishedAt desc,n.noticeId desc")
+    org.springframework.data.domain.Slice<ClubNotice> findAlbumSources(
+            Long clubId, String search, boolean includeWithoutPhoto, Pageable page);
 
     boolean existsByClubIdAndDeletedFalse(Long clubId);
+
     Optional<ClubNotice> findByNoticeIdAndClubIdAndDeletedFalse(Long noticeId, Long clubId);
 
     List<ClubNotice> findAllByClubIdAndDeletedFalseOrderByPublishedAtDescNoticeIdDesc(Long clubId);
 
-    List<ClubNotice> findAllByClubIdAndDeletedFalseAndPinnedTrueOrderByPublishedAtDescNoticeIdDesc(Long clubId);
+    List<ClubNotice> findAllByClubIdAndDeletedFalseAndPinnedTrueOrderByPublishedAtDescNoticeIdDesc(
+            Long clubId);
 
-    List<ClubNotice> findAllByClubIdAndSharedToCalendarTrueAndDeletedFalseOrderByPublishedAtDescNoticeIdDesc(Long clubId);
+    List<ClubNotice>
+            findAllByClubIdAndSharedToCalendarTrueAndDeletedFalseOrderByPublishedAtDescNoticeIdDesc(
+                    Long clubId);
 
     List<ClubNotice> findAllByNoticeIdIn(List<Long> noticeIds);
 
-    @Query("""
+    @Query(
+            """
             select n
             from ClubNotice n
             where n.clubId = :clubId
@@ -42,12 +50,12 @@ public interface ClubNoticeRepository extends JpaRepository<ClubNotice, Long> {
               )
             order by n.publishedAt desc, n.noticeId desc
             """)
-    List<ClubNotice> findDirectNoticesByClubIdAndAuthorClubProfileIdOrderByPublishedAtDescNoticeIdDesc(
-            Long clubId,
-            Long authorClubProfileId
-    );
+    List<ClubNotice>
+            findDirectNoticesByClubIdAndAuthorClubProfileIdOrderByPublishedAtDescNoticeIdDesc(
+                    Long clubId, Long authorClubProfileId);
 
-    @Query("""
+    @Query(
+            """
             select n
             from ClubNotice n
             where n.clubId = :clubId
@@ -66,12 +74,12 @@ public interface ClubNoticeRepository extends JpaRepository<ClubNotice, Long> {
               )
             order by n.publishedAt desc, n.noticeId desc
             """)
-    List<ClubNotice> findDirectPinnedNoticesByClubIdAndAuthorClubProfileIdOrderByPublishedAtDescNoticeIdDesc(
-            Long clubId,
-            Long authorClubProfileId
-    );
+    List<ClubNotice>
+            findDirectPinnedNoticesByClubIdAndAuthorClubProfileIdOrderByPublishedAtDescNoticeIdDesc(
+                    Long clubId, Long authorClubProfileId);
 
-    @Query("""
+    @Query(
+            """
             select new semo.back.service.database.pub.repository.ClubNoticeBoardFeedRow(
                 bi.boardItemId,
                 n
@@ -102,10 +110,10 @@ public interface ClubNoticeRepository extends JpaRepository<ClubNotice, Long> {
             String queryText,
             boolean pinnedOnly,
             Long cursorBoardItemId,
-            Pageable pageable
-    );
+            Pageable pageable);
 
-    @Query("""
+    @Query(
+            """
             select n
             from ClubNotice n
             where n.clubId = :clubId
@@ -137,10 +145,10 @@ public interface ClubNoticeRepository extends JpaRepository<ClubNotice, Long> {
             boolean includePollLinkedNotices,
             LocalDateTime cursorPublishedAt,
             Long cursorNoticeId,
-            Pageable pageable
-    );
+            Pageable pageable);
 
-    @Query("""
+    @Query(
+            """
             select n
             from ClubNotice n
             where n.clubId = :clubId

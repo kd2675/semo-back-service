@@ -4,6 +4,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+
 import semo.back.service.database.pub.entity.FinancePayment;
 import semo.back.service.feature.finance.vo.ClubAdminFinanceSummaryAggregate;
 
@@ -15,29 +16,31 @@ import java.util.Optional;
 import jakarta.persistence.LockModeType;
 
 public interface FinancePaymentRepository extends JpaRepository<FinancePayment, Long> {
-    List<FinancePayment> findByClubIdAndClubProfileIdOrderByFinancePaymentIdDesc(Long clubId, Long clubProfileId);
+    List<FinancePayment> findByClubIdAndClubProfileIdOrderByFinancePaymentIdDesc(
+            Long clubId, Long clubProfileId);
 
     List<FinancePayment> findByClubIdOrderByFinancePaymentIdAsc(Long clubId);
 
-    List<FinancePayment> findByFinanceObligationIdOrderByFinancePaymentIdDesc(Long financeObligationId);
+    List<FinancePayment> findByFinanceObligationIdOrderByFinancePaymentIdDesc(
+            Long financeObligationId);
 
     List<FinancePayment> findByFinanceObligationIdIn(Collection<Long> financeObligationIds);
 
     Optional<FinancePayment> findByFinancePaymentIdAndClubId(Long financePaymentId, Long clubId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
+    @Query(
+            """
             select payment
             from FinancePayment payment
             where payment.financePaymentId = :financePaymentId
               and payment.clubId = :clubId
             """)
     Optional<FinancePayment> findForUpdate(
-            @Param("financePaymentId") Long financePaymentId,
-            @Param("clubId") Long clubId
-    );
+            @Param("financePaymentId") Long financePaymentId, @Param("clubId") Long clubId);
 
-    @Query("""
+    @Query(
+            """
             select coalesce(sum(payment.amount), 0)
             from FinancePayment payment, FinanceObligation obligation
             where payment.financeObligationId = obligation.financeObligationId
@@ -46,7 +49,8 @@ public interface FinancePaymentRepository extends JpaRepository<FinancePayment, 
             """)
     java.math.BigDecimal sumPaidAmountByFinancePeriodId(Long financePeriodId);
 
-    @Query("""
+    @Query(
+            """
             select new semo.back.service.feature.finance.vo.ClubAdminFinanceSummaryAggregate(
                 count(p),
                 coalesce(sum(case when p.paymentStatusCode = 'PENDING' then 1 else 0 end), 0),
@@ -64,7 +68,8 @@ public interface FinancePaymentRepository extends JpaRepository<FinancePayment, 
             """)
     ClubAdminFinanceSummaryAggregate summarizeAdminFinance(Long clubId, LocalDateTime now);
 
-    @Query("""
+    @Query(
+            """
             select count(p)
             from FinancePayment p
             where p.clubId = :clubId
@@ -73,7 +78,8 @@ public interface FinancePaymentRepository extends JpaRepository<FinancePayment, 
             """)
     long countPendingForMember(Long clubId, Long clubProfileId);
 
-    @Query("""
+    @Query(
+            """
             select count(p)
             from FinancePayment p, FinanceObligation o
             where p.financeObligationId = o.financeObligationId

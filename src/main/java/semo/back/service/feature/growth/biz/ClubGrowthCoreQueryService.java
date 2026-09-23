@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+
 import semo.back.service.database.pub.entity.ClubGrowthCore;
 import semo.back.service.database.pub.repository.ClubGrowthCoreRepository;
 import semo.back.service.database.pub.repository.ClubMemberCountRow;
@@ -26,18 +27,25 @@ public class ClubGrowthCoreQueryService {
     private final ClubMemberRepository clubMemberRepository;
     private final ClubGrowthCorePolicy clubGrowthCorePolicy;
 
-    @Transactional(transactionManager = "pubTransactionManager", propagation = Propagation.MANDATORY)
+    @Transactional(
+            transactionManager = "pubTransactionManager",
+            propagation = Propagation.MANDATORY)
     public void initialize(Long clubId) {
-        clubGrowthCoreRepository.findById(clubId)
-                .orElseGet(() -> clubGrowthCoreRepository.save(
-                        ClubGrowthCore.initial(clubId, ClubGrowthCorePolicy.POLICY_VERSION)
-                ));
+        clubGrowthCoreRepository
+                .findById(clubId)
+                .orElseGet(
+                        () ->
+                                clubGrowthCoreRepository.save(
+                                        ClubGrowthCore.initial(
+                                                clubId, ClubGrowthCorePolicy.POLICY_VERSION)));
     }
 
     @Transactional(transactionManager = "pubTransactionManager", readOnly = true)
     public ClubGrowthCoreResponse get(Long clubId) {
         int memberCount = getActiveMemberCounts(List.of(clubId)).getOrDefault(clubId, 0);
-        return clubGrowthCoreRepository.findById(clubId)
+
+        return clubGrowthCoreRepository
+                .findById(clubId)
                 .map(core -> toResponse(core, memberCount))
                 .orElseGet(() -> initialResponse(memberCount));
     }
@@ -47,32 +55,45 @@ public class ClubGrowthCoreQueryService {
         if (clubIds == null || clubIds.isEmpty()) {
             return Map.of();
         }
+
         Map<Long, ClubGrowthCore> coreByClubId = new HashMap<>();
-        clubGrowthCoreRepository.findByClubIdIn(clubIds)
+
+        clubGrowthCoreRepository
+                .findByClubIdIn(clubIds)
                 .forEach(core -> coreByClubId.put(core.getClubId(), core));
+
         Map<Long, Integer> activeMemberCountByClubId = getActiveMemberCounts(clubIds);
 
         Map<Long, ClubGrowthCoreResponse> result = new LinkedHashMap<>();
-        clubIds.stream().distinct().forEach(clubId -> {
-            int memberCount = activeMemberCountByClubId.getOrDefault(clubId, 0);
-            result.put(
-                    clubId,
-                    coreByClubId.containsKey(clubId)
-                            ? toResponse(coreByClubId.get(clubId), memberCount)
-                            : initialResponse(memberCount)
-            );
-        });
+
+        clubIds.stream()
+                .distinct()
+                .forEach(
+                        clubId -> {
+                            int memberCount = activeMemberCountByClubId.getOrDefault(clubId, 0);
+
+                            result.put(
+                                    clubId,
+                                    coreByClubId.containsKey(clubId)
+                                            ? toResponse(coreByClubId.get(clubId), memberCount)
+                                            : initialResponse(memberCount));
+                        });
+
         return result;
     }
 
     private ClubGrowthCoreResponse toResponse(ClubGrowthCore core, int memberCount) {
         ClubGrowthTier tier = ClubGrowthTier.fromLevel(core.getTierLevel());
-        ClubGrowthTier nextTier = tier.level() >= ClubGrowthCorePolicy.MAX_TIER_LEVEL
-                ? null
-                : ClubGrowthTier.fromLevel(tier.level() + 1);
+        ClubGrowthTier nextTier =
+                tier.level() >= ClubGrowthCorePolicy.MAX_TIER_LEVEL
+                        ? null
+                        : ClubGrowthTier.fromLevel(tier.level() + 1);
         int togetherProgress = clubGrowthCorePolicy.progress(core.getTogetherScore(), tier.level());
-        int operationsProgress = clubGrowthCorePolicy.progress(core.getOperationsScore(), tier.level());
-        int continuityProgress = clubGrowthCorePolicy.progress(core.getContinuityScore(), tier.level());
+        int operationsProgress =
+                clubGrowthCorePolicy.progress(core.getOperationsScore(), tier.level());
+        int continuityProgress =
+                clubGrowthCorePolicy.progress(core.getContinuityScore(), tier.level());
+
         return new ClubGrowthCoreResponse(
                 tier.name(),
                 tier.label(),
@@ -84,8 +105,7 @@ public class ClubGrowthCoreQueryService {
                 memberCount,
                 clubGrowthCorePolicy.activityLevel(core.getRecentActivityCount()),
                 core.getPolicyVersion(),
-                format(core.getLastProjectedAt())
-        );
+                format(core.getLastProjectedAt()));
     }
 
     private ClubGrowthCoreResponse initialResponse(int memberCount) {
@@ -100,18 +120,18 @@ public class ClubGrowthCoreQueryService {
                 memberCount,
                 0,
                 ClubGrowthCorePolicy.POLICY_VERSION,
-                null
-        );
+                null);
     }
 
     private Map<Long, Integer> getActiveMemberCounts(Collection<Long> clubIds) {
         Map<Long, Integer> result = new HashMap<>();
-        for (ClubMemberCountRow row : clubMemberRepository.countMembersByClubIdInAndMembershipStatus(
-                clubIds,
-                STATUS_ACTIVE
-        )) {
+
+        for (ClubMemberCountRow row :
+                clubMemberRepository.countMembersByClubIdInAndMembershipStatus(
+                        clubIds, STATUS_ACTIVE)) {
             result.put(row.getClubId(), Math.toIntExact(row.getMemberCount()));
         }
+
         return result;
     }
 

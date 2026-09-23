@@ -2,10 +2,20 @@ package semo.back.service.database.pub.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+
 import semo.back.service.common.jpa.CommonDateEntity;
 
 @Entity
-@Table(name = "personal_scrap", uniqueConstraints = {@UniqueConstraint(name = "uk_scrap_source", columnNames = {"profile_id", "club_id", "kind", "resource_id"}), @UniqueConstraint(name = "uk_scrap_request", columnNames = {"profile_id", "request_key"})})
+@Table(
+        name = "personal_scrap",
+        uniqueConstraints = {
+            @UniqueConstraint(
+                    name = "uk_scrap_source",
+                    columnNames = {"profile_id", "club_id", "kind", "resource_id"}),
+            @UniqueConstraint(
+                    name = "uk_scrap_request",
+                    columnNames = {"profile_id", "request_key"})
+        })
 @Getter
 @Setter
 @Builder
@@ -49,5 +59,4 @@ public class PersonalScrap extends CommonDateEntity {
 
     @Column(name = "revision", nullable = false)
     private long revision;
-
 }

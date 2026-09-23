@@ -7,6 +7,7 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+
 import semo.back.service.common.exception.SemoException;
 
 @Component
@@ -18,15 +19,20 @@ public class ImageFinalizeClient {
             @Value("${integration.image.internal-token}") String internalToken,
             @Value("${integration.image.connect-timeout:3s}") Duration connectTimeout,
             @Value("${integration.image.read-timeout:15s}") Duration readTimeout) {
-        if (internalToken == null || internalToken.isBlank()) throw new IllegalStateException("integration.image.internal-token must be configured");
+        if (internalToken == null || internalToken.isBlank()) {
+            throw new IllegalStateException("integration.image.internal-token must be configured");
+        }
+
         var factory = new SimpleClientHttpRequestFactory();
+
         factory.setConnectTimeout(connectTimeout);
         factory.setReadTimeout(readTimeout);
-        this.restClient = RestClient.builder()
-                .baseUrl(imageBaseUrl)
-                .requestFactory(factory)
-                .defaultHeader("X-Internal-File-Token", internalToken)
-                .build();
+        this.restClient =
+                RestClient.builder()
+                        .baseUrl(imageBaseUrl)
+                        .requestFactory(factory)
+                        .defaultHeader("X-Internal-File-Token", internalToken)
+                        .build();
     }
 
     /**
@@ -36,16 +42,22 @@ public class ImageFinalizeClient {
      */
     public FinalizedImage finalizeImage(String fileName, String targetDir) {
         try {
-            FinalizedImage response = restClient.post()
-                    .uri("/files/finalize")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(new FinalizeImageRequest(fileName, targetDir))
-                    .retrieve()
-                    .body(FinalizedImage.class);
+            FinalizedImage response =
+                    restClient
+                            .post()
+                            .uri("/files/finalize")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .body(new FinalizeImageRequest(fileName, targetDir))
+                            .retrieve()
+                            .body(FinalizedImage.class);
 
-            if (response == null || response.fileName() == null || response.fileName().isBlank() || response.temporary()) {
+            if (response == null
+                    || response.fileName() == null
+                    || response.fileName().isBlank()
+                    || response.temporary()) {
                 throw new SemoException.ValidationException("이미지 확정 응답이 올바르지 않습니다.");
             }
+
             return response;
         } catch (SemoException ex) {
             throw ex;
@@ -54,15 +66,12 @@ public class ImageFinalizeClient {
         }
     }
 
-    private record FinalizeImageRequest(String fileName, String targetDir) {
-    }
+    private record FinalizeImageRequest(String fileName, String targetDir) {}
 
     public record FinalizedImage(
             String fileName,
             String originalFileName,
             String imageUrl,
             String thumbnailUrl,
-            boolean temporary
-    ) {
-    }
+            boolean temporary) {}
 }

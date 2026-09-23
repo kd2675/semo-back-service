@@ -13,6 +13,4 @@ public record MemberDirectoryMemberResponse(
         String roleLabel,
         List<ClubPositionSummaryResponse> positions,
         String tagline,
-        MemberDirectoryRecentActivityResponse recentActivity
-) {
-}
+        MemberDirectoryRecentActivityResponse recentActivity) {}

@@ -24,6 +24,7 @@ public class CustomLogbackFilter extends Filter<ILoggingEvent> {
         if (level == null && levels != null) {
             setLevels();
         }
+
         if (level != null) {
             for (Level lev : level) {
                 if (lev == arg0.getLevel()) {
@@ -39,7 +40,9 @@ public class CustomLogbackFilter extends Filter<ILoggingEvent> {
 
         if (!levels.isEmpty()) {
             level = new Level[levels.split("\\|").length];
+
             int i = 0;
+
             for (String str : levels.split("\\|")) {
                 level[i] = Level.valueOf(str);
                 i++;

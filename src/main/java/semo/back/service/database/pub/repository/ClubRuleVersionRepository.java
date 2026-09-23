@@ -2,15 +2,22 @@ package semo.back.service.database.pub.repository;
 
 import java.time.LocalDate;
 import java.util.*;
+
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.*;
+
 import semo.back.service.database.pub.entity.ClubRuleVersion;
 
 public interface ClubRuleVersionRepository extends JpaRepository<ClubRuleVersion, Long> {
-    Optional<ClubRuleVersion> findByRuleIdAndClubIdAndVersionNumber(Long ruleId, Long clubId, int versionNumber);
-    Slice<ClubRuleVersion> findByRuleIdAndClubIdOrderByVersionNumberDesc(Long ruleId, Long clubId, Pageable pageable);
-    @Query("""
+    Optional<ClubRuleVersion> findByRuleIdAndClubIdAndVersionNumber(
+            Long ruleId, Long clubId, int versionNumber);
+
+    Slice<ClubRuleVersion> findByRuleIdAndClubIdOrderByVersionNumberDesc(
+            Long ruleId, Long clubId, Pageable pageable);
+
+    @Query(
+            """
         select v from ClubRuleVersion v where v.ruleId in :ids and (
           not exists (select n.ruleVersionId from ClubRuleVersion n where n.ruleId = v.ruleId and n.versionNumber > v.versionNumber)
           or (v.cancelledAt is null and (v.effectiveDate > :today or not exists (
@@ -19,7 +26,9 @@ public interface ClubRuleVersionRepository extends JpaRepository<ClubRuleVersion
         order by v.versionNumber desc
         """)
     List<ClubRuleVersion> highlights(Collection<Long> ids, LocalDate today);
-    @Query("""
+
+    @Query(
+            """
         select count(v) from ClubRuleVersion v, ClubRule r
         where v.ruleId = r.ruleId and r.clubId = :clubId and r.archivedAt is null
           and v.cancelledAt is null and v.effectiveDate <= :today and v.acknowledgementRequired = true

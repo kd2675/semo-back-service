@@ -7,8 +7,8 @@ import java.util.List;
 public record SubmitTournamentApplicationRequest(
         @Size(max = 500) String applicationNote,
         @Size(max = 100) String teamName,
-        List<Long> rosterClubProfileIds
-) {
+        List<Long> rosterClubProfileIds) {
+
     public SubmitTournamentApplicationRequest(String applicationNote) {
         this(applicationNote, null, null);
     }

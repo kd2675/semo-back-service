@@ -63,6 +63,7 @@ public class ClubGuestService {
     public Page<ClubInfo> discover(String key, Long clubId, String query, int page) {
         var actor = profile(key);
         var rows = discovery.discover(clubId, text(query, 100, false), page(page));
+
         return new Page<>(
                 rows.stream().map(c -> clubInfo(c, actor)).toList(), page, rows.hasNext());
     }
@@ -70,16 +71,23 @@ public class ClubGuestService {
     public ClubInfo clubInfo(Long clubId, String key) {
         var p = profile(key);
         var c = enabled(clubId);
-        if (!"PUBLIC".equals(c.getVisibilityStatus()) && !activeMember(clubId, p.getProfileId()))
+
+        if (!"PUBLIC".equals(c.getVisibilityStatus()) && !activeMember(clubId, p.getProfileId())) {
             throw missing(clubId);
+        }
+
         return clubInfo(c, p);
     }
 
     public Home home(Long clubId, String key, boolean admin, String status, int page) {
         var p = profile(key);
+
         memberAccess(clubId, key, admin, false);
+
         state(status);
+
         var rows = applications.list(clubId, p.getProfileId(), admin, status, page(page));
+
         return new Home(
                 clubInfo(enabled(clubId), p),
                 new Page<>(
@@ -90,17 +98,26 @@ public class ClubGuestService {
     public Page<Application> mine(String key, int page) {
         var p = profile(key);
         var rows = applications.findOwned(p.getProfileId(), page(page));
+
         return new Page<>(rows.stream().map(a -> view(a, p, false)).toList(), page, rows.hasNext());
     }
 
     public Application detail(Long clubId, Long id, String key, boolean admin, boolean member) {
         var p = profile(key);
         var a = application(clubId, id);
-        if (admin) memberAccess(clubId, key, true, false);
-        else if (member) {
+
+        if (admin) {
+            memberAccess(clubId, key, true, false);
+        } else if (member) {
             memberAccess(clubId, key, false, false);
-            if (!p.getProfileId().equals(a.getSubmittedByProfileId())) throw forbidden();
-        } else if (!owns(a, p)) throw forbidden();
+
+            if (!p.getProfileId().equals(a.getSubmittedByProfileId())) {
+                throw forbidden();
+            }
+        } else if (!owns(a, p)) {
+            throw forbidden();
+        }
+
         return view(a, p, admin);
     }
 
@@ -111,9 +128,13 @@ public class ClubGuestService {
      */
     public Page<ScheduleOption> schedules(Long clubId, String key, int page) {
         clubInfo(clubId, key);
-        if (!features.isFeatureEnabled(clubId, "SCHEDULE_MANAGE"))
+
+        if (!features.isFeatureEnabled(clubId, "SCHEDULE_MANAGE")) {
             return new Page<>(List.of(), page, false);
+        }
+
         var rows = events.findGuestOptions(clubId, now(), now().plusYears(1), page(page));
+
         return new Page<>(
                 rows.stream()
                         .map(
@@ -130,10 +151,19 @@ public class ClubGuestService {
 
     public Page<Candidate> candidates(Long clubId, String key, String query, int page) {
         memberAccess(clubId, key, false, false);
-        if (!policy(clubId).memberInvites()) throw forbidden();
+
+        if (!policy(clubId).memberInvites()) {
+            throw forbidden();
+        }
+
         String q = text(query, 100, true);
-        if (q.length() < 2) throw invalid("이름을 두 글자 이상 입력해주세요.");
+
+        if (q.length() < 2) {
+            throw invalid("이름을 두 글자 이상 입력해주세요.");
+        }
+
         var rows = profiles.findGuestCandidates(clubId, q, page(page));
+
         return new Page<>(
                 rows.stream()
                         .map(
@@ -157,35 +187,51 @@ public class ClubGuestService {
             isolation = Isolation.READ_COMMITTED)
     public Application apply(Long clubId, String key, Input in, boolean onBehalf) {
         lock(clubId);
+
         var club = enabled(clubId);
         var actor = profile(key);
         ProfileUser target = actor;
         boolean external = onBehalf && in.profileId() == null;
         String externalName = text(in.guestName(), 100, external);
         String contact = text(in.guestContact(), 100, false);
-        if (!external && (!externalName.isBlank() || !contact.isBlank()))
+
+        if (!external && (!externalName.isBlank() || !contact.isBlank())) {
             throw invalid("앱 사용자 선택과 직접 입력을 함께 사용할 수 없습니다.");
+        }
+
         if (onBehalf) {
             memberAccess(clubId, key, false, false);
-            if (!policy(clubId).memberInvites()) throw forbidden();
+
+            if (!policy(clubId).memberInvites()) {
+                throw forbidden();
+            }
+
             target =
                     external
                             ? null
                             : profiles.findById(in.profileId())
                                     .orElseThrow(() -> missing(in.profileId()));
-        } else if (!"PUBLIC".equals(club.getVisibilityStatus()) || in.profileId() != null)
+        } else if (!"PUBLIC".equals(club.getVisibilityStatus()) || in.profileId() != null) {
             throw forbidden();
-        if (target != null) requireGuest(clubId, target);
+        }
+
+        if (target != null) {
+            requireGuest(clubId, target);
+        }
+
         Long targetId = target == null ? null : target.getProfileId();
         String targetName =
                 target == null ? externalName : text(target.getDisplayName(), 100, true);
+
         try {
             UUID.fromString(in.requestKey());
         } catch (RuntimeException e) {
             throw invalid("신청 식별자가 올바르지 않습니다.");
         }
+
         var message = text(in.message(), 1000, false);
         var old = applications.findByClubIdAndRequestKey(clubId, in.requestKey()).orElse(null);
+
         if (old != null) {
             if (!actor.getProfileId().equals(old.getSubmittedByProfileId())
                     || !Objects.equals(targetId, old.getProfileId())
@@ -196,11 +242,16 @@ public class ClubGuestService {
                     || (in.eventId() == null
                             && (!Objects.equals(in.startsAt(), old.getStartsAt())
                                     || !Objects.equals(in.endsAt(), old.getEndsAt())))
-                    || !message.equals(old.getMessage())) throw conflict("다른 내용에 사용한 신청 식별자입니다.");
+                    || !message.equals(old.getMessage())) {
+                throw conflict("다른 내용에 사용한 신청 식별자입니다.");
+            }
+
             return view(old, actor, false);
         }
+
         ClubScheduleEvent event = null;
         LocalDateTime start = in.startsAt(), end = in.endsAt();
+
         if (in.eventId() != null) {
             features.requireFeatureEnabled(clubId, "SCHEDULE_MANAGE", "일정");
             event =
@@ -210,29 +261,40 @@ public class ClubGuestService {
             start = event.getStartAt();
             end = event.getEndAt();
         }
+
         if (start == null
                 || !start.isAfter(now())
                 || start.isAfter(now().plusYears(1))
                 || (event == null
                         && (end == null || !end.isAfter(start) || end.isAfter(start.plusDays(7))))
-                || (event != null && end != null && end.isBefore(start)))
+                || (event != null && end != null && end.isBefore(start))) {
             throw invalid("희망 시간은 현재 이후 1년 이내, 종료는 시작 이후 7일 이내로 입력해주세요.");
-        if (targetId != null) limit(clubId, targetId);
+        }
+
+        if (targetId != null) {
+            limit(clubId, targetId);
+        }
+
         var same =
                 external
                         ? applications.findExternalDuplicates(
                                 clubId, actor.getProfileId(), targetName, contact, start)
                         : applications.findByClubIdAndProfileIdAndStartsAt(clubId, targetId, start);
+
         if (same.stream()
                 .anyMatch(
                         a ->
                                 (onBehalf && !external)
                                         || LIVE.contains(a.getStatusCode())
-                                        || "ATTENDED".equals(a.getStatusCode())))
+                                        || "ATTENDED".equals(a.getStatusCode()))) {
             throw conflict("같은 날짜·시간에 신청한 기록이 있습니다. 신청 목록에서 확인해주세요.");
+        }
         if (applications.countByClubIdAndSubmittedByProfileIdAndStatusCode(
                         clubId, actor.getProfileId(), "PENDING")
-                >= 20) throw conflict("이 모임에 제출한 승인 대기는 최대 20건입니다.");
+                >= 20) {
+            throw conflict("이 모임에 제출한 승인 대기는 최대 20건입니다.");
+        }
+
         var a =
                 applications.saveAndFlush(
                         GuestApplication.builder()
@@ -254,20 +316,24 @@ public class ClubGuestService {
                                 .reviewReason("")
                                 .revision(1L)
                                 .build());
+
         audit(
                 a,
                 actor,
                 onBehalf ? "MEMBER_APPLIED" : "APPLIED",
                 onBehalf ? targetName + " 님을 대신 신청: " + message : message);
-        if (onBehalf && !external)
+
+        if (onBehalf && !external) {
             notify(
                     a,
                     actor.getDisplayName() + " 님이 게스트 참여를 대신 신청했습니다. 내 게스트 신청에서 확인하거나 취소할 수 있습니다.",
                     "MEMBER_APPLIED");
+        }
+
         for (var operator :
                 members.findByClubIdAndMembershipStatusOrderByJoinedAtAscClubMemberIdAsc(
-                        clubId, "ACTIVE"))
-            if (Set.of("OWNER", "ADMIN").contains(operator.getRoleCode()))
+                        clubId, "ACTIVE")) {
+            if (Set.of("OWNER", "ADMIN").contains(operator.getRoleCode())) {
                 notifications.notifyProfile(
                         operator.getProfileId(),
                         new NotificationCommand(
@@ -279,6 +345,9 @@ public class ClubGuestService {
                                 a.getApplicationId(),
                                 "/clubs/" + clubId + "/admin/more/guests/" + a.getApplicationId(),
                                 "guest-apply:" + a.getApplicationId() + ":" + a.getRevision()));
+            }
+        }
+
         return view(a, actor, false);
     }
 
@@ -292,24 +361,38 @@ public class ClubGuestService {
             isolation = Isolation.READ_COMMITTED)
     public Application cancel(Long clubId, Long id, String key, Command in, boolean withdraw) {
         lock(clubId);
+
         var actor = profile(key);
         var a = application(clubId, id);
+
         lockLinkedSchedule(a);
+
         revision(a.getRevision(), in.revision());
+
         if (withdraw) {
             memberAccess(clubId, key, false, false);
-            if (!actor.getProfileId().equals(a.getSubmittedByProfileId()) || !isMemberSubmitted(a))
+
+            if (!actor.getProfileId().equals(a.getSubmittedByProfileId())
+                    || !isMemberSubmitted(a)) {
                 throw forbidden();
-            if (a.getProfileId() != null && !"PENDING".equals(a.getStatusCode()))
+            }
+            if (a.getProfileId() != null && !"PENDING".equals(a.getStatusCode())) {
                 throw conflict("앱 사용자 신청은 승인 대기에서만 철회할 수 있습니다.");
-        } else if (!owns(a, actor)) throw forbidden();
-        if (!LIVE.contains(a.getStatusCode()) || !starts(a).isAfter(now()) && !scheduleChanged(a))
+            }
+        } else if (!owns(a, actor)) {
+            throw forbidden();
+        }
+
+        if (!LIVE.contains(a.getStatusCode()) || !starts(a).isAfter(now()) && !scheduleChanged(a)) {
             throw conflict("시작 전 신청만 취소할 수 있습니다.");
+        }
+
         change(
                 a,
                 actor,
                 "CANCELLED",
                 (withdraw ? "대신 신청한 회원이 철회했습니다. " : "") + text(in.reason(), 1000, false));
+
         return view(a, actor, false);
     }
 
@@ -325,34 +408,53 @@ public class ClubGuestService {
     public Application review(Long clubId, Long id, String key, String action, Command in) {
         lock(clubId);
         memberAccess(clubId, key, true, true);
+
         var actor = profile(key);
         var a = application(clubId, id);
+
         lockLinkedSchedule(a);
+
         revision(a.getRevision(), in.revision());
+
         String reason = text(in.reason(), 1000, "reject".equals(action));
+
         switch (action) {
             case "approve" -> {
                 if (!Set.of("PENDING", "WAITLISTED").contains(a.getStatusCode())
-                        || !starts(a).isAfter(now())) throw conflict("시작 전 승인 대기 신청만 승인할 수 있습니다.");
-                if (a.getProfileId() != null)
+                        || !starts(a).isAfter(now())) {
+                    throw conflict("시작 전 승인 대기 신청만 승인할 수 있습니다.");
+                }
+
+                if (a.getProfileId() != null) {
                     requireGuest(
                             clubId,
                             profiles.findById(a.getProfileId()).orElseThrow(this::forbidden));
-                if (scheduleChanged(a))
+                }
+
+                if (scheduleChanged(a)) {
                     throw conflict("연결한 일정이 변경되거나 신청이 중단되었습니다. 기존 요청을 취소하고 다시 신청해주세요.");
-                if (a.getProfileId() != null) limit(clubId, a.getProfileId());
+                }
+
+                if (a.getProfileId() != null) {
+                    limit(clubId, a.getProfileId());
+                }
+
                 a.setMeetingGuide(text(in.meetingGuide(), 2000, false));
                 change(a, actor, "APPROVED", reason);
             }
             case "reject" -> {
                 if (!Set.of("PENDING", "WAITLISTED").contains(a.getStatusCode())
-                        || !starts(a).isAfter(now()) && !scheduleChanged(a))
+                        || !starts(a).isAfter(now()) && !scheduleChanged(a)) {
                     throw conflict("시작 전 신청만 거절할 수 있습니다.");
+                }
+
                 change(a, actor, "REJECTED", reason);
             }
             default -> throw invalid("처리 항목을 확인해주세요.");
         }
+
         ClubActivityContextHolder.setSource("GUEST_APPLICATION", id, null);
+
         return view(a, actor, true);
     }
 
@@ -363,9 +465,14 @@ public class ClubGuestService {
     public Policy policy(Long clubId, String key, Policy input) {
         lock(clubId);
         memberAccess(clubId, key, true, true);
+
         var old = policy(clubId);
+
         revision(old.revision(), input.revision());
-        if (input.maxVisits() < 1 || input.maxVisits() > 100) throw invalid("앱 계정당 승인 한도는 1~100회입니다.");
+        if (input.maxVisits() < 1 || input.maxVisits() > 100) {
+            throw invalid("앱 계정당 승인 한도는 1~100회입니다.");
+        }
+
         settings.save(
                 GuestSetting.builder()
                         .clubId(clubId)
@@ -373,7 +480,9 @@ public class ClubGuestService {
                         .memberInvites(input.memberInvites())
                         .revision(old.revision() + 1)
                         .build());
+
         var actor = profile(key);
+
         audits.save(
                 GuestAudit.builder()
                         .clubId(clubId)
@@ -386,13 +495,16 @@ public class ClubGuestService {
                                         + "회, 회원 대신 신청 "
                                         + input.memberInvites())
                         .build());
+
         return policy(clubId);
     }
 
     public Page<Audit> history(Long clubId, Long id, String key, int page) {
         memberAccess(clubId, key, true, false);
         application(clubId, id);
+
         var rows = audits.findByClubIdAndApplicationIdOrderByAuditIdDesc(clubId, id, page(page));
+
         return new Page<>(
                 rows.stream()
                         .map(
@@ -410,6 +522,7 @@ public class ClubGuestService {
 
     private ClubInfo clubInfo(Club c, ProfileUser p) {
         boolean member = activeMember(c.getClubId(), p.getProfileId());
+
         return new ClubInfo(
                 c.getClubId(),
                 c.getName(),
@@ -441,6 +554,7 @@ public class ClubGuestService {
                 a.getMeetingGuide() != null
                         ? a.getMeetingGuide()
                         : legacy == null ? null : legacy.getMeetingGuide();
+
         return new Application(
                 a.getApplicationId(),
                 a.getClubId(),
@@ -496,8 +610,12 @@ public class ClubGuestService {
     }
 
     private boolean scheduleChanged(GuestApplication a) {
-        if (a.getEventId() == null) return false;
+        if (a.getEventId() == null) {
+            return false;
+        }
+
         var e = events.findByEventIdAndClubId(a.getEventId(), a.getClubId()).orElse(null);
+
         return e == null
                 || !availableEvent(e)
                 || !Objects.equals(e.getStartAt(), a.getStartsAt())
@@ -530,10 +648,12 @@ public class ClubGuestService {
         a.setRevision(a.getRevision() + 1);
         applications.saveAndFlush(a);
         audit(a, actor, status, reason);
+
         notify(a, "게스트 신청 상태가 변경되었습니다. 내 게스트 신청에서 결과를 확인해주세요.", status);
+
         if (a.getProfileId() != null
                 && isMemberSubmitted(a)
-                && activeMember(a.getClubId(), a.getSubmittedByProfileId()))
+                && activeMember(a.getClubId(), a.getSubmittedByProfileId())) {
             notifications.notifyProfile(
                     a.getSubmittedByProfileId(),
                     new NotificationCommand(
@@ -545,6 +665,7 @@ public class ClubGuestService {
                             a.getApplicationId(),
                             "/clubs/" + a.getClubId() + "/more/guests/" + a.getApplicationId(),
                             "guest-submitter:" + a.getApplicationId() + ":" + a.getRevision()));
+        }
     }
 
     private void notify(GuestApplication a, String message, String event) {
@@ -582,13 +703,16 @@ public class ClubGuestService {
 
     private void memberAccess(Long clubId, String key, boolean admin, boolean write) {
         var a = access.requireActiveMember(clubId, key);
+
         enabled(clubId);
+
         if (admin
                 && !(write
                         ? permissions.hasPermission(a, ClubCapability.GUEST_MANAGE)
                         : permissions.hasAnyPermission(
-                                a, ClubCapability.GUEST_VIEW, ClubCapability.GUEST_MANAGE)))
+                                a, ClubCapability.GUEST_VIEW, ClubCapability.GUEST_MANAGE))) {
             throw forbidden();
+        }
     }
 
     private boolean canManage(Long clubId, String key) {
@@ -598,7 +722,9 @@ public class ClubGuestService {
 
     private Club enabled(Long id) {
         var c = clubs.findById(id).filter(Club::isActive).orElseThrow(() -> missing(id));
+
         features.requireFeatureEnabled(id, FEATURE, "게스트 참여");
+
         return c;
     }
 
@@ -613,7 +739,10 @@ public class ClubGuestService {
     }
 
     private boolean activeMember(Long clubId, Long profileId) {
-        if (profileId == null) return false;
+        if (profileId == null) {
+            return false;
+        }
+
         return members.findByClubIdAndProfileId(clubId, profileId)
                 .filter(m -> "ACTIVE".equals(m.getMembershipStatus()))
                 .isPresent();
@@ -621,13 +750,15 @@ public class ClubGuestService {
 
     private void requireGuest(Long clubId, ProfileUser p) {
         if (p.getUserKey().startsWith("withdrawn:")
-                || members.findByClubIdAndProfileId(clubId, p.getProfileId()).isPresent())
+                || members.findByClubIdAndProfileId(clubId, p.getProfileId()).isPresent()) {
             throw conflict("현재 또는 이전 모임 회원은 가입·복귀 절차를 이용해주세요.");
+        }
     }
 
     private void limit(Long clubId, Long profileId) {
-        if (applications.reservedVisits(clubId, profileId) >= policy(clubId).maxVisits())
+        if (applications.reservedVisits(clubId, profileId) >= policy(clubId).maxVisits()) {
             throw conflict("이 모임의 앱 계정당 승인 한도에 도달했습니다.");
+        }
     }
 
     private GuestApplication application(Long clubId, Long id) {
@@ -635,12 +766,17 @@ public class ClubGuestService {
     }
 
     private PageRequest page(int n) {
-        if (n < 0 || n > 10000) throw invalid("페이지 범위를 확인해주세요.");
+        if (n < 0 || n > 10000) {
+            throw invalid("페이지 범위를 확인해주세요.");
+        }
+
         return PageRequest.of(n, 20);
     }
 
     private void state(String value) {
-        if (!STATES.contains(value)) throw invalid("신청 상태를 확인해주세요.");
+        if (!STATES.contains(value)) {
+            throw invalid("신청 상태를 확인해주세요.");
+        }
     }
 
     private LocalDateTime now() {
@@ -649,13 +785,18 @@ public class ClubGuestService {
 
     private String text(String v, int length, boolean required) {
         String s = v == null ? "" : v.trim();
-        if (s.length() > length || required && s.isBlank())
+
+        if (s.length() > length || required && s.isBlank()) {
             throw invalid("입력 내용과 글자 수(" + length + "자)를 확인해주세요.");
+        }
+
         return s;
     }
 
     private void revision(Long old, Long next) {
-        if (!Objects.equals(old, next)) throw conflict("다른 변경이 반영되었습니다. 새로 확인해주세요.");
+        if (!Objects.equals(old, next)) {
+            throw conflict("다른 변경이 반영되었습니다. 새로 확인해주세요.");
+        }
     }
 
     private SemoException.ValidationException invalid(String m) {

@@ -30,9 +30,12 @@ public class MonotonicDateTimeProvider implements DateTimeProvider {
      */
     public LocalDateTime now() {
         LocalDateTime observed = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MILLIS);
-        return lastIssued.updateAndGet(previous -> previous == null || observed.isAfter(previous)
-                ? observed
-                : previous.plusNanos(DATABASE_PRECISION_NANOS));
+
+        return lastIssued.updateAndGet(
+                previous ->
+                        previous == null || observed.isAfter(previous)
+                                ? observed
+                                : previous.plusNanos(DATABASE_PRECISION_NANOS));
     }
 
     @Override

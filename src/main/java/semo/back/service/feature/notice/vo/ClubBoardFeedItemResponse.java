@@ -12,10 +12,16 @@ public record ClubBoardFeedItemResponse(
         ScheduleEventSummaryResponse event,
         ScheduleVoteSummaryResponse vote,
         TournamentSummaryResponse tournament,
-        semo.back.service.feature.publiccontent.vo.PublicContentItem featureItem
-) {
-    public ClubBoardFeedItemResponse(Long boardItemId, Integer readCount, String contentType, ClubNoticeSummaryResponse notice,
-            ScheduleEventSummaryResponse event, ScheduleVoteSummaryResponse vote, TournamentSummaryResponse tournament) {
+        semo.back.service.feature.publiccontent.vo.PublicContentItem featureItem) {
+
+    public ClubBoardFeedItemResponse(
+            Long boardItemId,
+            Integer readCount,
+            String contentType,
+            ClubNoticeSummaryResponse notice,
+            ScheduleEventSummaryResponse event,
+            ScheduleVoteSummaryResponse vote,
+            TournamentSummaryResponse tournament) {
         this(boardItemId, readCount, contentType, notice, event, vote, tournament, null);
     }
 }

@@ -9,6 +9,4 @@ public record HandoverRecentDecisionResponse(
         String title,
         LocalDate effectiveDate,
         LocalDateTime confirmedAt,
-        String targetPath
-) {
-}
+        String targetPath) {}

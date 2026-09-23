@@ -5,9 +5,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 import auth.common.core.context.*;
+
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.feature.poll.biz.ClubVoteReminderService;
 import semo.back.service.feature.poll.vo.VoteReminderDtos;
+
 import web.common.core.response.base.dto.ResponseDataDTO;
 
 @RestController
@@ -39,8 +41,10 @@ public class ClubVoteReminderController {
     }
 
     private String key(UserContext u) {
-        if (u == null || u.getUserKey() == null)
+        if (u == null || u.getUserKey() == null) {
             throw new SemoException.UnauthorizedException("로그인이 필요합니다.");
+        }
+
         return u.getUserKey();
     }
 }

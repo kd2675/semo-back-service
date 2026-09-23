@@ -30,6 +30,7 @@ public final class GuestDtos {
             Long eventId,
             String guestName,
             String guestContact) {
+
         public Input(
                 String requestKey,
                 Long profileId,

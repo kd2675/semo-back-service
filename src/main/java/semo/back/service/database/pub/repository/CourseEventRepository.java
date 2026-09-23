@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import semo.back.service.database.pub.entity.CourseEvent;
 
 public interface CourseEventRepository extends JpaRepository<CourseEvent, Long> {
-    @Query("select e from CourseEvent e where e.cohortId = :id and e.privateEvent = false order by e.eventId desc")
+    @Query(
+            "select e from CourseEvent e where e.cohortId = :id and e.privateEvent = false order by e.eventId desc")
     Slice<CourseEvent> history(Long id, Pageable page);
 }
