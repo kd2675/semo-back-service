@@ -123,7 +123,7 @@ public class PersonalSpaceService {
                                                 row.getDueAt(),
                                                 "/clubs/"
                                                         + row.getClubId()
-                                                        + "/schedule/events/"
+                                                        + "/schedule/"
                                                         + row.getId())));
         actions.todos(profileId, limit)
                 .forEach(

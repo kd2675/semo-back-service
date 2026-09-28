@@ -59,9 +59,11 @@ public interface ClubScheduleEventRepository extends JpaRepository<ClubScheduleE
             from ClubScheduleEvent e
             where e.clubId = :clubId
               and e.eventStatus <> 'CANCELLED'
+              and coalesce(e.endAt, e.startAt) >= :from
             order by e.startAt asc, e.eventId asc
             """)
-    List<ClubScheduleEvent> findAllActiveEvents(Long clubId);
+    List<ClubScheduleEvent> findTodoLinkOptions(
+            Long clubId, LocalDateTime from, Pageable pageable);
 
     @Query(
             """

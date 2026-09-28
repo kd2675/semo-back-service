@@ -1,14 +1,19 @@
 package semo.back.service.feature.todo.biz;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import org.hibernate.Session;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,6 +51,9 @@ class TodoSourceOptionTest {
     @Autowired private ClubScheduleEventRepository schedules;
     @Autowired private DecisionRecordRepository decisions;
     @Autowired private ClubMemberRepository members;
+    @PersistenceContext(unitName = "pubEntityManager")
+    private EntityManager em;
+
     private Long clubId;
 
     @BeforeEach
@@ -59,6 +67,77 @@ class TodoSourceOptionTest {
                                         "원본 연결 검증", null, "OTHER", "PUBLIC", "OPEN", null))
                         .clubId();
         setup.applyStarter(clubId, OWNER, "OPERATIONS");
+    }
+
+    @Test
+    void getOptions_manySchedules_loadsOnlyFortyRowsFromDatabase() {
+        var start = LocalDateTime.now().plusDays(1);
+        var expected = new ArrayList<Long>();
+
+        for (int i = 0; i < 45; i++) {
+            Long id = schedule(clubId, "ACTIVE", start.plusHours(i));
+
+            if (i < 40) {
+                expected.add(id);
+            }
+        }
+
+        schedule(clubId, "ACTIVE", start.minusDays(60));
+        schedule(clubId, "CANCELLED", start.minusHours(1));
+        schedule(clubId + 100000, "ACTIVE", start.minusHours(1));
+        em.clear();
+
+        var rows =
+                schedules.findTodoLinkOptions(clubId, start.minusDays(30), PageRequest.of(0, 40));
+
+        assertThat(
+                        List.of(
+                                rows.stream().map(ClubScheduleEvent::getEventId).toList(),
+                                em.unwrap(Session.class).getStatistics().getEntityCount()))
+                .containsExactly(expected, 40);
+    }
+
+    @Test
+    void getOptions_scheduleOutsideFortyRecords_preservesExplicitSelection() {
+        var start = LocalDateTime.now().plusDays(1);
+        var expected = new ArrayList<Long>();
+
+        for (int i = 0; i < 40; i++) {
+            expected.add(schedule(clubId, "ACTIVE", start.plusHours(i)));
+        }
+
+        Long selected = schedule(clubId, "ACTIVE", start.plusDays(10));
+
+        expected.add(selected);
+
+        assertThat(options(selected, null).scheduleOptions())
+                .extracting(option -> option.eventId())
+                .containsExactlyElementsOf(expected);
+    }
+
+    @Test
+    void findTodoLinkOptions_periodBoundary_includesOngoingAndExactStart() {
+        var boundary = LocalDateTime.of(2026, 9, 1, 0, 0);
+        Long exact = schedule(clubId, "ACTIVE", boundary);
+        Long ongoing =
+                schedules.saveAndFlush(
+                                ClubScheduleEvent.builder()
+                                        .clubId(clubId)
+                                        .title("진행 중인 일정")
+                                        .authorClubProfileId(1L)
+                                        .categoryKey("OTHER")
+                                        .startAt(boundary.minusDays(60))
+                                        .endAt(boundary)
+                                        .visibilityStatus("MEMBERS")
+                                        .eventStatus("ACTIVE")
+                                        .build())
+                        .getEventId();
+
+        schedule(clubId, "ACTIVE", boundary.minusSeconds(1));
+
+        assertThat(schedules.findTodoLinkOptions(clubId, boundary, PageRequest.of(0, 40)))
+                .extracting(ClubScheduleEvent::getEventId)
+                .containsExactly(ongoing, exact);
     }
 
     @Test

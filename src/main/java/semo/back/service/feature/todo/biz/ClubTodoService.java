@@ -1497,13 +1497,8 @@ public class ClubTodoService {
         LocalDateTime lowerBound = LocalDateTime.now().minusDays(30);
         Map<Long, ClubScheduleEvent> options = new LinkedHashMap<>();
 
-        clubScheduleEventRepository.findAllActiveEvents(clubId).stream()
-                .filter(
-                        event ->
-                                event.getEndAt() == null
-                                        ? !event.getStartAt().isBefore(lowerBound)
-                                        : !event.getEndAt().isBefore(lowerBound))
-                .limit(40)
+        clubScheduleEventRepository
+                .findTodoLinkOptions(clubId, lowerBound, PageRequest.of(0, 40))
                 .forEach(event -> options.put(event.getEventId(), event));
 
         // A source page can link older records without expanding the default selector indefinitely.

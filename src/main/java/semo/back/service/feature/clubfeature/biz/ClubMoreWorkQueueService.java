@@ -10,7 +10,6 @@ import java.util.Set;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import semo.back.service.database.pub.repository.BracketRecordRepository;
 import semo.back.service.database.pub.repository.ClubEventParticipantRepository;
@@ -55,7 +54,6 @@ import semo.back.service.feature.finance.vo.ClubAdminFinanceSummaryAggregate;
 @lombok.extern.slf4j.Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
 public class ClubMoreWorkQueueService {
     private final semo.back.service.database.pub.repository.ManittoCampaignRepository
             manittoCampaigns;
@@ -131,6 +129,8 @@ public class ClubMoreWorkQueueService {
                 org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
+    // Only each feature owns a read transaction. An outer transaction would retain
+    // a connection while REQUIRES_NEW waits for another one from the same pool.
     public Map<String, FeatureQueueCounts> getQueueCounts(
             Long clubId,
             Long clubProfileId,

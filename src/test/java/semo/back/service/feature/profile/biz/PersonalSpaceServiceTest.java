@@ -46,6 +46,34 @@ class PersonalSpaceServiceTest {
     }
 
     @Test
+    void nextActions_upcomingSchedule_usesFrontendDetailRoute() {
+        var member = member(me, "ACTIVE", LocalDateTime.now());
+        Long clubId = clubId(member);
+        save(
+                ClubFeature.builder()
+                        .clubId(clubId)
+                        .featureKey("SCHEDULE_MANAGE")
+                        .enabled(true)
+                        .sortOrder(0)
+                        .build());
+        var event =
+                save(
+                        ClubScheduleEvent.builder()
+                                .clubId(clubId)
+                                .authorClubProfileId(member.getClubProfileId())
+                                .title("다가오는 일정")
+                                .categoryKey("OTHER")
+                                .startAt(LocalDateTime.now().plusDays(1))
+                                .eventStatus("ACTIVE")
+                                .visibilityStatus("MEMBERS")
+                                .build());
+
+        assertThat(service.getNextActions(me.getUserKey()))
+                .extracting(PersonalSpaceService.NextAction::targetPath)
+                .containsExactly("/clubs/" + clubId + "/schedule/" + event.getEventId());
+    }
+
+    @Test
     void overview_noClubs_returnsSixtyFourUnachievedChallenges() {
         assertThat(service.getOverview(me.getUserKey()).challenges())
                 .hasSize(64)

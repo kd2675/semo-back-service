@@ -117,6 +117,8 @@
 
 ## Related Docs
 
+공개 범위·초대코드 가입과 현재 구현의 확인 범위는 [가입 정책](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md#membership-entry-policy), 사용자 흐름 개선 후보는 [제품 검토](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md#review-priorities)를 따릅니다. 비공개 초대 가입을 미지원 제품 정책으로 해석하지 않으며, 아래 공개 탐색 API의 제한과 구분합니다.
+
 - `AGENTS.md`
 - `../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md`
 
@@ -271,6 +273,9 @@
 일정 참석 응답과 실제 출석은 `club_event_participant`에서 함께 관리합니다. `participation_status`는 `GOING`, `NOT_GOING`, `CANCELED`, 실제 `attendance_status`는 `PRESENT`, `LATE`, `ABSENT`, `EXCUSED`를 사용합니다. 실제 출석에는 확인자, 확인 시각, 운영 메모가 함께 저장되며 `ATTENDANCE_MANAGE` 권한을 직책에 위임할 수 있습니다.
 
 ### More summary / preference
+
+More 요약은 접근·기능·선호 설정을 짧은 읽기 트랜잭션으로 조회한 뒤 기능별 독립 트랜잭션으로 처리 건수를 집계합니다. 전체 요청을 감싸는 트랜잭션이 연결을 점유하지 않으며, 한 기능의 DB 조회 실패는 해당 기능의 `queueAvailable=false`로만 반환합니다.
+
 - `GET /api/semo/v1/clubs/{clubId}/more/summary`
   - 활성 기능의 실제 정렬 순서, 사용자/운영 capability, 기능별 미처리·지연 건수, 즐겨찾기와 최근 사용 시각을 반환
 - `PUT /api/semo/v1/clubs/{clubId}/more/preferences/{featureKey}`
@@ -526,7 +531,7 @@
 
 ### 가입 안내와 기본 정보 편집 (2026-09-09)
 
-- 인증된 사용자 GET `/api/semo/v1/clubs/{clubId}/join-preview`: 공개·활성 모임의 탐색용 정보와 요청자 본인의 가입 상태만 반환합니다. 비공개·비활성 모임은 404이며, 가입·취소는 기존 `/join-requests` 계약을 사용합니다.
+- 현재 체크아웃의 인증된 사용자 GET `/api/semo/v1/clubs/{clubId}/join-preview`는 공개·활성 모임의 탐색용 정보와 요청자 본인의 가입 상태만 반환하며 비공개·비활성 모임은 404입니다. 이 제한은 확인된 코드 동작이며, 비공개 모임도 초대코드로 가입할 수 있다는 [제품 정책과의 정합성 확인](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md#membership-entry-policy)이 필요합니다. 가입·취소는 기존 `/join-requests` 계약을 사용합니다.
 - 관리자 PATCH `/api/semo/v1/clubs/{clubId}/admin/settings`: 선택적 `name`(1~120자), `description`(최대 2000자)을 지원합니다. 생략 시 현재 값을 유지하고 빈 소개는 삭제합니다. 지역을 생략한 이름 변경으로 기존 활동 지역이 초기화되지 않습니다.
 - 준비 상태의 멤버 단계는 `/admin/members`의 모집 화면으로 연결합니다. 기존 테이블을 사용하며 이번 변경에 DDL은 없습니다.
 - 물품 대여 목록의 각 물품은 요청자 본인의 `hasActiveRequest`를 제공합니다. `REQUESTED`·`APPROVED`·`BORROWED`를 신청 내역 페이지와 별도로 조회하며, 물품 자체의 대여 가능 상태인 `available`과 구분합니다. 취소·반려·반납한 신청은 중복 신청 표시에서 제외합니다.
@@ -555,6 +560,8 @@
 본인은 GET/PUT `/clubs/{clubId}/join-requests/me/showcase`에서 공개 내용을 확인·변경·철회합니다. 다른 모임 이름/ID·계정 식별자·활동 본문·증빙은 공유 응답에 없으며, 선택한 보유 성취의 획득 당시 기준·기록일과 동의한 현재 합계만 반환합니다. 모든 공개 응답은 `Cache-Control: no-store`입니다.
 
 설정은 `personal_showcase`, `club_join_request_showcase`에, 획득은 `personal_achievement`에 저장합니다. 기존 DB에는 `src/main/resources/db/ddl/semo_personal_showcase_apply.sql`과 `semo_personal_achievements_apply.sql`을 적용합니다. 기본 비공개 선택은 유지합니다. 활동 쓰기와 획득은 같은 트랜잭션이며, 100계정씩 60초 간격의 재확인 작업이 시간 조건과 기존 데이터의 현재 달성 조건을 보완합니다. 최초 과거 달성일을 추정하지 않고 처음 확인한 날짜를 저장합니다. 기준과 모바일 UI 계약은 프론트 [SEMO_MORE_FEATURE_GUIDE.md](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md)를 따릅니다.
+
+모임 활동의 업적 기록은 서비스 본문 실행 전부터 모임 → 계정 순서로 잠급니다. 회원 상태 변경과 탈퇴도 같은 순서를 사용하며, 업적의 변경 전·후 기록은 원본 활동과 함께 커밋하거나 롤백합니다. `ClubTransactionBoundaryTest`는 실제 H2 행 잠금으로 회원 상태 변경·탈퇴 경합과 연결 4개에서의 More 동시 요청 4개, 기능별 SQL 실패 격리를 검증합니다.
 
 회귀 검사: `./gradlew :semo-back-service:test --tests '*PersonalSpaceServiceTest' --tests '*PersonalShowcaseServiceTest' --tests '*ClubJoinRequestServiceTest'`. H2 검증과 실제 MySQL 반영/실행 결과는 구분합니다.
 
@@ -693,7 +700,7 @@ DB는 `semo_guests_apply.sql` → `semo_guests_seed.sql` → `semo_guest_request
 - 공유·검색에는 `club_public_number.public_number`의 무작위 16자리 문자열을 사용합니다. 내부 `club_id`와 데이터 참조는 분리합니다.
 - 모임 생성 시 같은 트랜잭션에서 발급하며 DB UNIQUE 충돌은 기존 값을 바꾸지 않고 최대 32번 재발급합니다. 공개 범위나 이름 변경·폐쇄로 번호를 재사용하지 않습니다.
 - 기존 DB 적용: `src/main/resources/db/ddl/semo_club_public_number_apply.sql`. 백업 후 실행하고 누락·잘못된 번호 집계가 모두 0인지 확인한 뒤 백엔드·프론트를 함께 반영합니다. 새 DB에는 `semo_ddl_all.sql`을 사용합니다.
-- 입력은 공백 제거 후 16자리만 허용하고 응답·복사도 문자열입니다. 번호 조회 API는 `/api/semo/v1/discovery/clubs/by-number/{clubNumber}`이며 로그인과 공개·활성 정책을 그대로 적용합니다.
+- 입력은 공백 제거 후 16자리만 허용하고 응답·복사도 문자열입니다. 현재 공개 탐색의 번호 조회 API `/api/semo/v1/discovery/clubs/by-number/{clubNumber}`는 로그인과 공개·활성 조건을 적용합니다. 이 번호와 초대코드의 대응 및 비공개 가입 경로는 [가입 정책의 구현 확인 범위](../semo-front-service/SEMO_MORE_FEATURE_GUIDE.md#membership-entry-policy)를 따릅니다.
 - 검증: `ClubNumberServiceTest`는 충돌·동시 발급·롤백·앞자리 0·정밀도·공개 범위를, `scripts/verify-club-discovery.mjs`와 `verify-exchanges.mjs`는 폐기 가능한 H2 서버에서 HTTP 흐름을 확인합니다.
 
 ## 앱 기능 독립성

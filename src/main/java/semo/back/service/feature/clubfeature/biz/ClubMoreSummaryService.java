@@ -22,7 +22,6 @@ import semo.back.service.feature.position.biz.ClubPositionPermissionEvaluator;
 
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
 public class ClubMoreSummaryService {
     private static final Map<String, Set<ClubCapability>> ADMIN_TOOL_VIEW_PERMISSIONS =
             adminToolViewPermissions();
@@ -37,6 +36,7 @@ public class ClubMoreSummaryService {
      * 사용자·운영자 더보기 메뉴와 각 처리 건수를 권한에 맞춰 구성한다.
      *
      * 처리 규칙: 활성 기능과 위임 권한으로 운영 도구 범위를 제한하고 사용자 대기·지연 건수와 운영 건수를 별도로 합산한다.
+     * 조회 서비스의 짧은 트랜잭션을 사용하며 기능별 집계 중 외부 트랜잭션으로 연결을 점유하지 않는다.
      */
     public ClubMoreSummaryResponse getSummary(Long clubId, String userKey) {
         ClubAccessResolver.ClubAccess access =
@@ -130,6 +130,7 @@ public class ClubMoreSummaryService {
                 queueCounts.available());
     }
 
+    @Transactional(readOnly = true)
     public boolean canUseAdminTools(ClubAccessResolver.ClubAccess access) {
         if (access.isAdmin()) {
             return true;

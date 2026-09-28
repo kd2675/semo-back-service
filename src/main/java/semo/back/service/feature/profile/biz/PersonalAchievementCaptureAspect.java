@@ -13,6 +13,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import semo.back.service.database.pub.repository.ClubRepository;
 import semo.back.service.database.pub.repository.ProfileUserRepository;
 
 @Aspect
@@ -20,6 +21,7 @@ import semo.back.service.database.pub.repository.ProfileUserRepository;
 @RequiredArgsConstructor
 @Order(Ordered.LOWEST_PRECEDENCE - 10)
 public class PersonalAchievementCaptureAspect {
+    private final ClubRepository clubs;
     private final ProfileUserRepository profiles;
     private final PersonalAchievementAwardService awards;
 
@@ -32,7 +34,15 @@ public class PersonalAchievementCaptureAspect {
                     "Achievement capture must execute inside the activity write transaction");
         }
 
-        var owners = resolveOwners(operation.getArgs(), record);
+        // Membership changes lock club -> profile. Capture runs before the service body,
+        // so it must acquire the club first too, before locking any achievement owners.
+        // Club creation has no existing club ID and keeps its actor-only capture path.
+        Object[] args = operation.getArgs();
+        if (args.length > 0 && args[0] instanceof Long clubId) {
+            clubs.findForUpdate(clubId);
+        }
+
+        var owners = resolveOwners(args, record);
         var locked = awards.lockOwners(owners);
         var metrics = EnumSet.copyOf(Arrays.asList(record.value()));
 
