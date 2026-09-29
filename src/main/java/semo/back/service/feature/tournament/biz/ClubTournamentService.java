@@ -1409,12 +1409,12 @@ public class ClubTournamentService {
                 tournament.getClubId(),
                 CONTENT_TOURNAMENT,
                 tournament.getTournamentRecordId(),
-                visible && tournament.isSharedToBoard());
+                visible);
         clubContentShareService.syncCalendarShare(
                 tournament.getClubId(),
                 CONTENT_TOURNAMENT,
                 tournament.getTournamentRecordId(),
-                visible && tournament.isSharedToCalendar());
+                visible);
     }
 
     private TournamentRecord getTournament(Long clubId, Long tournamentRecordId) {

@@ -66,6 +66,7 @@ public interface ClubCalendarItemRepository extends JpaRepository<ClubCalendarIt
                     or (ci.contentType = 'TOURNAMENT'
                         and t.tournamentRecordId is not null
                         and t.deleted = false
+                        and t.approvalStatus = 'APPROVED'
                         and t.startDate <= :monthEndDate
                         and t.endDate >= :monthStartDate)
                   )

@@ -107,6 +107,17 @@ class ClubTournamentOperationsIntegrationTest {
     }
 
     @Test
+    void approveTournament_legacyFalseFlags_createBothPublicShares() {
+        TestClub club = createClub("tournament-auto-share", "모임장", "자동 공유", false);
+        var created = clubTournamentService.createTournament(
+                club.clubId(), club.ownerUserKey(), tournamentRequest("공개 대회", false));
+        var detail = clubTournamentService.reviewTournament(club.clubId(), created.tournamentRecordId(),
+                club.ownerUserKey(), new ReviewTournamentRecordRequest("APPROVED", null));
+        assertThat(detail).returns(true, item -> item.postedToBoard())
+                .returns(true, item -> item.postedToCalendar());
+    }
+
+    @Test
     void applyToTournament_fullCapacity_waitlistsAndPromotesOldestAfterCancellation() {
         TestClub club = createClub("tournament-owner-001", "대회장", "대기열 테스트", false);
 

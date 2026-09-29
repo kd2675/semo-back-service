@@ -72,7 +72,7 @@ public class ClubBoardTimelineQuery {
                             "TOURNAMENT",
                             "tournament_record",
                             "tournament_record_id",
-                            "r.deleted = false and r.approval_status = 'APPROVED' and r.cancelled_at is null",
+                            "r.deleted = false and r.approval_status = 'APPROVED'",
                             "r.summary_text"));
 
     /**
@@ -144,15 +144,15 @@ public class ClubBoardTimelineQuery {
             }
         }
 
-        if (!pinnedOnly) {
-            for (var source : PublicContentSource.ALL) {
-                if (enabled.contains(source.key())
-                        && (selectedKind.equals("ALL") || selectedKind.equals(source.key()))) {
-                    parts.add(
-                            "select source.*, cast(0 as signed) board_item_id from ("
-                                    + source.sql()
-                                    + ") source");
-                }
+        for (var source : PublicContentSource.ALL) {
+            if (enabled.contains(source.key())
+                    && (selectedKind.equals("ALL") || selectedKind.equals(source.key()))
+                    && (!pinnedOnly || source.key().equals("TOURNAMENT_RECORD"))) {
+                parts.add(
+                        "select source.*, cast(0 as signed) board_item_id from ("
+                                + source.boardSql()
+                                + (pinnedOnly ? " and pinned = true" : "")
+                                + ") source");
             }
         }
 

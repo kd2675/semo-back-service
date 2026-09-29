@@ -163,8 +163,8 @@ public class ClubTournamentViewAssembler {
                 tournament.getFeeAmount(),
                 tournament.getFeeCurrencyCode(),
                 tournamentFinanceLinkService.isFinanceIntegrationEnabled(tournament.getClubId()),
-                tournament.isSharedToBoard(),
-                tournament.isSharedToCalendar(),
+                clubTournamentStatusPolicy.isApproved(tournament) && !tournament.isDeleted(),
+                clubTournamentStatusPolicy.isApproved(tournament) && !tournament.isDeleted(),
                 tournament.isPinned(),
                 clubTournamentSupport.formatDateTimeLabel(tournament.getCancelledAt()),
                 tournament.getCancelReason(),
@@ -297,8 +297,10 @@ public class ClubTournamentViewAssembler {
                                     tournament.isFeeRequired(),
                                     tournament.getFeeAmount(),
                                     tournament.getFeeCurrencyCode(),
-                                    tournament.isSharedToBoard(),
-                                    tournament.isSharedToCalendar(),
+                                    clubTournamentStatusPolicy.isApproved(tournament)
+                                            && !tournament.isDeleted(),
+                                    clubTournamentStatusPolicy.isApproved(tournament)
+                                            && !tournament.isDeleted(),
                                     tournament.isPinned(),
                                     viewerState.mine(),
                                     viewerState.participating(),

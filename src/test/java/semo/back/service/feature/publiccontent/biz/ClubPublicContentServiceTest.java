@@ -9,6 +9,13 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.web.context.WebApplicationContext;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
@@ -39,6 +46,8 @@ class ClubPublicContentServiceTest {
     @Autowired ClubFeatureService features;
     @Autowired ClubScheduleService schedules;
     @Autowired FeatureCatalogRepository catalogs;
+    @Autowired WebApplicationContext webContext;
+    @Autowired ObjectMapper json;
 
     @PersistenceContext(unitName = "pubEntityManager")
     EntityManager em;
@@ -110,7 +119,8 @@ class ClubPublicContentServiceTest {
         em.persist(last);
         em.flush();
         em.createNativeQuery(
-                        "update group_buy_campaign set create_date=:date where group_buy_campaign_id=:id")
+                        "update group_buy_campaign set create_date=:date where"
+                                + " group_buy_campaign_id=:id")
                 .setParameter("date", date.plusDays(1))
                 .setParameter("id", first.getCampaignId())
                 .executeUpdate();
@@ -209,8 +219,7 @@ class ClubPublicContentServiceTest {
                 .isInstanceOf(SemoException.ValidationException.class);
     }
 
-    @Test
-    void board_allPublicSources_areDiscoverableAndPageable() {
+    private void seedPublicSources() {
         em.persist(
                 ManittoCampaign.builder()
                         .clubId(clubId)
@@ -227,6 +236,7 @@ class ClubPublicContentServiceTest {
                         .clubId(clubId)
                         .authorProfileId(profileId)
                         .authorName("회원")
+                        .helpDate(date.toLocalDate())
                         .title("설치 도움")
                         .body("공개 도움 요청")
                         .location("체육관")
@@ -310,8 +320,8 @@ class ClubPublicContentServiceTest {
                         .title("교류")
                         .description("여러 모임 교류")
                         .location("운동장")
-                        .startsAt(date.plusMonths(1))
-                        .endsAt(date.plusMonths(1).plusHours(2))
+                        .startsAt(date)
+                        .endsAt(date.plusHours(2))
                         .statusCode("OPEN")
                         .cancelReason("")
                         .revision(1L)
@@ -320,6 +330,7 @@ class ClubPublicContentServiceTest {
                 ActivityAlbum.builder()
                         .clubId(clubId)
                         .requestKey(UUID.randomUUID().toString())
+                        .activityDate(date.toLocalDate())
                         .title("앨범")
                         .description("사진 기록")
                         .statusCode("PUBLISHED")
@@ -474,7 +485,11 @@ class ClubPublicContentServiceTest {
                                 .build())
                 .forEach(em::persist);
         em.flush();
+    }
 
+    @Test
+    void board_allPublicSources_areDiscoverableAndPageable() {
+        seedPublicSources();
         var found = new java.util.ArrayList<String>();
 
         for (int page = 0; ; page++) {
@@ -490,6 +505,495 @@ class ClubPublicContentServiceTest {
         assertThat(found)
                 .containsExactlyInAnyOrderElementsOf(
                         PublicContentSource.ALL.stream().map(PublicContentSource::key).toList());
+    }
+
+    @Test
+    void timeline_allPublicSources_areDiscoverableWithoutDuplicates() {
+        seedPublicSources();
+        var found = new java.util.ArrayList<String>();
+        String cursor = null;
+        do {
+            var page = boardFeed.getTimeline(clubId, user, "", "ALL", false, cursor, 7);
+            page.items().forEach(item -> found.add(item.featureItem().featureKey()));
+            cursor = page.nextCursor();
+        } while (cursor != null && found.size() < 100);
+        assertThat(found)
+                .containsExactlyInAnyOrderElementsOf(
+                        PublicContentSource.ALL.stream().map(PublicContentSource::key).toList());
+    }
+
+    @Test
+    void schedule_allDatedPublicSources_reachActualCalendar() {
+        seedPublicSources();
+        assertThat(schedules.getClubSchedule(clubId, user, 2026, 9).items())
+                .map(item -> item.moreContent().featureKey())
+                .containsOnly(
+                        "HELP_REQUEST",
+                        "CLUB_EXCHANGE",
+                        "TOURNAMENT_RECORD",
+                        "DECISION_LOG",
+                        "ACTIVITY_ALBUM",
+                        "CLUB_RULES",
+                        "GROUP_BUY",
+                        "LOST_FOUND",
+                        "TODO",
+                        "FACILITY_MAINTENANCE",
+                        "SHIFT_DUTY",
+                        "CARPOOL",
+                        "MEMBERSHIP_BENEFIT",
+                        "SPONSORSHIP");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"false,false", "true,false", "false,true", "true,true"})
+    void tournament_anyLegacyShareCombination_reachesBothFeedsOnce(
+            boolean board, boolean calendar) {
+        var tournament = tournament(board, calendar);
+        em.persist(tournament);
+        if (board) {
+            em.persist(
+                    ClubBoardItem.builder()
+                            .clubId(clubId)
+                            .contentType("TOURNAMENT")
+                            .contentId(tournament.getTournamentRecordId())
+                            .build());
+        }
+        if (calendar) {
+            em.persist(
+                    ClubCalendarItem.builder()
+                            .clubId(clubId)
+                            .contentType("TOURNAMENT")
+                            .contentId(tournament.getTournamentRecordId())
+                            .build());
+        }
+        var boardItems = boardFeed.getTimeline(clubId, user, "", "ALL", false, null, 20).items();
+        var calendarItems =
+                schedules.getClubSchedule(clubId, user, 2026, 9).items().stream()
+                        .filter(
+                                item ->
+                                        item.tournament() != null
+                                                || item.moreContent() != null
+                                                        && item.moreContent()
+                                                                .dateLabel()
+                                                                .equals("대회 일정"))
+                        .toList();
+        assertThat(List.of(boardItems.size(), calendarItems.size())).containsExactly(1, 1);
+    }
+
+    @Test
+    void calendar_publicMeetingWithoutEffectiveDate_keepsMeetingAndReviewDates() {
+        var record =
+                DecisionRecord.builder()
+                        .clubId(clubId)
+                        .createdByClubProfileId(profileId)
+                        .recordType("MEETING_MINUTES")
+                        .title("공개 회의록")
+                        .decisionContent("회의 결과")
+                        .visibilityScope("MEMBERS")
+                        .statusCode("CONFIRMED")
+                        .meetingAt(date)
+                        .reviewDate(date.toLocalDate().plusDays(7))
+                        .build();
+        em.persist(record);
+        assertThat(schedules.getClubSchedule(clubId, user, 2026, 9).items())
+                .map(item -> item.moreContent().dateLabel() + ":" + item.moreContent().startDate())
+                .containsExactlyInAnyOrder("회의일:2026-09-15", "재검토일:2026-09-22");
+    }
+
+    @Test
+    void calendar_publicWorkDeadlineOutsideWorkPeriod_isDiscoverable() {
+        em.persist(
+                TodoItem.builder()
+                        .clubId(clubId)
+                        .createdByClubProfileId(profileId)
+                        .title("행사 준비 모집")
+                        .todoType("OPERATIONS")
+                        .assignmentMode("OPEN_SUPPORT")
+                        .statusCode("OPEN")
+                        .workStartAt(date)
+                        .workEndAt(date.plusDays(1))
+                        .dueAt(date.plusDays(5))
+                        .build());
+        assertThat(schedules.getClubSchedule(clubId, user, 2026, 9).items())
+                .map(item -> item.moreContent().startDate())
+                .containsExactlyInAnyOrder("2026-09-15", "2026-09-20");
+    }
+
+    static java.util.stream.Stream<String> publicFeatureKeys() {
+        return PublicContentSource.ALL.stream().map(PublicContentSource::key);
+    }
+
+    @ParameterizedTest
+    @MethodSource("publicFeatureKeys")
+    void timeline_eachFeatureAlone_remainsDiscoverable(String feature) {
+        seedPublicSources();
+        features.updateClubFeatures(clubId, user, new UpdateClubFeaturesRequest(List.of(feature)));
+        assertThat(boardFeed.getTimeline(clubId, user, "", "ALL", false, null, 20).items())
+                .map(item -> item.featureItem().featureKey())
+                .containsExactly(feature);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "HELP_REQUEST",
+                "CLUB_EXCHANGE",
+                "TOURNAMENT_RECORD",
+                "DECISION_LOG",
+                "ACTIVITY_ALBUM",
+                "CLUB_RULES",
+                "GROUP_BUY",
+                "LOST_FOUND",
+                "TODO",
+                "FACILITY_MAINTENANCE",
+                "SHIFT_DUTY",
+                "CARPOOL",
+                "MEMBERSHIP_BENEFIT",
+                "SPONSORSHIP"
+            })
+    void calendar_eachDatedFeatureAlone_doesNotRequireScheduleFeature(String feature) {
+        seedPublicSources();
+        features.updateClubFeatures(clubId, user, new UpdateClubFeaturesRequest(List.of(feature)));
+        assertThat(schedules.getClubSchedule(clubId, user, 2026, 9).items())
+                .map(item -> item.moreContent().featureKey())
+                .containsOnly(feature);
+    }
+
+    @Test
+    void http_boardAndCalendar_returnEveryPublicFeature() throws Exception {
+        seedPublicSources();
+        var mvc = MockMvcBuilders.webAppContextSetup(webContext).build();
+        var found = new java.util.ArrayList<String>();
+        String cursor = "";
+        do {
+            var response =
+                    mvc.perform(
+                                    org.springframework.test.web.servlet.request
+                                            .MockMvcRequestBuilders.get(
+                                                    "/api/semo/v1/clubs/{clubId}/board/feed",
+                                                    clubId)
+                                            .header("X-User-Key", user)
+                                            .header("X-User-Role", "USER")
+                                            .param("size", "7")
+                                            .param("cursor", cursor))
+                            .andReturn()
+                            .getResponse();
+            assertThat(response.getStatus()).isEqualTo(200);
+            var data = json.readTree(response.getContentAsString()).path("data");
+            data.path("items")
+                    .forEach(
+                            item ->
+                                    found.add(
+                                            item.path("featureItem").path("featureKey").asText()));
+            cursor = data.path("nextCursor").asText("");
+        } while (!cursor.isEmpty() && found.size() < 100);
+        assertThat(found).containsExactlyInAnyOrderElementsOf(publicFeatureKeys().toList());
+        var response =
+                mvc.perform(
+                                org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                                        .get("/api/semo/v1/clubs/{clubId}/schedule", clubId)
+                                        .header("X-User-Key", user)
+                                        .header("X-User-Role", "USER")
+                                        .param("year", "2026")
+                                        .param("month", "9"))
+                        .andReturn()
+                        .getResponse();
+        assertThat(response.getStatus()).isEqualTo(200);
+        var calendar = json.readTree(response.getContentAsString()).path("data").path("items");
+        var actual = new java.util.HashSet<String>();
+        calendar.forEach(item -> actual.add(item.path("moreContent").path("featureKey").asText()));
+        assertThat(actual)
+                .containsExactlyInAnyOrder(
+                        "HELP_REQUEST",
+                        "CLUB_EXCHANGE",
+                        "TOURNAMENT_RECORD",
+                        "DECISION_LOG",
+                        "ACTIVITY_ALBUM",
+                        "CLUB_RULES",
+                        "GROUP_BUY",
+                        "LOST_FOUND",
+                        "TODO",
+                        "FACILITY_MAINTENANCE",
+                        "SHIFT_DUTY",
+                        "CARPOOL",
+                        "MEMBERSHIP_BENEFIT",
+                        "SPONSORSHIP");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"PENDING,false", "REJECTED,false", "APPROVED,true"})
+    void tournament_nonPublicEvenWithStaleShares_isExcluded(String approval, boolean deleted) {
+        var tournament = tournament(true, true);
+        em.persist(tournament);
+        em.persist(
+                ClubBoardItem.builder()
+                        .clubId(clubId)
+                        .contentType("TOURNAMENT")
+                        .contentId(tournament.getTournamentRecordId())
+                        .build());
+        em.persist(
+                ClubCalendarItem.builder()
+                        .clubId(clubId)
+                        .contentType("TOURNAMENT")
+                        .contentId(tournament.getTournamentRecordId())
+                        .build());
+        em.flush();
+        em.createNativeQuery(
+                        "update tournament_record set approval_status=:approval, deleted=:deleted"
+                                + " where club_id=:club")
+                .setParameter("approval", approval)
+                .setParameter("deleted", deleted)
+                .setParameter("club", clubId)
+                .executeUpdate();
+        em.clear();
+        assertThat(
+                        List.of(
+                                boardFeed
+                                        .getTimeline(clubId, user, "", "ALL", false, null, 20)
+                                        .items(),
+                                schedules.getClubSchedule(clubId, user, 2026, 9).items()))
+                .allMatch(List::isEmpty);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"false,false", "true,true"})
+    void tournament_cancelledPublicRecord_keepsCancellationVisible(
+            boolean board, boolean calendar) {
+        var tournament = tournament(board, calendar);
+        em.persist(tournament);
+        if (board)
+            em.persist(
+                    ClubBoardItem.builder()
+                            .clubId(clubId)
+                            .contentType("TOURNAMENT")
+                            .contentId(tournament.getTournamentRecordId())
+                            .build());
+        if (calendar)
+            em.persist(
+                    ClubCalendarItem.builder()
+                            .clubId(clubId)
+                            .contentType("TOURNAMENT")
+                            .contentId(tournament.getTournamentRecordId())
+                            .build());
+        em.flush();
+        em.createNativeQuery("update tournament_record set cancelled_at=:date where club_id=:club")
+                .setParameter("date", date)
+                .setParameter("club", clubId)
+                .executeUpdate();
+        em.clear();
+        assertThat(boardFeed.getTimeline(clubId, user, "", "ALL", false, null, 20).items())
+                .singleElement()
+                .satisfies(
+                        item ->
+                                assertThat(
+                                                item.featureItem() != null
+                                                        ? item.featureItem().status()
+                                                        : item.tournament().tournamentStatus())
+                                        .isEqualTo("CANCELLED"));
+    }
+
+    @Test
+    void calendar_privateDecisionsAndAssignedWork_neverPublishDates() {
+        em.persist(decision("OPERATORS", "CONFIRMED"));
+        em.persist(decision("MEMBERS", "DRAFT"));
+        em.persist(
+                TodoItem.builder()
+                        .clubId(clubId)
+                        .createdByClubProfileId(profileId)
+                        .title("개인 업무")
+                        .todoType("OPERATIONS")
+                        .assignmentMode("DIRECT_ASSIGN")
+                        .statusCode("OPEN")
+                        .workStartAt(date)
+                        .workEndAt(date.plusDays(1))
+                        .dueAt(date.plusDays(4))
+                        .build());
+        assertThat(schedules.getClubSchedule(clubId, user, 2026, 9).items()).isEmpty();
+    }
+
+    @Test
+    void calendar_dateChangeAndFeatureOff_updateProjectedDates() {
+        var campaign = campaign("OPEN");
+        em.persist(campaign);
+        em.flush();
+        em.createNativeQuery("update group_buy_campaign set closes_at=:date where club_id=:club")
+                .setParameter("date", date.plusMonths(1))
+                .setParameter("club", clubId)
+                .executeUpdate();
+        var oldMonth = schedules.getClubSchedule(clubId, user, 2026, 9).items();
+        var newMonth = schedules.getClubSchedule(clubId, user, 2026, 10).items();
+        features.updateClubFeatures(clubId, user, new UpdateClubFeaturesRequest(List.of("NOTICE")));
+        var disabled = schedules.getClubSchedule(clubId, user, 2026, 10).items();
+        assertThat(List.of(oldMonth.size(), newMonth.size(), disabled.size()))
+                .containsExactly(0, 1, 0);
+    }
+
+    @Test
+    void calendar_multipleDates_haveStableDistinctKeys() {
+        em.persist(
+                DecisionRecord.builder()
+                        .clubId(clubId)
+                        .createdByClubProfileId(profileId)
+                        .recordType("MEETING_MINUTES")
+                        .title("공개 회의록")
+                        .decisionContent("회의 결과")
+                        .visibilityScope("MEMBERS")
+                        .statusCode("CONFIRMED")
+                        .effectiveDate(date.toLocalDate())
+                        .meetingAt(date)
+                        .reviewDate(date.toLocalDate())
+                        .build());
+        assertThat(schedules.getClubSchedule(clubId, user, 2026, 9).items())
+                .map(item -> item.moreContent().key())
+                .hasSize(3)
+                .doesNotHaveDuplicates();
+    }
+
+    @Test
+    void calendar_tournamentApplicationWindow_isVisibleBeforeTournamentMonth() {
+        var tournament = tournament(false);
+        em.persist(tournament);
+        em.flush();
+        em.createNativeQuery(
+                        "update tournament_record set start_date=:start, end_date=:end where"
+                                + " club_id=:club")
+                .setParameter("start", date.toLocalDate().plusMonths(1))
+                .setParameter("end", date.toLocalDate().plusMonths(1).plusDays(1))
+                .setParameter("club", clubId)
+                .executeUpdate();
+        assertThat(schedules.getClubSchedule(clubId, user, 2026, 9).items())
+                .map(item -> item.moreContent().dateLabel())
+                .containsExactly("참가 신청 기간");
+    }
+
+    @Test
+    void calendar_ruleVersions_preserveCurrentScheduledAndSupersededState() {
+        seedPublicSources();
+        var original =
+                em.createQuery(
+                                "select v from ClubRuleVersion v where v.clubId=:club",
+                                ClubRuleVersion.class)
+                        .setParameter("club", clubId)
+                        .getSingleResult();
+        var today = LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
+        em.persist(
+                ClubRuleVersion.builder()
+                        .clubId(clubId)
+                        .ruleId(original.getRuleId())
+                        .versionNumber(2)
+                        .title("현행 회칙")
+                        .content("본문")
+                        .changeReason("개정")
+                        .effectiveDate(today)
+                        .publishedByClubProfileId(profileId)
+                        .publisherName("운영자")
+                        .build());
+        em.persist(
+                ClubRuleVersion.builder()
+                        .clubId(clubId)
+                        .ruleId(original.getRuleId())
+                        .versionNumber(3)
+                        .title("예정 회칙")
+                        .content("본문")
+                        .changeReason("개정")
+                        .effectiveDate(today.plusDays(1))
+                        .publishedByClubProfileId(profileId)
+                        .publisherName("운영자")
+                        .build());
+        em.flush();
+        em.createNativeQuery(
+                        "update club_rule_version set effective_date=:date where"
+                                + " rule_version_id=:id")
+                .setParameter("date", today.minusDays(1))
+                .setParameter("id", original.getRuleVersionId())
+                .executeUpdate();
+        assertThat(service.board(clubId, user, "CLUB_RULES", "", 0).items())
+                .map(item -> item.status())
+                .containsExactlyInAnyOrder("SUPERSEDED", "CURRENT", "SCHEDULED");
+    }
+
+    @Test
+    void rule_archivedVersion_keepsArchivedStatusOnBothFeeds() {
+        seedPublicSources();
+        em.createNativeQuery("update club_rule set archived_at=:date where club_id=:club")
+                .setParameter("date", date)
+                .setParameter("club", clubId)
+                .executeUpdate();
+        var board = service.board(clubId, user, "CLUB_RULES", "", 0).items();
+        var calendar =
+                schedules.getClubSchedule(clubId, user, 2026, 9).items().stream()
+                        .map(item -> item.moreContent())
+                        .filter(item -> item.featureKey().equals("CLUB_RULES"))
+                        .toList();
+        assertThat(
+                        java.util.stream.Stream.concat(board.stream(), calendar.stream())
+                                .map(item -> item.status()))
+                .containsExactly("ARCHIVED", "ARCHIVED");
+    }
+
+    @Test
+    void exchange_confirmedParticipant_receivesBothFeedsAndLosesThemOnWithdrawal() {
+        seedPublicSources();
+        var exchange =
+                em.createQuery(
+                                "select e from ClubExchange e where e.clubId=:club",
+                                ClubExchange.class)
+                        .setParameter("club", clubId)
+                        .getSingleResult();
+        Long guestClub =
+                clubs.createClub(
+                                user,
+                                "참여 모임장",
+                                new CreateClubRequest(
+                                        "참여 모임", "교류", "OTHER", "PRIVATE", "APPROVAL", null))
+                        .clubId();
+        features.updateClubFeatures(
+                guestClub, user, new UpdateClubFeaturesRequest(List.of("CLUB_EXCHANGE")));
+        var participation =
+                ExchangeParticipation.builder()
+                        .exchangeId(exchange.getExchangeId())
+                        .clubId(guestClub)
+                        .direction("APPLICATION")
+                        .statusCode("CONFIRMED")
+                        .message("내부 신청 사유")
+                        .reply("")
+                        .revision(0L)
+                        .build();
+        em.persist(participation);
+        var board = boardFeed.getTimeline(guestClub, user, "", "ALL", false, null, 20).items();
+        var calendar = schedules.getClubSchedule(guestClub, user, 2026, 9).items();
+        participation.setStatusCode("WITHDRAWN");
+        var after = boardFeed.getTimeline(guestClub, user, "", "ALL", false, null, 20).items();
+        var afterCalendar = schedules.getClubSchedule(guestClub, user, 2026, 9).items();
+        assertThat(List.of(board.size(), calendar.size(), after.size(), afterCalendar.size()))
+                .containsExactly(1, 1, 0, 0);
+    }
+
+    @Test
+    void calendar_endedFeatureStateAndRemovedDate_reflectOriginalRecord() {
+        seedPublicSources();
+        em.createNativeQuery("update activity_album set status_code='DRAFT' where club_id=:club")
+                .setParameter("club", clubId)
+                .executeUpdate();
+        em.createNativeQuery("update help_request set help_date=null where club_id=:club")
+                .setParameter("club", clubId)
+                .executeUpdate();
+        assertThat(schedules.getClubSchedule(clubId, user, 2026, 9).items())
+                .map(item -> item.moreContent().featureKey())
+                .doesNotContain("ACTIVITY_ALBUM", "HELP_REQUEST");
+    }
+
+    @Test
+    void timeline_legacyPinnedTournamentWithoutShare_remainsInPinnedFilter() {
+        var tournament = tournament(false);
+        em.persist(tournament);
+        em.flush();
+        em.createNativeQuery("update tournament_record set pinned=true where club_id=:club")
+                .setParameter("club", clubId)
+                .executeUpdate();
+        assertThat(boardFeed.getTimeline(clubId, user, "", "ALL", true, null, 20).items())
+                .map(item -> item.featureItem().contentId())
+                .containsExactly(tournament.getTournamentRecordId());
     }
 
     @Test
@@ -566,12 +1070,23 @@ class ClubPublicContentServiceTest {
 
     @Test
     void board_tournamentAlreadyShared_isNotDuplicatedInMoreFeed() {
-        em.persist(tournament(true));
+        var tournament = tournament(true);
+        em.persist(tournament);
+        em.persist(
+                ClubBoardItem.builder()
+                        .clubId(clubId)
+                        .contentType("TOURNAMENT")
+                        .contentId(tournament.getTournamentRecordId())
+                        .build());
 
         assertThat(service.board(clubId, user, "ALL", "", 0).items()).isEmpty();
     }
 
     private TournamentRecord tournament(boolean shared) {
+        return tournament(shared, false);
+    }
+
+    private TournamentRecord tournament(boolean shared, boolean calendar) {
         return TournamentRecord.builder()
                 .clubId(clubId)
                 .authorClubProfileId(profileId)
@@ -585,6 +1100,7 @@ class ClubPublicContentServiceTest {
                 .matchFormat("SINGLES")
                 .feeCurrencyCode("KRW")
                 .sharedToBoard(shared)
+                .sharedToCalendar(calendar)
                 .build();
     }
 
@@ -697,6 +1213,7 @@ class ClubPublicContentServiceTest {
                 .visibilityScope(visibility)
                 .title("결정")
                 .decisionContent("확정 내용")
+                .effectiveDate(date.toLocalDate())
                 .createdByClubProfileId(profileId)
                 .build();
     }

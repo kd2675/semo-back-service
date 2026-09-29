@@ -76,6 +76,8 @@ public class ClubTournamentSupport {
             throw new SemoException.ForbiddenException("대회를 고정할 권한이 없습니다.");
         }
 
+        // 승인된 회원 공개 대회는 게시판과 캘린더 양쪽에 항상 연결한다.
+        // 이전 클라이언트의 공유 플래그는 입력 호환용으로만 수신한다.
         return new TournamentDraft(
                 request.title().trim(),
                 trimToNull(request.summaryText()),
@@ -91,8 +93,8 @@ public class ClubTournamentSupport {
                 feeRequired,
                 feeAmount,
                 normalizeCurrencyCode(request.feeCurrencyCode()),
-                request.postToBoard() == null || request.postToBoard(),
-                request.postToCalendar() == null || request.postToCalendar(),
+                true,
+                true,
                 pinned);
     }
 
