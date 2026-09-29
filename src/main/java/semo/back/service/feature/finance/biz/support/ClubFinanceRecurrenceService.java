@@ -1,5 +1,10 @@
 package semo.back.service.feature.finance.biz.support;
 
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -12,12 +17,10 @@ import semo.back.service.database.pub.entity.FinancePeriod;
 import semo.back.service.database.pub.repository.FinanceAccountRepository;
 import semo.back.service.database.pub.repository.FinanceObligationRepository;
 import semo.back.service.database.pub.repository.FinancePaymentRepository;
+import semo.back.service.feature.club.biz.policy.ClubAccessResolver;
 import semo.back.service.feature.finance.biz.ClubFinanceOperationsService;
-import semo.back.service.feature.notification.biz.ClubNotificationPublisher;
 import semo.back.service.feature.notification.biz.ClubNotificationPublisher.NotificationCommand;
-
-import java.time.LocalDateTime;
-import java.util.List;
+import semo.back.service.feature.notification.biz.ClubNotificationPublisher;
 
 @Service
 @RequiredArgsConstructor
@@ -25,6 +28,7 @@ public class ClubFinanceRecurrenceService {
     private static final String STATUS_PENDING = "PENDING";
     private static final String OBLIGATION_STATUS_OPEN = "OPEN";
 
+    private final ClubAccessResolver clubAccessResolver;
     private final FinanceObligationRepository financeObligationRepository;
     private final FinancePaymentRepository financePaymentRepository;
     private final FinanceAccountRepository financeAccountRepository;
@@ -35,9 +39,9 @@ public class ClubFinanceRecurrenceService {
     /**
      * 반복 회비의 다음 청구와 대상자별 미납 원장을 생성한다.
      *
-     * 처리 규칙: 원본 청구의 다음 회차가 이미 있으면 중복 생성하지 않고 다음 납기·종료일·회계 기간·수납 계좌를 검증한다.
+     * <p>처리 규칙: 원본 청구의 다음 회차가 이미 있으면 중복 생성하지 않고 다음 납기·종료일·회계 기간·수납 계좌를 검증한다.
      *
-     * 주의: 호출 트랜잭션에 참여하며 이전 납부·면제 상태는 새 회차에 이월하지 않는다.
+     * <p>주의: 호출 트랜잭션에 참여하며 이전 납부·면제 상태는 새 회차에 이월하지 않는다.
      */
     @Transactional(
             transactionManager = "pubTransactionManager",
@@ -64,6 +68,22 @@ public class ClubFinanceRecurrenceService {
         if (nextDueAt == null
                 || (source.getRecurrenceEndDate() != null
                         && nextDueAt.toLocalDate().isAfter(source.getRecurrenceEndDate()))) {
+            return;
+        }
+
+        Set<Long> previousTargets =
+                sourcePayments.stream()
+                        .map(FinancePayment::getClubProfileId)
+                        .collect(Collectors.toSet());
+        List<Long> targetProfileIds =
+                clubAccessResolver.getActiveMemberSnapshots(source.getClubId()).stream()
+                        .map(member -> member.clubProfile().getClubProfileId())
+                        .filter(
+                                id ->
+                                        "ALL_ACTIVE_MEMBERS".equals(source.getTargetScopeCode())
+                                                || previousTargets.contains(id))
+                        .toList();
+        if (targetProfileIds.isEmpty()) {
             return;
         }
 
@@ -98,13 +118,13 @@ public class ClubFinanceRecurrenceService {
                                         source.getFinanceObligationId())
                                 .build());
         List<FinancePayment> nextPayments =
-                sourcePayments.stream()
+                targetProfileIds.stream()
                         .map(
-                                sourcePayment ->
+                                profileId ->
                                         FinancePayment.builder()
                                                 .financeObligationId(next.getFinanceObligationId())
                                                 .clubId(next.getClubId())
-                                                .clubProfileId(sourcePayment.getClubProfileId())
+                                                .clubProfileId(profileId)
                                                 .financeAccountId(next.getFinanceAccountId())
                                                 .amount(next.getAmount())
                                                 .currencyCode(next.getCurrencyCode())

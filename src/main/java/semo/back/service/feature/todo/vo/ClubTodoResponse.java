@@ -14,4 +14,5 @@ public record ClubTodoResponse(
         boolean hasMoreClaimable,
         List<TodoSummaryResponse> myTodos,
         List<TodoSummaryResponse> claimableTodos,
-        List<TodoSummaryResponse> recentCompletedTodos) {}
+        List<TodoSummaryResponse> recentCompletedTodos,
+        TodoSummaryResponse selectedTodo) {}

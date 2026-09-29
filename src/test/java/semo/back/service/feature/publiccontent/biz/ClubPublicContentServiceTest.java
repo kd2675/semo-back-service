@@ -13,13 +13,14 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.web.context.WebApplicationContext;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.WebApplicationContext;
+import static org.assertj.core.api.Assertions.*;
+import tools.jackson.databind.ObjectMapper;
 
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.*;
@@ -30,9 +31,6 @@ import semo.back.service.feature.club.vo.CreateClubRequest;
 import semo.back.service.feature.clubfeature.biz.ClubFeatureService;
 import semo.back.service.feature.clubfeature.vo.UpdateClubFeaturesRequest;
 import semo.back.service.feature.schedule.biz.ClubScheduleService;
-
-import static org.assertj.core.api.Assertions.*;
-
 import static semo.back.service.support.TestCatalogSeeder.seedFeatureCatalogs;
 
 @SpringBootTest
@@ -1082,6 +1080,229 @@ class ClubPublicContentServiceTest {
         assertThat(service.board(clubId, user, "ALL", "", 0).items()).isEmpty();
     }
 
+    @Autowired semo.back.service.feature.contentops.biz.ClubContentOperationsService contentOps;
+    @Autowired semo.back.service.feature.todo.biz.ClubTodoService todos;
+
+    @ParameterizedTest
+    @CsvSource({
+        "APPROVED,false,false", "APPROVED,false,true", "APPROVED,true,false", "APPROVED,true,true",
+        "PENDING,false,false", "PENDING,false,true", "REJECTED,false,false", "REJECTED,false,true"
+    })
+    void tournament_publicAndAdminViews_useEffectiveVisibility(
+            String approval, boolean deleted, boolean legacyShared) {
+        var record = tournament(legacyShared, legacyShared);
+        em.persist(record);
+        em.flush();
+        em.createNativeQuery(
+                        "update tournament_record set approval_status=:approval, deleted=:deleted"
+                                + " where tournament_record_id=:id")
+                .setParameter("approval", approval)
+                .setParameter("deleted", deleted)
+                .setParameter("id", record.getTournamentRecordId())
+                .executeUpdate();
+        em.clear();
+        boolean shared = !deleted && "APPROVED".equals(approval);
+        var publicItems =
+                boardFeed
+                        .getTimeline(clubId, user, "", "TOURNAMENT_RECORD", false, null, 20)
+                        .items();
+        var adminItems =
+                contentOps.getContent(clubId, user, true, "TOURNAMENT", "ALL", "", 0).items();
+        var unshared =
+                contentOps.getContent(clubId, user, true, "TOURNAMENT", "UNSHARED", "", 0).items();
+        assertThat(
+                        List.of(
+                                publicItems.size(),
+                                adminItems.size(),
+                                unshared.size(),
+                                adminItems.stream()
+                                        .allMatch(
+                                                item ->
+                                                        item.sharedBoard()
+                                                                && item.sharedCalendar())))
+                .containsExactly(shared ? 1 : 0, shared ? 1 : 0, !deleted && !shared ? 1 : 0, true);
+    }
+
+    private TodoItem publicTodo(String title, int index) {
+        var todo =
+                TodoItem.builder()
+                        .clubId(clubId)
+                        .createdByClubProfileId(profileId)
+                        .title(title)
+                        .todoType("OPERATIONS")
+                        .assignmentMode("OPEN_SUPPORT")
+                        .statusCode("OPEN")
+                        .recruitmentCapacity(1)
+                        .dueAt(date.plusMinutes(index))
+                        .build();
+        em.persist(todo);
+        return todo;
+    }
+
+    @Test
+    void todo_moreThanFifty_allPagesRemainReachable() {
+        var expected = new java.util.ArrayList<Long>();
+        for (int i = 0; i < 55; i++) expected.add(publicTodo("업무 " + i, i).getTodoItemId());
+        em.flush();
+        var actual = new java.util.ArrayList<Long>();
+        boolean hasMore = true;
+        for (int page = 0; hasMore && page < 10; page++) {
+            var response = todos.getTodos(clubId, user, 8, page, null);
+            actual.addAll(
+                    response.claimableTodos().stream().map(item -> item.todoItemId()).toList());
+            hasMore = response.hasMoreClaimable();
+        }
+        assertThat(actual).containsExactlyElementsOf(expected);
+    }
+
+    @Autowired
+    @org.springframework.beans.factory.annotation.Qualifier("pubTransactionManager")
+    org.springframework.transaction.PlatformTransactionManager transactions;
+
+    @Test
+    @Transactional(
+            transactionManager = "pubTransactionManager",
+            propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    void todo_sharedLinkOutsidePage_canReadAndApplyThroughHttp() throws Exception {
+        var target =
+                new org.springframework.transaction.support.TransactionTemplate(transactions)
+                        .execute(
+                                ignored -> {
+                                    for (int i = 0; i < 54; i++) publicTodo("먼저 보이는 업무 " + i, i);
+                                    return publicTodo("링크 대상 업무", 55);
+                                });
+        var href =
+                boardFeed
+                        .getTimeline(clubId, user, "링크 대상 업무", "TODO", false, null, 20)
+                        .items()
+                        .getFirst()
+                        .featureItem()
+                        .href();
+        String id = href.substring(href.indexOf("#todo-") + 6);
+        var mvc = MockMvcBuilders.webAppContextSetup(webContext).build();
+        var response =
+                mvc.perform(
+                                org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                                        .get("/api/semo/v1/clubs/{clubId}/more/todos", clubId)
+                                        .header("X-User-Key", user)
+                                        .header("X-User-Role", "USER")
+                                        .param("includeTodoId", id))
+                        .andReturn()
+                        .getResponse();
+        var data = json.readTree(response.getContentAsString()).path("data");
+        var applied =
+                mvc.perform(
+                                org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                                        .post(
+                                                "/api/semo/v1/clubs/{clubId}/more/todos/{id}/apply",
+                                                clubId,
+                                                id)
+                                        .header("X-User-Key", user)
+                                        .header("X-User-Role", "USER"))
+                        .andReturn()
+                        .getResponse();
+        assertThat(
+                        List.of(
+                                response.getStatus(),
+                                data.path("selectedTodo").path("todoItemId").asLong(),
+                                data.path("claimableTodos").size(),
+                                applied.getStatus()))
+                .containsExactly(200, target.getTodoItemId(), 8, 200);
+    }
+
+    @Test
+    void todo_directAssignmentToAnotherMember_isNotIncludedBySharedLink() {
+        var todo = publicTodo("비공개 배정", 0);
+        em.flush();
+        em.createNativeQuery(
+                        "update todo_item set assignment_mode='DIRECT_ASSIGN' where"
+                                + " todo_item_id=:id")
+                .setParameter("id", todo.getTodoItemId())
+                .executeUpdate();
+        em.clear();
+        assertThat(todos.getTodos(clubId, user, 8, 0, todo.getTodoItemId()).selectedTodo())
+                .isNull();
+    }
+
+    @Test
+    void todo_foreignClubTarget_isNotIncluded() {
+        var todo = publicTodo("다른 모임", 0);
+        em.flush();
+        em.createNativeQuery("update todo_item set club_id=:other where todo_item_id=:id")
+                .setParameter("other", clubId + 1000000)
+                .setParameter("id", todo.getTodoItemId())
+                .executeUpdate();
+        em.clear();
+        assertThat(todos.getTodos(clubId, user, 8, 0, todo.getTodoItemId()).selectedTodo())
+                .isNull();
+    }
+
+    @Autowired semo.back.service.feature.finance.biz.ClubFinanceService finance;
+
+    @Test
+    void finance_pagedLists_keepGlobalTotalsAndNextPayment() {
+        features.updateClubFeatures(
+                clubId, user, new UpdateClubFeaturesRequest(List.of("FINANCE")));
+        for (int i = 0; i < 65; i++) {
+            var obligation =
+                    FinanceObligation.builder()
+                            .clubId(clubId)
+                            .createdByClubProfileId(profileId)
+                            .obligationTypeCode("FEE")
+                            .title("청구 " + i)
+                            .targetScopeCode("SELECTED_MEMBERS")
+                            .amount(java.math.BigDecimal.valueOf(1000))
+                            .currencyCode("KRW")
+                            .statusCode("OPEN")
+                            .dueAt(LocalDateTime.now().plusDays(i < 25 ? -10 : 10))
+                            .build();
+            em.persist(obligation);
+            em.persist(
+                    FinancePayment.builder()
+                            .clubId(clubId)
+                            .clubProfileId(profileId)
+                            .financeObligationId(obligation.getFinanceObligationId())
+                            .amount(java.math.BigDecimal.valueOf(1000))
+                            .currencyCode("KRW")
+                            .paymentStatusCode(i < 25 ? "PENDING" : i < 60 ? "PAID" : "WAIVED")
+                            .paidAt(i >= 25 && i < 60 ? date : null)
+                            .build());
+        }
+        em.flush();
+        var first = finance.getFinance(clubId, user, 0, 0);
+        var second = finance.getFinance(clubId, user, 1, 1);
+        var third = finance.getFinance(clubId, user, 2, 2);
+        var ids =
+                java.util.stream.Stream.concat(
+                                first.paymentHistory().stream(), second.paymentHistory().stream())
+                        .map(item -> item.payment().paymentId())
+                        .distinct()
+                        .count();
+        assertThat(
+                        List.of(
+                                first.openObligations().size(),
+                                second.openObligations().size(),
+                                first.paymentHistory().size(),
+                                second.paymentHistory().size(),
+                                third.paymentHistory().size(),
+                                ids,
+                                first.hasMoreOpen(),
+                                second.hasMoreOpen(),
+                                first.hasMoreHistory(),
+                                second.hasMoreHistory(),
+                                second.actionRequiredCount(),
+                                second.overduePaymentCount(),
+                                second.historyCount(),
+                                second.totalPendingAmountLabel(),
+                                second.totalPaidAmountLabel(),
+                                first.nextPayableObligation()
+                                        .obligationId()
+                                        .equals(second.nextPayableObligation().obligationId())))
+                .containsExactly(
+                        20, 5, 20, 20, 0, 40L, true, false, true, false, 25, 25, 40, "25,000원",
+                        "35,000원", true);
+    }
+
     private TournamentRecord tournament(boolean shared) {
         return tournament(shared, false);
     }
@@ -1203,6 +1424,96 @@ class ClubPublicContentServiceTest {
                 .statusCode(status)
                 .cancelReason("")
                 .build();
+    }
+
+    @Autowired semo.back.service.feature.decision.biz.ClubDecisionService decisions;
+
+    @Test
+    void decisionFeed_oldSharedTarget_remainsAccessibleOutsidePage() {
+        var oldest = decision("MEMBERS", "CONFIRMED");
+        em.persist(oldest);
+        for (int i = 0; i < 23; i++) em.persist(decision("MEMBERS", "CONFIRMED"));
+        em.flush();
+        var first =
+                decisions.getMemberLog(clubId, user, 0, "ALL", "", oldest.getDecisionRecordId());
+        var next = decisions.getMemberLog(clubId, user, 1, "ALL", "", null);
+        assertThat(
+                        List.of(
+                                first.records().size(),
+                                first.hasNext(),
+                                first.totalCount(),
+                                first.selectedRecord().decisionRecordId(),
+                                next.records().size(),
+                                next.hasNext()))
+                .containsExactly(20, true, 24L, oldest.getDecisionRecordId(), 4, false);
+    }
+
+    @Test
+    void decisionFeed_privateTarget_neverBypassesMemberVisibility() {
+        var hidden = decision("OPERATORS", "CONFIRMED");
+        em.persist(hidden);
+        em.flush();
+        assertThat(
+                        decisions
+                                .getMemberLog(
+                                        clubId, user, 0, "ALL", "", hidden.getDecisionRecordId())
+                                .selectedRecord())
+                .isNull();
+    }
+
+    @Test
+    void decisionFeed_searchAndStatus_applyBeforePagination() {
+        for (int i = 0; i < 23; i++) em.persist(decision("MEMBERS", "CONFIRMED"));
+        var draft = decision("OPERATORS", "DRAFT");
+        em.persist(draft);
+        em.flush();
+        var filtered = decisions.getAdminCenter(clubId, user, 0, "ALL", "DRAFT", "확정 내용");
+        assertThat(
+                        List.of(
+                                filtered.records().size(),
+                                filtered.totalCount(),
+                                filtered.confirmedCount(),
+                                filtered.draftCount()))
+                .containsExactly(1, 1L, 23, 1);
+    }
+
+    @Test
+    void http_financeRequestGroup_filtersBeforePaging() throws Exception {
+        features.updateClubFeatures(
+                clubId, user, new UpdateClubFeaturesRequest(List.of("FINANCE")));
+        for (String type : List.of("ADVANCE", "SETTLEMENT_REQUEST")) {
+            em.persist(
+                    FinanceRequest.builder()
+                            .clubId(clubId)
+                            .requesterClubProfileId(profileId)
+                            .requestTypeCode(type)
+                            .title(type)
+                            .amount(java.math.BigDecimal.ONE)
+                            .currencyCode("KRW")
+                            .statusCode("SUBMITTED")
+                            .build());
+        }
+        em.flush();
+        var mvc = MockMvcBuilders.webAppContextSetup(webContext).build();
+        var response =
+                mvc.perform(
+                                org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                                        .get(
+                                                "/api/semo/v1/clubs/{clubId}/admin/more/finance/requests",
+                                                clubId)
+                                        .header("X-User-Key", user)
+                                        .header("X-User-Role", "USER")
+                                        .param("requestGroup", "SETTLEMENTS")
+                                        .param("page", "0"))
+                        .andReturn()
+                        .getResponse();
+        var items = json.readTree(response.getContentAsString()).path("data").path("items");
+        assertThat(
+                        List.of(
+                                response.getStatus(),
+                                items.size(),
+                                items.path(0).path("requestTypeCode").asText()))
+                .containsExactly(200, 1, "SETTLEMENT_REQUEST");
     }
 
     private DecisionRecord decision(String visibility, String status) {

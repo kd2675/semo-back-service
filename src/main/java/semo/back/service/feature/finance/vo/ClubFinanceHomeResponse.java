@@ -16,4 +16,7 @@ public record ClubFinanceHomeResponse(
         ClubFinanceUserObligationResponse nextPayableObligation,
         List<ClubFinanceUserObligationResponse> openObligations,
         List<ClubFinanceUserObligationResponse> paymentHistory,
-        List<FinanceScheduleOptionResponse> scheduleOptions) {}
+        List<FinanceScheduleOptionResponse> scheduleOptions,
+        boolean hasMoreOpen,
+        boolean hasMoreHistory,
+        int historyCount) {}

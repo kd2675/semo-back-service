@@ -1,8 +1,5 @@
 package semo.back.service.feature.finance.act;
 
-import auth.common.core.context.RequirePrincipalRole;
-import auth.common.core.context.UserContext;
-
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
@@ -24,10 +21,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import auth.common.core.context.RequirePrincipalRole;
+import auth.common.core.context.UserContext;
 import semo.back.service.common.exception.SemoException;
-import semo.back.service.feature.finance.biz.ClubFinanceService;
 import semo.back.service.feature.finance.biz.ClubFinanceExportService;
 import semo.back.service.feature.finance.biz.ClubFinanceOperationsService;
+import semo.back.service.feature.finance.biz.ClubFinanceService;
 import semo.back.service.feature.finance.vo.ClubAdminFinanceHomeResponse;
 import semo.back.service.feature.finance.vo.ClubAdminFinanceObligationDetailResponse;
 import semo.back.service.feature.finance.vo.ClubAdminFinanceObligationFeedResponse;
@@ -44,15 +43,14 @@ import semo.back.service.feature.finance.vo.CreateFinanceObligationRequest;
 import semo.back.service.feature.finance.vo.CreateFinanceObligationResponse;
 import semo.back.service.feature.finance.vo.CreateFinancePeriodRequest;
 import semo.back.service.feature.finance.vo.CreateFinanceRequestRequest;
+import semo.back.service.feature.finance.vo.FinanceAccountResponse;
+import semo.back.service.feature.finance.vo.FinanceExpenseRevisionResponse;
+import semo.back.service.feature.finance.vo.FinancePeriodResponse;
 import semo.back.service.feature.finance.vo.ReviewFinanceRequestRequest;
 import semo.back.service.feature.finance.vo.UpdateFinancePaymentStatusRequest;
-import semo.back.service.feature.finance.vo.FinanceAccountResponse;
-import semo.back.service.feature.finance.vo.FinancePeriodResponse;
-import semo.back.service.feature.finance.vo.FinanceExpenseRevisionResponse;
 import semo.back.service.feature.finance.vo.UpsertFinanceAccountRequest;
 import semo.back.service.feature.finance.vo.UpsertFinanceBudgetRequest;
 import semo.back.service.feature.finance.vo.VoidFinanceExpenseRequest;
-
 import web.common.core.response.base.dto.ResponseDataDTO;
 
 @RequirePrincipalRole
@@ -66,16 +64,23 @@ public class ClubFinanceController {
 
     @GetMapping("/more/finance")
     public ResponseDataDTO<ClubFinanceHomeResponse> getFinance(
-            @PathVariable Long clubId, UserContext userContext) {
+            @PathVariable Long clubId,
+            @RequestParam(defaultValue = "0") int openPage,
+            @RequestParam(defaultValue = "0") int historyPage,
+            UserContext userContext) {
         return ResponseDataDTO.of(
-                clubFinanceService.getFinance(clubId, requireUserKey(userContext)), "재정 조회 성공");
+                clubFinanceService.getFinance(
+                        clubId, requireUserKey(userContext), openPage, historyPage),
+                "재정 조회 성공");
     }
 
     @GetMapping("/more/finance/requests")
     public ResponseDataDTO<ClubFinanceRequestFeedResponse> getMyFinanceRequests(
-            @PathVariable Long clubId, UserContext userContext) {
+            @PathVariable Long clubId,
+            @RequestParam(defaultValue = "0") int page,
+            UserContext userContext) {
         return ResponseDataDTO.of(
-                clubFinanceService.getMyFinanceRequests(clubId, requireUserKey(userContext)),
+                clubFinanceService.getMyFinanceRequests(clubId, requireUserKey(userContext), page),
                 "내 재정 요청 조회 성공");
     }
 
@@ -214,9 +219,13 @@ public class ClubFinanceController {
 
     @GetMapping("/admin/more/finance/requests")
     public ResponseDataDTO<ClubFinanceRequestFeedResponse> getAdminFinanceRequests(
-            @PathVariable Long clubId, UserContext userContext) {
+            @PathVariable Long clubId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "ALL") String requestGroup,
+            UserContext userContext) {
         return ResponseDataDTO.of(
-                clubFinanceService.getAdminFinanceRequests(clubId, requireUserKey(userContext)),
+                clubFinanceService.getAdminFinanceRequests(
+                        clubId, requireUserKey(userContext), page, requestGroup),
                 "관리자 재정 요청 조회 성공");
     }
 
@@ -234,9 +243,12 @@ public class ClubFinanceController {
 
     @GetMapping("/admin/more/finance/expenses")
     public ResponseDataDTO<ClubFinanceExpenseFeedResponse> getAdminFinanceExpenses(
-            @PathVariable Long clubId, UserContext userContext) {
+            @PathVariable Long clubId,
+            @RequestParam(defaultValue = "0") int page,
+            UserContext userContext) {
         return ResponseDataDTO.of(
-                clubFinanceService.getAdminFinanceExpenses(clubId, requireUserKey(userContext)),
+                clubFinanceService.getAdminFinanceExpenses(
+                        clubId, requireUserKey(userContext), page),
                 "관리자 지출 조회 성공");
     }
 

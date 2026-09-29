@@ -1,5 +1,14 @@
 package semo.back.service.feature.finance.biz;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -24,8 +33,8 @@ import semo.back.service.database.pub.repository.FinanceRequestRepository;
 import semo.back.service.feature.activity.biz.ClubActivityContextHolder;
 import semo.back.service.feature.activity.biz.RecordClubActivity;
 import semo.back.service.feature.club.biz.policy.ClubAccessResolver;
-import semo.back.service.feature.finance.biz.policy.ClubFinancePermissionService;
 import semo.back.service.feature.finance.biz.policy.ClubFinancePaymentPolicy;
+import semo.back.service.feature.finance.biz.policy.ClubFinancePermissionService;
 import semo.back.service.feature.finance.biz.support.ClubFinanceRecurrenceService;
 import semo.back.service.feature.finance.biz.support.ClubFinanceResponseAssembler;
 import semo.back.service.feature.finance.biz.support.ClubFinanceSupport;
@@ -42,27 +51,17 @@ import semo.back.service.feature.finance.vo.ClubFinancePaymentResponse;
 import semo.back.service.feature.finance.vo.ClubFinanceRequestFeedResponse;
 import semo.back.service.feature.finance.vo.ClubFinanceRequestResponse;
 import semo.back.service.feature.finance.vo.ClubFinanceUserObligationResponse;
+import semo.back.service.feature.finance.vo.CorrectFinanceExpenseRequest;
 import semo.back.service.feature.finance.vo.CreateFinanceExpenseRequest;
 import semo.back.service.feature.finance.vo.CreateFinanceObligationRequest;
 import semo.back.service.feature.finance.vo.CreateFinanceObligationResponse;
 import semo.back.service.feature.finance.vo.CreateFinanceRequestRequest;
-import semo.back.service.feature.finance.vo.CorrectFinanceExpenseRequest;
 import semo.back.service.feature.finance.vo.FinanceExpenseRevisionResponse;
 import semo.back.service.feature.finance.vo.ReviewFinanceRequestRequest;
 import semo.back.service.feature.finance.vo.UpdateFinancePaymentStatusRequest;
 import semo.back.service.feature.finance.vo.VoidFinanceExpenseRequest;
-import semo.back.service.feature.notification.biz.ClubNotificationPublisher;
 import semo.back.service.feature.notification.biz.ClubNotificationPublisher.NotificationCommand;
-
-import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.util.Collection;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Objects;
-import java.util.Set;
-import java.util.stream.Collectors;
+import semo.back.service.feature.notification.biz.ClubNotificationPublisher;
 
 @Service
 @RequiredArgsConstructor
@@ -99,108 +98,70 @@ public class ClubFinanceService {
     private final ClubFinanceRecurrenceService clubFinanceRecurrenceService;
 
     public ClubFinanceHomeResponse getFinance(Long clubId, String userKey) {
-        ClubAccessResolver.ClubAccess access =
-                clubAccessResolver.requireActiveMember(clubId, userKey);
+        return getFinance(clubId, userKey, 0, 0);
+    }
 
+    public ClubFinanceHomeResponse getFinance(
+            Long clubId, String userKey, int openPage, int historyPage) {
+        var access = clubAccessResolver.requireActiveMember(clubId, userKey);
         requireFinanceFeature(clubId);
-
-        List<FinancePayment> payments =
-                financePaymentRepository.findByClubIdAndClubProfileIdOrderByFinancePaymentIdDesc(
-                        clubId, access.clubProfile().getClubProfileId());
-        List<ClubFinanceUserObligationResponse> paymentHistory =
-                clubFinanceResponseAssembler
-                        .toUserObligationResponses(
-                                payments,
-                                access.clubProfile().getDisplayName(),
-                                access.membership().getRoleCode())
-                        .stream()
-                        .sorted(
-                                Comparator.comparing(
-                                        ClubFinanceUserObligationResponse::issuedAt,
-                                        Comparator.nullsLast(Comparator.reverseOrder())))
-                        .toList();
-
-        List<ClubFinanceUserObligationResponse> openObligations =
-                paymentHistory.stream()
-                        .filter(
-                                obligation ->
-                                        STATUS_PENDING.equals(
-                                                        obligation.payment().paymentStatusCode())
-                                                || STATUS_OVERDUE.equals(
-                                                        obligation.payment().paymentStatusCode()))
-                        .sorted(
-                                Comparator.comparing(
-                                                (ClubFinanceUserObligationResponse obligation) ->
-                                                        clubFinanceSupport.parseNullableDateTime(
-                                                                obligation.dueAt()),
-                                                Comparator.nullsLast(Comparator.naturalOrder()))
-                                        .thenComparing(
-                                                ClubFinanceUserObligationResponse::issuedAt,
-                                                Comparator.nullsLast(Comparator.reverseOrder())))
-                        .toList();
-        List<ClubFinanceUserObligationResponse> recentPayments =
-                paymentHistory.stream()
-                        .filter(
-                                obligation ->
-                                        STATUS_PAID.equals(
-                                                obligation.payment().paymentStatusCode()))
-                        .sorted(
-                                Comparator.comparing(
-                                                (ClubFinanceUserObligationResponse obligation) ->
-                                                        clubFinanceSupport.resolvePaidActivityAt(
-                                                                obligation),
-                                                Comparator.nullsLast(Comparator.reverseOrder()))
-                                        .thenComparing(
-                                                ClubFinanceUserObligationResponse::issuedAt,
-                                                Comparator.nullsLast(Comparator.reverseOrder())))
-                        .limit(5)
-                        .toList();
-
-        ClubFinanceUserObligationResponse nextPayableObligation =
-                openObligations.stream().findFirst().orElse(null);
+        Long profileId = access.clubProfile().getClubProfileId();
+        var summary =
+                financePaymentRepository.summarizeMemberFinance(
+                        clubId, profileId, LocalDateTime.now());
+        var open =
+                financePaymentRepository.findMemberPayments(
+                        clubId,
+                        profileId,
+                        false,
+                        PageRequest.of(Math.max(0, Math.min(openPage, 1_000_000)), 20));
+        var history =
+                financePaymentRepository.findMemberPayments(
+                        clubId,
+                        profileId,
+                        true,
+                        PageRequest.of(Math.max(0, Math.min(historyPage, 1_000_000)), 20));
+        var openObligations = memberObligations(open.getContent(), access);
+        var paymentHistory = memberObligations(history.getContent(), access);
+        var recentPayments =
+                memberObligations(
+                        financePaymentRepository.findRecentMemberPayments(
+                                clubId, profileId, PageRequest.of(0, 5)),
+                        access);
+        var next =
+                openPage <= 0
+                        ? openObligations
+                        : memberObligations(
+                                financePaymentRepository
+                                        .findMemberPayments(
+                                                clubId, profileId, false, PageRequest.of(0, 1))
+                                        .getContent(),
+                                access);
 
         return new ClubFinanceHomeResponse(
-                access.club().getClubId(),
+                clubId,
                 access.club().getName(),
                 access.isAdmin(),
-                (int)
-                        paymentHistory.stream()
-                                .filter(
-                                        item ->
-                                                STATUS_PENDING.equals(
-                                                        item.payment().paymentStatusCode()))
-                                .count(),
-                (int)
-                        paymentHistory.stream()
-                                .filter(
-                                        item ->
-                                                STATUS_PAID.equals(
-                                                        item.payment().paymentStatusCode()))
-                                .count(),
-                (int) paymentHistory.stream().filter(item -> item.payment().overdue()).count(),
-                openObligations.size(),
-                clubFinanceSupport.formatAmount(
-                        paymentHistory.stream()
-                                .map(ClubFinanceUserObligationResponse::payment)
-                                .filter(
-                                        payment ->
-                                                STATUS_PENDING.equals(payment.paymentStatusCode())
-                                                        || payment.overdue())
-                                .map(ClubFinancePaymentResponse::amount)
-                                .reduce(BigDecimal.ZERO, BigDecimal::add),
-                        "KRW"),
-                clubFinanceSupport.formatAmount(
-                        paymentHistory.stream()
-                                .map(ClubFinanceUserObligationResponse::payment)
-                                .filter(payment -> STATUS_PAID.equals(payment.paymentStatusCode()))
-                                .map(ClubFinancePaymentResponse::amount)
-                                .reduce(BigDecimal.ZERO, BigDecimal::add),
-                        "KRW"),
+                Math.toIntExact(summary.pendingPaymentCount() - summary.overduePaymentCount()),
+                Math.toIntExact(summary.paidPaymentCount()),
+                Math.toIntExact(summary.overduePaymentCount()),
+                Math.toIntExact(summary.pendingPaymentCount()),
+                clubFinanceSupport.formatAmount(summary.totalOutstandingAmount(), "KRW"),
+                clubFinanceSupport.formatAmount(summary.totalCollectedAmount(), "KRW"),
                 recentPayments,
-                nextPayableObligation,
+                next.isEmpty() ? null : next.getFirst(),
                 openObligations,
                 paymentHistory,
-                clubFinanceOperationsService.getScheduleOptions(clubId));
+                clubFinanceOperationsService.getScheduleOptions(clubId),
+                open.hasNext(),
+                history.hasNext(),
+                Math.toIntExact(summary.paidPaymentCount() + summary.waivedPaymentCount()));
+    }
+
+    private List<ClubFinanceUserObligationResponse> memberObligations(
+            List<FinancePayment> payments, ClubAccessResolver.ClubAccess access) {
+        return clubFinanceResponseAssembler.toUserObligationResponses(
+                payments, access.clubProfile().getDisplayName(), access.membership().getRoleCode());
     }
 
     public ClubAdminFinanceHomeResponse getAdminFinance(Long clubId, String userKey) {
@@ -264,52 +225,105 @@ public class ClubFinanceService {
     }
 
     public ClubFinanceRequestFeedResponse getMyFinanceRequests(Long clubId, String userKey) {
+        return getMyFinanceRequests(clubId, userKey, 0);
+    }
+
+    public ClubFinanceRequestFeedResponse getMyFinanceRequests(
+            Long clubId, String userKey, int page) {
         ClubAccessResolver.ClubAccess access =
                 clubAccessResolver.requireActiveMember(clubId, userKey);
 
         requireFinanceFeature(clubId);
 
-        List<FinanceRequest> requests =
+        if (page < 0 || page > 1000000) {
+            throw new SemoException.ValidationException("페이지 범위가 올바르지 않습니다.");
+        }
+        var feed =
                 financeRequestRepository
-                        .findByClubIdAndRequesterClubProfileIdOrderByFinanceRequestIdDesc(
-                                clubId, access.clubProfile().getClubProfileId());
+                        .findSliceByClubIdAndRequesterClubProfileIdOrderByFinanceRequestIdDesc(
+                                clubId,
+                                access.clubProfile().getClubProfileId(),
+                                PageRequest.of(page, 20));
+        var requests = feed.getContent();
 
         return new ClubFinanceRequestFeedResponse(
                 access.club().getClubId(),
                 access.club().getName(),
-                clubFinanceResponseAssembler.toFinanceRequestResponses(requests));
+                clubFinanceResponseAssembler.toFinanceRequestResponses(requests),
+                page,
+                feed.hasNext(),
+                financeRequestRepository.countByClubIdAndRequesterClubProfileId(
+                        clubId, access.clubProfile().getClubProfileId()),
+                financeRequestRepository.countByClubIdAndRequesterClubProfileIdAndStatusCode(
+                        clubId, access.clubProfile().getClubProfileId(), "SUBMITTED"));
     }
 
     public ClubFinanceRequestFeedResponse getAdminFinanceRequests(Long clubId, String userKey) {
+        return getAdminFinanceRequests(clubId, userKey, 0);
+    }
+
+    public ClubFinanceRequestFeedResponse getAdminFinanceRequests(
+            Long clubId, String userKey, int page) {
+        return getAdminFinanceRequests(clubId, userKey, page, "ALL");
+    }
+
+    public ClubFinanceRequestFeedResponse getAdminFinanceRequests(
+            Long clubId, String userKey, int page, String requestGroup) {
         ClubAccessResolver.ClubAccess access =
                 clubAccessResolver.requireActiveMember(clubId, userKey);
 
         requireFinanceFeature(clubId);
         requireAdminFinanceView(access);
 
-        List<FinanceRequest> requests =
-                financeRequestRepository.findByClubIdOrderByFinanceRequestIdDesc(clubId);
+        if (page < 0 || page > 1000000) {
+            throw new SemoException.ValidationException("페이지 범위가 올바르지 않습니다.");
+        }
+        if (!List.of("ALL", "EXPENSES", "SETTLEMENTS").contains(requestGroup)) {
+            throw new SemoException.ValidationException("요청 종류가 올바르지 않습니다.");
+        }
+        var feed =
+                financeRequestRepository.findAdminFeed(
+                        clubId, requestGroup, PageRequest.of(page, 20));
+        var requests = feed.getContent();
 
         return new ClubFinanceRequestFeedResponse(
                 access.club().getClubId(),
                 access.club().getName(),
-                clubFinanceResponseAssembler.toFinanceRequestResponses(requests));
+                clubFinanceResponseAssembler.toFinanceRequestResponses(requests),
+                page,
+                feed.hasNext(),
+                financeRequestRepository.countByClubId(clubId),
+                financeRequestRepository.countByClubIdAndStatusCode(clubId, "SUBMITTED"));
     }
 
     public ClubFinanceExpenseFeedResponse getAdminFinanceExpenses(Long clubId, String userKey) {
+        return getAdminFinanceExpenses(clubId, userKey, 0);
+    }
+
+    public ClubFinanceExpenseFeedResponse getAdminFinanceExpenses(
+            Long clubId, String userKey, int page) {
         ClubAccessResolver.ClubAccess access =
                 clubAccessResolver.requireActiveMember(clubId, userKey);
 
         requireFinanceFeature(clubId);
         requireAdminFinanceView(access);
 
-        List<FinanceExpense> expenses =
-                financeExpenseRepository.findByClubIdOrderBySpentAtDescFinanceExpenseIdDesc(clubId);
+        if (page < 0 || page > 1000000) {
+            throw new SemoException.ValidationException("페이지 범위가 올바르지 않습니다.");
+        }
+        var feed =
+                financeExpenseRepository.findSliceByClubIdOrderBySpentAtDescFinanceExpenseIdDesc(
+                        clubId, PageRequest.of(page, 20));
+        var expenses = feed.getContent();
 
         return new ClubFinanceExpenseFeedResponse(
                 access.club().getClubId(),
                 access.club().getName(),
-                clubFinanceResponseAssembler.toFinanceExpenseResponses(expenses));
+                clubFinanceResponseAssembler.toFinanceExpenseResponses(expenses),
+                page,
+                feed.hasNext(),
+                financeExpenseRepository.countByClubId(clubId),
+                financeExpenseRepository.sumAmountByClubId(clubId));
     }
 
     public ClubAdminFinanceObligationFeedResponse getAdminFinanceObligations(
@@ -735,7 +749,7 @@ public class ClubFinanceService {
     /**
      * 지출의 정정 전후 값과 사유를 이력으로 남기고 현재 값을 갱신한다.
      *
-     * 처리 규칙: 지출 잠금 아래 기존 회계 기간과 변경할 기간의 쓰기 가능 여부를 확인한 뒤 정정 이력과 지출을 함께 저장한다.
+     * <p>처리 규칙: 지출 잠금 아래 기존 회계 기간과 변경할 기간의 쓰기 가능 여부를 확인한 뒤 정정 이력과 지출을 함께 저장한다.
      */
     @Transactional(
             transactionManager = "pubTransactionManager",
@@ -833,7 +847,7 @@ public class ClubFinanceService {
     /**
      * 지출 원본을 삭제하지 않고 취소 사유와 이력을 남긴다.
      *
-     * 처리 규칙: 유효한 지출과 열린 회계 기간을 확인하고 VOID 이력 및 취소자·취소 시각을 저장한다.
+     * <p>처리 규칙: 유효한 지출과 열린 회계 기간을 확인하고 VOID 이력 및 취소자·취소 시각을 저장한다.
      */
     @Transactional(
             transactionManager = "pubTransactionManager",
@@ -901,14 +915,12 @@ public class ClubFinanceService {
 
         FinanceObligation obligation =
                 financeObligationRepository
-                        .findByFinanceObligationIdAndClubId(obligationId, clubId)
+                        .findForUpdate(obligationId, clubId)
                         .orElseThrow(
                                 () ->
                                         new SemoException.ResourceNotFoundException(
                                                 "FinanceObligation", "obligationId", obligationId));
-        List<FinancePayment> payments =
-                financePaymentRepository.findByFinanceObligationIdOrderByFinancePaymentIdDesc(
-                        obligationId);
+        List<FinancePayment> payments = financePaymentRepository.findAllForUpdate(obligationId);
 
         if (!clubFinancePaymentPolicy.canDeleteObligation(payments)) {
             throw new SemoException.ValidationException("아직 아무도 처리하지 않은 재정 항목만 삭제할 수 있습니다.");
@@ -929,9 +941,9 @@ public class ClubFinanceService {
     /**
      * 납부·면제 권한을 구분해 개인 납부 상태와 청구 전체 상태를 동기화한다.
      *
-     * 처리 규칙: 납부와 청구 행을 잠그고 회계 기간을 검증한 뒤 상태에 맞는 계좌·납부 수단을 반영한다.
+     * <p>처리 규칙: 납부와 청구 행을 잠그고 회계 기간을 검증한 뒤 상태에 맞는 계좌·납부 수단을 반영한다.
      *
-     * 주의: 다음 반복 회비가 이미 생성된 종료 청구는 미납 상태로 다시 열 수 없다.
+     * <p>주의: 다음 반복 회비가 이미 생성된 종료 청구는 미납 상태로 다시 열 수 없다.
      */
     @Transactional(
             transactionManager = "pubTransactionManager",
@@ -962,6 +974,21 @@ public class ClubFinanceService {
             throw new SemoException.ForbiddenException("재정 상태를 변경할 권한이 없습니다.");
         }
 
+        // All writers, including tournament integration, lock the parent before payments.
+        Long obligationId =
+                financePaymentRepository
+                        .findObligationId(paymentId, clubId)
+                        .orElseThrow(
+                                () ->
+                                        new SemoException.ResourceNotFoundException(
+                                                "FinancePayment", "paymentId", paymentId));
+        FinanceObligation obligation =
+                financeObligationRepository
+                        .findForUpdate(obligationId, clubId)
+                        .orElseThrow(
+                                () ->
+                                        new SemoException.ResourceNotFoundException(
+                                                "FinanceObligation", "obligationId", obligationId));
         FinancePayment payment =
                 financePaymentRepository
                         .findForUpdate(paymentId, clubId)
@@ -969,15 +996,6 @@ public class ClubFinanceService {
                                 () ->
                                         new SemoException.ResourceNotFoundException(
                                                 "FinancePayment", "paymentId", paymentId));
-        FinanceObligation obligation =
-                financeObligationRepository
-                        .findForUpdate(payment.getFinanceObligationId(), clubId)
-                        .orElseThrow(
-                                () ->
-                                        new SemoException.ResourceNotFoundException(
-                                                "FinanceObligation",
-                                                "obligationId",
-                                                payment.getFinanceObligationId()));
 
         if (STATUS_PENDING.equals(nextStatus)
                 && OBLIGATION_STATUS_CLOSED.equals(obligation.getStatusCode())
@@ -998,7 +1016,13 @@ public class ClubFinanceService {
         }
 
         String note = clubFinanceSupport.trimToNull(request.note());
-        LocalDateTime paidAt = STATUS_PAID.equals(nextStatus) ? LocalDateTime.now() : null;
+        LocalDateTime paidAt =
+                STATUS_PAID.equals(nextStatus)
+                        ? (STATUS_PAID.equals(payment.getPaymentStatusCode())
+                                        && payment.getPaidAt() != null
+                                ? payment.getPaidAt()
+                                : LocalDateTime.now())
+                        : null;
         FinanceAccount account = null;
         String paymentMethodCode = null;
 
@@ -1088,8 +1112,7 @@ public class ClubFinanceService {
 
     private void syncObligationStatus(FinanceObligation obligation) {
         List<FinancePayment> payments =
-                financePaymentRepository.findByFinanceObligationIdOrderByFinancePaymentIdDesc(
-                        obligation.getFinanceObligationId());
+                financePaymentRepository.findAllForUpdate(obligation.getFinanceObligationId());
         String nextStatusCode =
                 payments.stream()
                                 .anyMatch(

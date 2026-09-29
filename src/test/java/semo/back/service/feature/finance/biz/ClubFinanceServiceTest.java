@@ -1,10 +1,18 @@
 package semo.back.service.feature.finance.biz;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.stream.IntStream;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.ClubMember;
@@ -18,10 +26,10 @@ import semo.back.service.database.pub.repository.ClubPositionRepository;
 import semo.back.service.database.pub.repository.ClubProfileRepository;
 import semo.back.service.database.pub.repository.ClubRepository;
 import semo.back.service.database.pub.repository.FeatureCatalogRepository;
-import semo.back.service.database.pub.repository.FinanceExpenseRepository;
-import semo.back.service.database.pub.repository.FinanceExpenseRevisionRepository;
 import semo.back.service.database.pub.repository.FinanceAccountRepository;
 import semo.back.service.database.pub.repository.FinanceBudgetRepository;
+import semo.back.service.database.pub.repository.FinanceExpenseRepository;
+import semo.back.service.database.pub.repository.FinanceExpenseRevisionRepository;
 import semo.back.service.database.pub.repository.FinanceObligationRepository;
 import semo.back.service.database.pub.repository.FinancePaymentRepository;
 import semo.back.service.database.pub.repository.FinancePeriodRepository;
@@ -30,27 +38,17 @@ import semo.back.service.database.pub.repository.ProfileUserRepository;
 import semo.back.service.feature.club.biz.ClubService;
 import semo.back.service.feature.club.vo.CreateClubRequest;
 import semo.back.service.feature.clubfeature.biz.ClubFeatureService;
-import semo.back.service.feature.finance.vo.CreateFinanceExpenseRequest;
 import semo.back.service.feature.clubfeature.vo.UpdateClubFeaturesRequest;
-import semo.back.service.feature.finance.vo.CreateFinanceObligationRequest;
-import semo.back.service.feature.finance.vo.CreateFinanceRequestRequest;
 import semo.back.service.feature.finance.vo.CorrectFinanceExpenseRequest;
+import semo.back.service.feature.finance.vo.CreateFinanceExpenseRequest;
+import semo.back.service.feature.finance.vo.CreateFinanceObligationRequest;
 import semo.back.service.feature.finance.vo.CreateFinancePeriodRequest;
+import semo.back.service.feature.finance.vo.CreateFinanceRequestRequest;
 import semo.back.service.feature.finance.vo.ReviewFinanceRequestRequest;
 import semo.back.service.feature.finance.vo.UpdateFinancePaymentStatusRequest;
 import semo.back.service.feature.finance.vo.UpsertFinanceBudgetRequest;
 import semo.back.service.feature.finance.vo.VoidFinanceExpenseRequest;
 import semo.back.service.feature.profile.biz.ProfileUserService;
-
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
-import java.time.LocalDate;
-import java.util.List;
-import java.util.stream.IntStream;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
 import static semo.back.service.support.TestCatalogSeeder.seedFeatureCatalogs;
 
 @SpringBootTest
@@ -866,6 +864,367 @@ class ClubFinanceServiceTest {
 
         assertThat(csv).contains("\"'=HYPERLINK(\"\"https://example.com\"\")\"");
         assertThat(csv).doesNotContain("\"=HYPERLINK");
+    }
+
+    @Test
+    void updatePaymentStatus_duplicatePaid_preservesOriginalTimestamp() {
+        Long clubId = createEnabledClub("duplicate-owner", "Owner", "Duplicate test");
+        var created =
+                clubFinanceService.createObligation(
+                        clubId,
+                        "duplicate-owner",
+                        new CreateFinanceObligationRequest(
+                                "회비",
+                                new BigDecimal("1000"),
+                                null,
+                                null,
+                                "ALL_ACTIVE_MEMBERS",
+                                null));
+        var payment =
+                financePaymentRepository
+                        .findByFinanceObligationIdOrderByFinancePaymentIdDesc(
+                                created.obligationId())
+                        .getFirst();
+        var original =
+                clubFinanceService.updatePaymentStatus(
+                        clubId,
+                        payment.getFinancePaymentId(),
+                        "duplicate-owner",
+                        new UpdateFinancePaymentStatusRequest("PAID", null));
+        var repeated =
+                clubFinanceService.updatePaymentStatus(
+                        clubId,
+                        payment.getFinancePaymentId(),
+                        "duplicate-owner",
+                        new UpdateFinancePaymentStatusRequest("PAID", null));
+        assertThat(repeated.paidAt()).isEqualTo(original.paidAt());
+    }
+
+    @Autowired private semo.back.service.feature.club.biz.ClubMembershipService membershipService;
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(
+            strings = {"ALL_ACTIVE_MEMBERS", "SELECTED_MEMBERS"})
+    void recurringInvoice_withdrawnMember_recalculatesNextTargets(String scope) {
+        String owner = "recurring-owner";
+        Long clubId = createEnabledClub(owner, "Owner", "Recurring test");
+        Long departing = addActiveMember(clubId, "departing-member", "Departing");
+        Long staying = addActiveMember(clubId, "staying-member", "Staying");
+        var created =
+                clubFinanceService.createObligation(
+                        clubId,
+                        owner,
+                        new CreateFinanceObligationRequest(
+                                "정기 회비",
+                                new BigDecimal("1000"),
+                                "2026-10-01T18:00",
+                                null,
+                                scope,
+                                List.of(departing, staying),
+                                null,
+                                null,
+                                null,
+                                "MONTHLY",
+                                1,
+                                null));
+        membershipService.withdraw(
+                clubId,
+                "departing-member",
+                new semo.back.service.feature.club.biz.ClubMembershipService.Withdraw(
+                        true, null, false));
+        Long joining = addActiveMember(clubId, "joining-member", "Joining");
+        for (var payment :
+                financePaymentRepository.findByFinanceObligationIdOrderByFinancePaymentIdDesc(
+                        created.obligationId())) {
+            clubFinanceService.updatePaymentStatus(
+                    clubId,
+                    payment.getFinancePaymentId(),
+                    owner,
+                    new UpdateFinancePaymentStatusRequest("PAID", null));
+        }
+        var next =
+                financeObligationRepository
+                        .findByRecurrenceSourceFinanceObligationId(created.obligationId())
+                        .orElseThrow();
+        var targets =
+                financePaymentRepository
+                        .findByFinanceObligationIdOrderByFinancePaymentIdDesc(
+                                next.getFinanceObligationId())
+                        .stream()
+                        .map(p -> p.getClubProfileId())
+                        .toList();
+        assertThat(
+                        List.of(
+                                targets.contains(departing),
+                                targets.contains(staying),
+                                targets.contains(joining)))
+                .containsExactly(false, true, "ALL_ACTIVE_MEMBERS".equals(scope));
+    }
+
+    @Test
+    void financeRequests_pagination_keepsWholeHistorySummary() {
+        String owner = "feed-owner";
+        Long clubId = createEnabledClub(owner, "Owner", "Feed test");
+        for (int i = 0; i < 23; i++) {
+            clubFinanceService.createFinanceRequest(
+                    clubId,
+                    owner,
+                    new CreateFinanceRequestRequest(
+                            "SETTLEMENT_REQUEST", "요청 " + i, new BigDecimal("1000"), null, null));
+        }
+        var first = clubFinanceService.getAdminFinanceRequests(clubId, owner, 0);
+        var second = clubFinanceService.getAdminFinanceRequests(clubId, owner, 1);
+        var mine = clubFinanceService.getMyFinanceRequests(clubId, owner, 1);
+        assertThat(
+                        List.of(
+                                first.items().size(),
+                                second.items().size(),
+                                first.hasNext(),
+                                second.hasNext(),
+                                first.totalCount(),
+                                second.pendingCount(),
+                                mine.items().size()))
+                .containsExactly(20, 3, true, false, 23L, 23L, 3);
+    }
+
+    @Test
+    void deleteObligation_concurrentPayment_neverDeletesCommittedPayment() throws Exception {
+        String owner = "race-owner";
+        Long clubId = createEnabledClub(owner, "Owner", "Race test");
+        var created =
+                clubFinanceService.createObligation(
+                        clubId,
+                        owner,
+                        new CreateFinanceObligationRequest(
+                                "회비",
+                                new BigDecimal("1000"),
+                                null,
+                                null,
+                                "ALL_ACTIVE_MEMBERS",
+                                null));
+        Long paymentId =
+                financePaymentRepository
+                        .findByFinanceObligationIdOrderByFinancePaymentIdDesc(
+                                created.obligationId())
+                        .getFirst()
+                        .getFinancePaymentId();
+        var locked = new java.util.concurrent.CountDownLatch(1);
+        var deletionStarted = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        org.aopalliance.intercept.MethodInterceptor advice =
+                invocation -> {
+                    if (invocation.getMethod().getName().equals("findForUpdate")
+                            && Thread.currentThread().getName().equals("finance-delete-test"))
+                        deletionStarted.countDown();
+                    Object result = invocation.proceed();
+                    if (invocation.getMethod().getName().equals("findForUpdate")
+                            && Thread.currentThread().getName().equals("finance-payment-test")) {
+                        locked.countDown();
+                        if (!release.await(10, java.util.concurrent.TimeUnit.SECONDS))
+                            throw new IllegalStateException("Lock test timed out");
+                    }
+                    return result;
+                };
+        var advised = (org.springframework.aop.framework.Advised) financeObligationRepository;
+        advised.addAdvice(0, advice);
+        var executor = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var paid =
+                    executor.submit(
+                            () -> {
+                                Thread.currentThread().setName("finance-payment-test");
+                                return clubFinanceService.updatePaymentStatus(
+                                        clubId,
+                                        paymentId,
+                                        owner,
+                                        new UpdateFinancePaymentStatusRequest("PAID", null));
+                            });
+            if (!locked.await(10, java.util.concurrent.TimeUnit.SECONDS))
+                throw new IllegalStateException("Payment did not lock");
+            var deleted =
+                    executor.submit(
+                            () -> {
+                                Thread.currentThread().setName("finance-delete-test");
+                                try {
+                                    clubFinanceService.deleteObligation(
+                                            clubId, created.obligationId(), owner);
+                                    return "DELETED";
+                                } catch (SemoException.ValidationException expected) {
+                                    return "REJECTED";
+                                }
+                            });
+            if (!deletionStarted.await(10, java.util.concurrent.TimeUnit.SECONDS))
+                throw new IllegalStateException("Delete did not start");
+            release.countDown();
+            paid.get(10, java.util.concurrent.TimeUnit.SECONDS);
+            assertThat(
+                            List.of(
+                                    deleted.get(10, java.util.concurrent.TimeUnit.SECONDS),
+                                    financePaymentRepository
+                                            .findById(paymentId)
+                                            .orElseThrow()
+                                            .getPaymentStatusCode()))
+                    .containsExactly("REJECTED", "PAID");
+        } finally {
+            release.countDown();
+            executor.shutdownNow();
+            executor.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS);
+            advised.removeAdvice(advice);
+        }
+    }
+
+    @Test
+    void financeExpenses_pageChange_preservesWholeHistoryTotals() {
+        String owner = "expense-page-owner";
+        Long clubId = createEnabledClub(owner, "Owner", "Expense pages");
+        for (int i = 0; i < 21; i++) {
+            clubFinanceService.createFinanceExpense(
+                    clubId,
+                    owner,
+                    new CreateFinanceExpenseRequest(
+                            "지출 " + i,
+                            "VENUE",
+                            new BigDecimal("1000"),
+                            "2026-10-01T10:00:00",
+                            null,
+                            null));
+        }
+        var first = clubFinanceService.getAdminFinanceExpenses(clubId, owner, 0);
+        var last = clubFinanceService.getAdminFinanceExpenses(clubId, owner, 1);
+        assertThat(
+                        List.of(
+                                first.items().size(),
+                                first.hasNext(),
+                                last.items().size(),
+                                last.hasNext(),
+                                last.totalCount(),
+                                last.totalAmount().intValue()))
+                .containsExactly(20, true, 1, false, 21L, 21000);
+    }
+
+    @Test
+    void recurringInvoice_noRemainingTargets_doesNotCreateEmptyInvoice() {
+        String owner = "empty-recurrence-owner";
+        Long clubId = createEnabledClub(owner, "Owner", "Empty recurrence");
+        Long departing = addActiveMember(clubId, "sole-target", "Departing");
+        var created =
+                clubFinanceService.createObligation(
+                        clubId,
+                        owner,
+                        new CreateFinanceObligationRequest(
+                                "회비",
+                                new BigDecimal("1000"),
+                                "2026-10-01T18:00",
+                                null,
+                                "SELECTED_MEMBERS",
+                                List.of(departing),
+                                null,
+                                null,
+                                null,
+                                "MONTHLY",
+                                1,
+                                null));
+        membershipService.withdraw(
+                clubId,
+                "sole-target",
+                new semo.back.service.feature.club.biz.ClubMembershipService.Withdraw(
+                        true, null, false));
+        var payment =
+                financePaymentRepository
+                        .findByFinanceObligationIdOrderByFinancePaymentIdDesc(
+                                created.obligationId())
+                        .getFirst();
+        clubFinanceService.updatePaymentStatus(
+                clubId,
+                payment.getFinancePaymentId(),
+                owner,
+                new UpdateFinancePaymentStatusRequest("PAID", null));
+        assertThat(
+                        financeObligationRepository.findByRecurrenceSourceFinanceObligationId(
+                                created.obligationId()))
+                .isEmpty();
+    }
+
+    @Test
+    void updatePaymentStatus_concurrentMembers_closesAndRecursExactlyOnce() throws Exception {
+        String owner = "parallel-payment-owner";
+        Long clubId = createEnabledClub(owner, "Owner", "Parallel payments");
+        addActiveMember(clubId, "parallel-member", "Member");
+        var created =
+                clubFinanceService.createObligation(
+                        clubId,
+                        owner,
+                        new CreateFinanceObligationRequest(
+                                "회비",
+                                new BigDecimal("1000"),
+                                "2026-10-01T18:00",
+                                null,
+                                "ALL_ACTIVE_MEMBERS",
+                                null,
+                                null,
+                                null,
+                                null,
+                                "MONTHLY",
+                                1,
+                                null));
+        var payments =
+                financePaymentRepository.findByFinanceObligationIdOrderByFinancePaymentIdDesc(
+                        created.obligationId());
+        var start = new java.util.concurrent.CyclicBarrier(2);
+        var executor = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var results =
+                    payments.stream()
+                            .map(
+                                    payment ->
+                                            executor.submit(
+                                                    () -> {
+                                                        start.await(
+                                                                10,
+                                                                java.util.concurrent.TimeUnit
+                                                                        .SECONDS);
+                                                        return clubFinanceService
+                                                                .updatePaymentStatus(
+                                                                        clubId,
+                                                                        payment
+                                                                                .getFinancePaymentId(),
+                                                                        owner,
+                                                                        new UpdateFinancePaymentStatusRequest(
+                                                                                "PAID", null));
+                                                    }))
+                            .toList();
+            for (var result : results) result.get(10, java.util.concurrent.TimeUnit.SECONDS);
+            assertThat(
+                            List.of(
+                                    financeObligationRepository
+                                            .findById(created.obligationId())
+                                            .orElseThrow()
+                                            .getStatusCode(),
+                                    financeObligationRepository.countByClubId(clubId)))
+                    .containsExactly("CLOSED", 2L);
+        } finally {
+            executor.shutdownNow();
+            executor.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    void financeRequests_typeFilter_findsOlderSettlementBeforePaging() {
+        String owner = "request-filter-owner";
+        Long clubId = createEnabledClub(owner, "Owner", "Request filter");
+        clubFinanceService.createFinanceRequest(
+                clubId,
+                owner,
+                new CreateFinanceRequestRequest(
+                        "SETTLEMENT_REQUEST", "오래된 정산", new BigDecimal("1000"), null, null));
+        for (int i = 0; i < 21; i++)
+            clubFinanceService.createFinanceRequest(
+                    clubId,
+                    owner,
+                    new CreateFinanceRequestRequest(
+                            "ADVANCE", "선지출 " + i, new BigDecimal("1000"), null, null));
+        var feed = clubFinanceService.getAdminFinanceRequests(clubId, owner, 0, "SETTLEMENTS");
+        assertThat(feed.items()).extracting(item -> item.title()).containsExactly("오래된 정산");
     }
 
     private Long createEnabledClub(String ownerUserKey, String ownerDisplayName, String clubName) {

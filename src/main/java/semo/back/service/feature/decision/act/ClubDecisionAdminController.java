@@ -1,7 +1,5 @@
 package semo.back.service.feature.decision.act;
 
-import auth.common.core.context.RequirePrincipalRole;
-import auth.common.core.context.UserContext;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.util.StringUtils;
@@ -12,14 +10,16 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import auth.common.core.context.RequirePrincipalRole;
+import auth.common.core.context.UserContext;
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.feature.decision.biz.ClubDecisionService;
 import semo.back.service.feature.decision.vo.ClubDecisionAdminCenterResponse;
 import semo.back.service.feature.decision.vo.DecisionRecordResponse;
 import semo.back.service.feature.decision.vo.UpsertDecisionRecordRequest;
-
 import web.common.core.response.base.dto.ResponseDataDTO;
 
 @RequirePrincipalRole
@@ -31,9 +31,15 @@ public class ClubDecisionAdminController {
 
     @GetMapping
     public ResponseDataDTO<ClubDecisionAdminCenterResponse> getAdminCenter(
-            @PathVariable Long clubId, UserContext userContext) {
+            @PathVariable Long clubId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "ALL") String kind,
+            @RequestParam(defaultValue = "") String query,
+            @RequestParam(defaultValue = "ALL") String status,
+            UserContext userContext) {
         return ResponseDataDTO.of(
-                clubDecisionService.getAdminCenter(clubId, requireUserKey(userContext)),
+                clubDecisionService.getAdminCenter(
+                        clubId, requireUserKey(userContext), page, kind, status, query),
                 "회의록·결정 운영 센터 조회 성공");
     }
 

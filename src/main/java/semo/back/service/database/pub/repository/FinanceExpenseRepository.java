@@ -1,5 +1,13 @@
 package semo.back.service.database.pub.repository;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -7,15 +15,13 @@ import org.springframework.data.repository.query.Param;
 
 import semo.back.service.database.pub.entity.FinanceExpense;
 
-import java.math.BigDecimal;
-import java.util.List;
-import java.util.Optional;
-import java.time.LocalDateTime;
-
-import jakarta.persistence.LockModeType;
-
 public interface FinanceExpenseRepository extends JpaRepository<FinanceExpense, Long> {
     List<FinanceExpense> findByClubIdOrderBySpentAtDescFinanceExpenseIdDesc(Long clubId);
+
+    Slice<FinanceExpense> findSliceByClubIdOrderBySpentAtDescFinanceExpenseIdDesc(
+            Long clubId, Pageable pageable);
+
+    long countByClubId(Long clubId);
 
     @Query(
             """

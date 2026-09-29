@@ -1,14 +1,24 @@
 package semo.back.service.feature.todo.biz;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-
-import semo.back.service.feature.profile.biz.RecordPersonalAchievements;
-import semo.back.service.feature.profile.biz.PersonalAchievementCatalog.Metric;
 
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.database.pub.entity.ClubProfile;
@@ -17,8 +27,8 @@ import semo.back.service.database.pub.entity.DecisionRecord;
 import semo.back.service.database.pub.entity.TodoItem;
 import semo.back.service.database.pub.entity.TodoItemApplication;
 import semo.back.service.database.pub.entity.TodoItemAssignee;
-import semo.back.service.database.pub.repository.ClubScheduleEventRepository;
 import semo.back.service.database.pub.repository.ClubProfileRepository;
+import semo.back.service.database.pub.repository.ClubScheduleEventRepository;
 import semo.back.service.database.pub.repository.DecisionRecordRepository;
 import semo.back.service.database.pub.repository.TodoItemApplicationRepository;
 import semo.back.service.database.pub.repository.TodoItemAssigneeRepository;
@@ -27,8 +37,10 @@ import semo.back.service.feature.activity.biz.ClubActivityContextHolder;
 import semo.back.service.feature.activity.biz.RecordClubActivity;
 import semo.back.service.feature.club.biz.policy.ClubAccessResolver;
 import semo.back.service.feature.clubfeature.biz.ClubFeatureService;
-import semo.back.service.feature.todo.biz.policy.ClubTodoPermissionService;
+import semo.back.service.feature.profile.biz.PersonalAchievementCatalog.Metric;
+import semo.back.service.feature.profile.biz.RecordPersonalAchievements;
 import semo.back.service.feature.todo.biz.policy.ClubTodoAssignmentPolicy;
+import semo.back.service.feature.todo.biz.policy.ClubTodoPermissionService;
 import semo.back.service.feature.todo.biz.support.ClubTodoCommandSupport;
 import semo.back.service.feature.todo.biz.support.ClubTodoRecurrenceService;
 import semo.back.service.feature.todo.biz.support.ClubTodoViewSupport;
@@ -48,20 +60,6 @@ import semo.back.service.feature.todo.vo.TodoScheduleOptionResponse;
 import semo.back.service.feature.todo.vo.TodoSummaryResponse;
 import semo.back.service.feature.todo.vo.UpdateClubTodoRequest;
 import semo.back.service.feature.todo.vo.UpdateTodoStatusRequest;
-
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.Collection;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.function.Function;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -108,6 +106,15 @@ public class ClubTodoService {
     }
 
     public ClubTodoResponse getTodos(Long clubId, String userKey, Integer claimableSize) {
+        return getTodos(clubId, userKey, claimableSize, 0, null);
+    }
+
+    public ClubTodoResponse getTodos(
+            Long clubId,
+            String userKey,
+            Integer claimableSize,
+            Integer claimablePage,
+            Long includeTodoId) {
         ClubAccessResolver.ClubAccess access =
                 clubAccessResolver.requireActiveMember(clubId, userKey);
 
@@ -118,13 +125,15 @@ public class ClubTodoService {
                         ? CLAIMABLE_PAGE_SIZE
                         : Math.max(1, Math.min(claimableSize, MAX_CLAIMABLE_PAGE_SIZE));
 
+        int page = claimablePage == null ? 0 : Math.max(0, Math.min(claimablePage, 1_000_000));
+
         List<TodoItem> myItems =
                 todoItemRepository.findAssignedTodos(
                         clubId, access.clubProfile().getClubProfileId());
         long claimableOpenCount = todoItemRepository.countClaimableTodos(clubId);
         List<TodoItem> claimableItems =
                 todoItemRepository.findClaimableTodos(
-                        clubId, PageRequest.of(0, normalizedClaimableSize));
+                        clubId, LocalDateTime.now(), PageRequest.of(page, normalizedClaimableSize));
         List<TodoItem> recentCompletedItems =
                 todoItemRepository.findTop5ByClubIdAndCompletedByClubProfileIdOrderByTodoItemIdDesc(
                         clubId, access.clubProfile().getClubProfileId());
@@ -144,26 +153,17 @@ public class ClubTodoService {
                                 .collect(
                                         Collectors.toMap(
                                                 TodoItem::getTodoItemId, Function.identity()));
-        List<TodoItem> prioritizedClaimableItems =
-                Stream.concat(
-                                myAllApplications.stream()
-                                        .map(
-                                                application ->
-                                                        appliedTodoById.get(
-                                                                application.getTodoItemId()))
-                                        .filter(Objects::nonNull)
-                                        .filter(
-                                                item ->
-                                                        ASSIGNMENT_MODE_OPEN_SUPPORT.equals(
-                                                                item.getAssignmentMode()))
-                                        .filter(clubTodoAssignmentPolicy::isRecruitmentAvailable),
-                                claimableItems.stream())
-                        .distinct()
-                        .sorted(clubTodoViewSupport.todoPriorityComparator())
-                        .limit(normalizedClaimableSize)
-                        .toList();
+        List<TodoItem> prioritizedClaimableItems = claimableItems;
+        TodoItem selectedItem =
+                includeTodoId == null
+                        ? null
+                        : todoItemRepository
+                                .findByTodoItemIdAndClubId(includeTodoId, clubId)
+                                .filter(item -> isReadableLinkedTodo(item, myItems))
+                                .orElse(null);
+        List<TodoItem> selectedItems = selectedItem == null ? List.of() : List.of(selectedItem);
         List<Long> visibleTodoIds =
-                Stream.of(myItems, prioritizedClaimableItems, recentCompletedItems)
+                Stream.of(myItems, prioritizedClaimableItems, recentCompletedItems, selectedItems)
                         .flatMap(Collection::stream)
                         .map(TodoItem::getTodoItemId)
                         .distinct()
@@ -184,19 +184,37 @@ public class ClubTodoService {
                                 visibleTodoIds);
         Map<Long, List<Long>> assigneeIdsByTodoItemId =
                 resolveAssigneeIdsByTodoItemId(
-                        List.of(myItems, prioritizedClaimableItems, recentCompletedItems),
+                        List.of(
+                                myItems,
+                                prioritizedClaimableItems,
+                                recentCompletedItems,
+                                selectedItems),
                         visibleAssignees);
         Map<Long, ClubProfile> profileById =
                 clubTodoViewSupport.resolveClubProfiles(
-                        List.of(myItems, prioritizedClaimableItems, recentCompletedItems),
+                        List.of(
+                                myItems,
+                                prioritizedClaimableItems,
+                                recentCompletedItems,
+                                selectedItems),
                         List.of(visibleApplications),
                         List.of(visibleAssignees));
         Map<Long, ClubScheduleEvent> scheduleById =
                 resolveScheduleById(
-                        clubId, List.of(myItems, prioritizedClaimableItems, recentCompletedItems));
+                        clubId,
+                        List.of(
+                                myItems,
+                                prioritizedClaimableItems,
+                                recentCompletedItems,
+                                selectedItems));
         Map<Long, DecisionRecord> decisionById =
                 resolveDecisionById(
-                        clubId, List.of(myItems, prioritizedClaimableItems, recentCompletedItems));
+                        clubId,
+                        List.of(
+                                myItems,
+                                prioritizedClaimableItems,
+                                recentCompletedItems,
+                                selectedItems));
         Map<Long, Integer> applicationCountByTodoItemId =
                 clubTodoViewSupport.resolveApplicationCountByTodoItemId(visibleApplications);
         Map<Long, TodoItemApplication> myApplicationByTodoItemId =
@@ -289,10 +307,34 @@ public class ClubTodoService {
                                 .count(),
                 Math.toIntExact(Math.min(claimableOpenCount, Integer.MAX_VALUE)),
                 (int) myItems.stream().filter(clubTodoViewSupport::isOverdue).count(),
-                claimableOpenCount > prioritizedClaimableTodos.size(),
+                claimableOpenCount
+                        > (long) page * normalizedClaimableSize + prioritizedClaimableTodos.size(),
                 myTodos,
                 prioritizedClaimableTodos,
-                recentCompletedTodos);
+                recentCompletedTodos,
+                selectedItem == null
+                        ? null
+                        : clubTodoViewSupport.toSummaryResponse(
+                                selectedItem,
+                                profileById,
+                                access,
+                                false,
+                                applicationCountByTodoItemId,
+                                myApplicationByTodoItemId,
+                                assigneeIdsByTodoItemId,
+                                scheduleById,
+                                decisionById));
+    }
+
+    private boolean isReadableLinkedTodo(TodoItem item, List<TodoItem> assignedItems) {
+        boolean publicRecruitment =
+                ASSIGNMENT_MODE_OPEN_SUPPORT.equals(item.getAssignmentMode())
+                        && item.getResponsiblePositionId() == null
+                        && (STATUS_OPEN.equals(item.getStatusCode())
+                                || STATUS_IN_PROGRESS.equals(item.getStatusCode()));
+        return publicRecruitment
+                || assignedItems.stream()
+                        .anyMatch(own -> own.getTodoItemId().equals(item.getTodoItemId()));
     }
 
     @Transactional(
@@ -1064,9 +1106,9 @@ public class ClubTodoService {
     /**
      * 운영 권한으로 업무 상태를 변경하고 반복 회차 처리를 연결한다.
      *
-     * 처리 규칙: 업무 행 잠금 아래 전이 규칙을 검사하며 완료 시 완료 기준 반복을 생성하고, 날짜 기준 반복은 별도 생성 흐름을 유지한다.
+     * <p>처리 규칙: 업무 행 잠금 아래 전이 규칙을 검사하며 완료 시 완료 기준 반복을 생성하고, 날짜 기준 반복은 별도 생성 흐름을 유지한다.
      *
-     * 주의: 완료 기준 반복의 다음 회차가 이미 만들어졌다면 이전 회차를 다시 열 수 없다.
+     * <p>주의: 완료 기준 반복의 다음 회차가 이미 만들어졌다면 이전 회차를 다시 열 수 없다.
      */
     @Transactional(
             isolation = Isolation.READ_COMMITTED,

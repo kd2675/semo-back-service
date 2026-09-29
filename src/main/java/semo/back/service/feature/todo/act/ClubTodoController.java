@@ -1,7 +1,5 @@
 package semo.back.service.feature.todo.act;
 
-import auth.common.core.context.RequirePrincipalRole;
-import auth.common.core.context.UserContext;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.util.StringUtils;
@@ -15,6 +13,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import auth.common.core.context.RequirePrincipalRole;
+import auth.common.core.context.UserContext;
 import semo.back.service.common.exception.SemoException;
 import semo.back.service.feature.todo.biz.ClubTodoService;
 import semo.back.service.feature.todo.vo.AdminTodoFilters;
@@ -23,13 +23,12 @@ import semo.back.service.feature.todo.vo.ClubTodoResponse;
 import semo.back.service.feature.todo.vo.CreateClubTodoRequest;
 import semo.back.service.feature.todo.vo.CreateTodoApplicationRequest;
 import semo.back.service.feature.todo.vo.ReviewTodoItemApplicationRequest;
+import semo.back.service.feature.todo.vo.TodoActionResponse;
 import semo.back.service.feature.todo.vo.TodoItemApplicationResponse;
 import semo.back.service.feature.todo.vo.TodoItemApplicationsResponse;
-import semo.back.service.feature.todo.vo.TodoActionResponse;
 import semo.back.service.feature.todo.vo.TodoSummaryResponse;
 import semo.back.service.feature.todo.vo.UpdateClubTodoRequest;
 import semo.back.service.feature.todo.vo.UpdateTodoStatusRequest;
-
 import web.common.core.response.base.dto.ResponseDataDTO;
 
 @RequirePrincipalRole
@@ -43,9 +42,16 @@ public class ClubTodoController {
     public ResponseDataDTO<ClubTodoResponse> getTodos(
             @PathVariable Long clubId,
             @RequestParam(required = false) Integer claimableSize,
+            @RequestParam(required = false) Integer claimablePage,
+            @RequestParam(required = false) Long includeTodoId,
             UserContext userContext) {
         return ResponseDataDTO.of(
-                clubTodoService.getTodos(clubId, requireUserKey(userContext), claimableSize),
+                clubTodoService.getTodos(
+                        clubId,
+                        requireUserKey(userContext),
+                        claimableSize,
+                        claimablePage,
+                        includeTodoId),
                 "할 일 조회 성공");
     }
 

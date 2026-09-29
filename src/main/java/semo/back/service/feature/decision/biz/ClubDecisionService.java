@@ -14,6 +14,8 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,10 +30,9 @@ import semo.back.service.database.pub.entity.DecisionResourceLink;
 import semo.back.service.database.pub.repository.ClubOperatingTermRepository;
 import semo.back.service.database.pub.repository.ClubProfileRepository;
 import semo.back.service.database.pub.repository.ClubRepository;
+import semo.back.service.database.pub.repository.DecisionFollowUpRepository;
 import semo.back.service.database.pub.repository.DecisionParticipantRepository;
 import semo.back.service.database.pub.repository.DecisionRecordRepository;
-import semo.back.service.database.pub.repository.DecisionFollowUpRepository;
-import semo.back.service.feature.decision.vo.DecisionFollowUpSummaryResponse;
 import semo.back.service.database.pub.repository.DecisionResourceLinkRepository;
 import semo.back.service.feature.activity.biz.ClubActivityContextHolder;
 import semo.back.service.feature.activity.biz.RecordClubActivity;
@@ -39,9 +40,11 @@ import semo.back.service.feature.club.biz.policy.ClubAccessResolver;
 import semo.back.service.feature.clubfeature.biz.ClubFeatureService;
 import semo.back.service.feature.decision.vo.ClubDecisionAdminCenterResponse;
 import semo.back.service.feature.decision.vo.ClubDecisionLogResponse;
+import semo.back.service.feature.decision.vo.DecisionFollowUpSummaryResponse;
 import semo.back.service.feature.decision.vo.DecisionMemberOptionResponse;
 import semo.back.service.feature.decision.vo.DecisionParticipantResponse;
 import semo.back.service.feature.decision.vo.DecisionRecordResponse;
+import semo.back.service.feature.decision.vo.DecisionReplacementOptionResponse;
 import semo.back.service.feature.decision.vo.DecisionResourceLinkResponse;
 import semo.back.service.feature.decision.vo.DecisionResourceReferenceRequest;
 import semo.back.service.feature.decision.vo.DecisionTermOptionResponse;
@@ -71,20 +74,83 @@ public class ClubDecisionService {
     private final DecisionResourceResolver decisionResourceResolver;
     private final ClubNotificationPublisher clubNotificationPublisher;
 
+    private Page<DecisionRecord> findFeed(
+            Long clubId, boolean memberOnly, int page, String kind, String status, String query) {
+        if (page < 0 || page > 1000000) {
+            throw new SemoException.ValidationException("페이지 범위가 올바르지 않습니다.");
+        }
+        String normalizedKind =
+                List.of("DECISION", "MEETING_MINUTES").contains(kind) ? kind : "ALL";
+        List<String> statuses =
+                switch (status) {
+                    case "ACTIVE" -> List.of("DRAFT", "CONFIRMED");
+                    case "HISTORY" -> List.of("SUPERSEDED", "ARCHIVED");
+                    case "DRAFT", "CONFIRMED" -> List.of(status);
+                    default -> List.of("DRAFT", "CONFIRMED", "SUPERSEDED", "ARCHIVED");
+                };
+        String search =
+                query == null || query.isBlank()
+                        ? ""
+                        : "%"
+                                + query.trim()
+                                        .toLowerCase(Locale.ROOT)
+                                        .replace("!", "!!")
+                                        .replace("%", "!%")
+                                        .replace("_", "!_")
+                                + "%";
+        return decisionRecordRepository.findFeed(
+                clubId, memberOnly, normalizedKind, statuses, search, PageRequest.of(page, 20));
+    }
+
     public ClubDecisionLogResponse getMemberLog(Long clubId, String userKey) {
+        return getMemberLog(clubId, userKey, 0, "ALL", "", null);
+    }
+
+    public ClubDecisionLogResponse getMemberLog(
+            Long clubId,
+            String userKey,
+            int page,
+            String kind,
+            String query,
+            Long includeRecordId) {
         ClubAccessResolver.ClubAccess access = requireFeatureMember(clubId, userKey);
-        List<DecisionRecord> records =
-                decisionRecordRepository.findMemberFeed(clubId, MEMBER_VISIBLE_STATUSES);
+        var feed = findFeed(clubId, true, page, kind, "ALL", query);
+        DecisionRecord selected =
+                includeRecordId == null
+                        ? null
+                        : decisionRecordRepository
+                                .findByDecisionRecordIdAndClubIdAndDeletedFalse(
+                                        includeRecordId, clubId)
+                                .filter(
+                                        record ->
+                                                "MEMBERS".equals(record.getVisibilityScope())
+                                                        && MEMBER_VISIBLE_STATUSES.contains(
+                                                                record.getStatusCode()))
+                                .orElse(null);
+        var selectedResponses =
+                selected == null
+                        ? List.<DecisionRecordResponse>of()
+                        : toResponses(clubId, List.of(selected));
 
         return new ClubDecisionLogResponse(
-                clubId, access.club().getName(), toResponses(clubId, records));
+                clubId,
+                access.club().getName(),
+                toResponses(clubId, feed.getContent()),
+                page,
+                feed.hasNext(),
+                feed.getTotalElements(),
+                selectedResponses.isEmpty() ? null : selectedResponses.getFirst());
     }
 
     public ClubDecisionAdminCenterResponse getAdminCenter(Long clubId, String userKey) {
+        return getAdminCenter(clubId, userKey, 0, "ALL", "ALL", "");
+    }
+
+    public ClubDecisionAdminCenterResponse getAdminCenter(
+            Long clubId, String userKey, int page, String kind, String status, String query) {
         ClubAccessResolver.ClubAccess access = requireViewAccess(clubId, userKey);
-        List<DecisionRecord> records =
-                decisionRecordRepository.findByClubIdAndDeletedFalseOrderByDecisionRecordIdDesc(
-                        clubId);
+        var feed = findFeed(clubId, false, page, kind, status, query);
+        List<DecisionRecord> records = feed.getContent();
         List<ClubAccessResolver.ClubMemberSnapshot> members =
                 clubAccessResolver.getActiveMemberSnapshots(clubId);
         List<ClubOperatingTerm> terms =
@@ -99,13 +165,11 @@ public class ClubDecisionService {
                 access.isAdmin(),
                 canManage(access),
                 safeCount(
-                        records.stream()
-                                .filter(item -> "DRAFT".equals(item.getStatusCode()))
-                                .count()),
+                        decisionRecordRepository.countByClubIdAndDeletedFalseAndStatusCode(
+                                clubId, "DRAFT")),
                 safeCount(
-                        records.stream()
-                                .filter(item -> "CONFIRMED".equals(item.getStatusCode()))
-                                .count()),
+                        decisionRecordRepository.countByClubIdAndDeletedFalseAndStatusCode(
+                                clubId, "CONFIRMED")),
                 safeCount(decisionRecordRepository.countReviewDue(clubId, LocalDate.now())),
                 toResponses(clubId, records),
                 members.stream()
@@ -126,6 +190,15 @@ public class ClubDecisionService {
                                                 term.getStatusCode(),
                                                 term.getStartDate(),
                                                 term.getEndDate()))
+                        .toList(),
+                page,
+                feed.hasNext(),
+                feed.getTotalElements(),
+                decisionRecordRepository.findReplacementOptions(clubId).stream()
+                        .map(
+                                option ->
+                                        new DecisionReplacementOptionResponse(
+                                                option.getId(), option.getTitle()))
                         .toList());
     }
 
@@ -172,9 +245,9 @@ public class ClubDecisionService {
     /**
      * 확정 전 의사결정 초안과 참여자·참조 구성을 수정한다.
      *
-     * 처리 규칙: 모임과 기록을 잠근 뒤 초안 상태만 허용하고 수정된 관련 원본을 다시 검증한다.
+     * <p>처리 규칙: 모임과 기록을 잠근 뒤 초안 상태만 허용하고 수정된 관련 원본을 다시 검증한다.
      *
-     * 주의: 확정·보관된 결정의 정정은 원문 수정 대신 대체 결정을 작성해야 한다.
+     * <p>주의: 확정·보관된 결정의 정정은 원문 수정 대신 대체 결정을 작성해야 한다.
      */
     @Transactional(
             transactionManager = "pubTransactionManager",
@@ -218,7 +291,7 @@ public class ClubDecisionService {
     /**
      * 결정자를 확인하고 의사결정 초안을 확정한다.
      *
-     * 처리 규칙: 모임·기록 잠금 아래 대체 대상이 여전히 확정 상태인지 검사하고 이전 결정의 대체 처리와 새 결정 확정을 함께 수행한다.
+     * <p>처리 규칙: 모임·기록 잠금 아래 대체 대상이 여전히 확정 상태인지 검사하고 이전 결정의 대체 처리와 새 결정 확정을 함께 수행한다.
      */
     @Transactional(
             transactionManager = "pubTransactionManager",

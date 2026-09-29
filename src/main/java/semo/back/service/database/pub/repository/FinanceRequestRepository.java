@@ -1,17 +1,17 @@
 package semo.back.service.database.pub.repository;
 
+import java.util.List;
+import java.util.Optional;
+
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import semo.back.service.database.pub.entity.FinanceRequest;
-
-import java.util.List;
-import java.util.Optional;
-
-import org.springframework.data.domain.Pageable;
 
 public interface FinanceRequestRepository extends JpaRepository<FinanceRequest, Long> {
     List<FinanceRequest> findByClubIdAndRequesterClubProfileIdOrderByFinanceRequestIdDesc(
@@ -20,6 +20,23 @@ public interface FinanceRequestRepository extends JpaRepository<FinanceRequest, 
     List<FinanceRequest> findByClubIdOrderByFinanceRequestIdDesc(Long clubId);
 
     List<FinanceRequest> findByClubIdOrderByFinanceRequestIdDesc(Long clubId, Pageable pageable);
+
+    @Query(
+            """
+select r from FinanceRequest r where r.clubId = :clubId
+  and (:requestGroup = 'ALL'
+    or (:requestGroup = 'EXPENSES' and r.requestTypeCode in ('ADVANCE', 'REFUND_REQUEST'))
+    or (:requestGroup = 'SETTLEMENTS' and r.requestTypeCode = 'SETTLEMENT_REQUEST'))
+order by r.financeRequestId desc
+""")
+    Slice<FinanceRequest> findAdminFeed(Long clubId, String requestGroup, Pageable pageable);
+
+    Slice<FinanceRequest> findSliceByClubIdAndRequesterClubProfileIdOrderByFinanceRequestIdDesc(
+            Long clubId, Long profileId, Pageable pageable);
+
+    long countByClubId(Long clubId);
+
+    long countByClubIdAndRequesterClubProfileId(Long clubId, Long profileId);
 
     long countByClubIdAndStatusCode(Long clubId, String statusCode);
 

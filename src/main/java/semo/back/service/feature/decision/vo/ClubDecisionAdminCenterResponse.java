@@ -13,4 +13,8 @@ public record ClubDecisionAdminCenterResponse(
         List<DecisionRecordResponse> records,
         List<DecisionMemberOptionResponse> memberOptions,
         List<DecisionResourceOptionResponse> resourceOptions,
-        List<DecisionTermOptionResponse> termOptions) {}
+        List<DecisionTermOptionResponse> termOptions,
+        int page,
+        boolean hasNext,
+        long totalCount,
+        List<DecisionReplacementOptionResponse> replacementOptions) {}
